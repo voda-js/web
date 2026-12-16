@@ -14,6 +14,7 @@ python3 -m http.server 8000
 |------|------------|
 | `*.html` | the pages; header and footer are repeated in each one |
 | `assets/site.css`, `assets/site.js` | used by every page |
+| `assets/water.js` | the moving water behind every page |
 | `assets/flow.js` | the animation on the home page |
 | `assets/how.js` | the interactive figures of "How it works" |
 | `CNAME` | the domain, read by GitHub Pages |

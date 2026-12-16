@@ -2,7 +2,7 @@
 (() => {
   const root = document.documentElement;
 
-  document.querySelector(".theme")?.addEventListener("click", () => {
+  document.querySelector(".theme:not(.motion)")?.addEventListener("click", () => {
     root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
     try { localStorage.setItem("theme", root.dataset.theme); } catch {}
     dispatchEvent(new Event("themechange"));
