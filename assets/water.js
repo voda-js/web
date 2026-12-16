@@ -50,7 +50,7 @@
       p += 0.10 * vec2(sin(p.y * 3.1 - time * 0.7), cos(p.x * 2.7 + time * 0.6));
       float a = 1.0 - smoothstep(0.0, 0.27, net(p, time * 0.7));
       float b = 1.0 - smoothstep(0.0, 0.36, net(p * 1.55 + 7.3, time * 0.9 + 2.0));
-      float shine = a * a * 0.6 + b * b * 0.22 + a * b * 0.7 + max(ring, 0.0) * 0.35;
+      float shine = a * a * 0.6 + b * b * 0.22 + a * b * 0.7 + max(ring, 0.0) * 0.18;
       float down = clamp(depth + uv.y / size.y * 0.22, 0.0, 1.0);
       vec3 c = mix(shallow, deep, down);
       c = mix(c, light, clamp(shine * glow * (1.0 - down * 0.45), 0.0, 1.0));

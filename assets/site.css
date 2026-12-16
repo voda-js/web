@@ -4,7 +4,7 @@
 
 :root {
   color-scheme: light;
-  --shallow: #c3edf3; --deep: #8fd0de; --light: #ffffff; --glow: 0.62;
+  --shallow: #9ed4e3; --deep: #5aa5bf; --light: #ffffff; --glow: 0.46;
   --paper: #effbfd;
   --surface: rgb(255 255 255 / 0.74);
   --sunk: rgb(255 255 255 / 0.42);
@@ -26,7 +26,7 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --shallow: #05384a; --deep: #021a26; --light: #3fb4cc; --glow: 0.18;
+  --shallow: #042f42; --deep: #01141f; --light: #3fb4cc; --glow: 0.13;
   --paper: #04222e;
   --surface: rgb(2 24 34 / 0.72);
   --sunk: rgb(2 28 40 / 0.5);
