@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How voda works: coroutines, tasks and the thread pool</title>
+<meta name="description" content="Stackful coroutines, tasks, the thread pool, time slices and messages in voda, explained with interactive figures.">
+<link rel="canonical" href="https://voda.dev/how-it-works.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="How voda works: coroutines, tasks and the thread pool">
+<meta property="og:description" content="Stackful coroutines, tasks, the thread pool, time slices and messages in voda, explained with interactive figures.">
+<meta property="og:url" content="https://voda.dev/how-it-works.html">
+<meta property="og:image" content="https://voda.dev/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="how-it-works.html" aria-current="page">How it works</a>
+    <a href="features.html">Features</a>
+    <a href="plugins.html">Plugins</a>
+    <a href="platforms.html">Platforms</a>
+  </nav>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main">
+<div class="wrap page-head"><h1>How voda works</h1><p>Start with one script that waits, then see how many of them share a few threads. The figures are simplified, but they follow the rules of the real scheduler.</p></div>
+<div class="wrap doc">
+<details class="toc" open><summary>On this page</summary><ul>
+  <li><a href="#coroutines">A script that can pause</a></li>
+  <li><a href="#two-forms">Two ways to wait</a></li>
+  <li><a href="#tasks">Tasks and instances</a></li>
+  <li><a href="#pool">The thread pool</a></li>
+  <li><a href="#slices">Taking turns</a></li>
+  <li><a href="#threads">When a script needs its own thread</a></li>
+  <li><a href="#messages">Messages</a></li>
+  <li><a href="#servers">A server on the pool</a></li>
+  <li><a href="#ending">Stopping and cleaning up</a></li>
+</ul></details>
+<div class="body">
+<section id="coroutines">
+<h2>A script that can pause</h2>
+<p>A coroutine is a function that can stop in the middle and go on later. With <code>async</code> and <code>await</code>, only the function that says <code>await</code> pauses, so every caller has to be <code>async</code> too, up to the top.</p>
+<p>A <em>stackful</em> coroutine has its own call stack. It can pause at any depth, with all its callers left in place. voda runs every script as one such coroutine, so the native call at the bottom can wait while the JavaScript above it stays ordinary.</p>
+<figure class="fig">
+  <div class="btns"><button class="btn main" id="co-play" type="button">Play</button><button class="btn" id="co-back" type="button">Back</button><button class="btn" id="co-next" type="button">Next step</button></div>
+  <div class="stacks">
+    <div class="stack" id="stack-a"><header>Script A<span></span></header><div class="frames"></div></div>
+    <div class="stack" id="stack-b"><header>Script B<span></span></header><div class="frames"></div></div>
+  </div>
+  <p class="say" id="co-say" aria-live="polite"></p>
+  <figcaption>Two scripts on one thread. Each has a stack. The newest call is on top.</figcaption>
+</figure>
+<p>It works in callbacks as well. Here <code>map()</code> calls <code>load()</code>, and <code>load()</code> waits:</p>
+<figure class="code"><figcaption>nested.voda</figcaption><pre><code>import {sleep} from "voda::utils";
+
+// an ordinary function, called from an ordinary callback
+function load(id) {
+    sleep(20);              // suspends this script, not the thread
+    return `item ${id}`;
+}
+
+const items = [1, 2, 3].map(load);
+console.log(items.join(", "));</code></pre></figure>
+<p class="spec">A coroutine stack is 8 MB by default in release builds. You can change it for a run with <code>--stack</code>, or per task with <code>stackSize</code>, down to 64 KiB.</p>
+</section>
+
+<section id="two-forms">
+<h2>Two ways to wait</h2>
+<p>Calls that wait usually come in two forms with the same arguments and errors.</p>
+<div class="scroll"><table class="wide">
+<thead><tr><th scope="col">Form</th><th scope="col">Returns</th><th scope="col">While it waits</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>read()</code></th><td>the value, or throws</td><td>This script is suspended, including its callbacks and timers. Other scripts on the thread go on.</td></tr>
+<tr><th scope="row"><code>readAsync()</code></th><td>a Promise</td><td>This script goes on too. Use <code>await</code>, or start several at once.</td></tr>
+</tbody></table></div>
+<figure class="code"><figcaption>forms.voda</figcaption><pre><code>import {sleep, sleepAsync} from "voda::utils";
+
+sleep(50);                  // bare: this script waits here
+
+await Promise.all([         // Async: the script goes on meanwhile
+    sleepAsync(50),
+    sleepAsync(50),
+]);
+console.log("done");</code></pre></figure>
+<p>The short form suits a script that does one thing, such as serving one connection. The Async form suits a script that does several things at once.</p>
+<p>One case needs care. If a script waits in the short form for something that only the same script can provide, it waits forever. For this reason, calls that wait for another script, such as <code>runAsync()</code> and <code>sendAsync()</code>, exist only in the Async form.</p>
+</section>
+
+<section id="tasks">
+<h2>Tasks and instances</h2>
+<p>A <code>task</code> is a script file that is ready to run. Each run is an <em>instance</em>, with its own JavaScript runtime, globals and modules. The default export receives the arguments, and what it returns is the result.</p>
+<div class="pair"><figure class="code"><figcaption>main.voda</figcaption><pre><code>import {task} from "voda::async";
+
+const worker = new task("sum.js", {concurrency: 2});
+
+worker.onmessage = (message, from) =&gt;
+    console.log(`instance ${from.id}: ${message.progress}%`);
+
+// four instances, at most two of them running at once
+const totals = await Promise.all(
+    [10, 20, 30, 40].map((n) =&gt; worker.runAsync({n})));
+
+console.log(totals.join(", "));</code></pre></figure><figure class="code"><figcaption>sum.js</figcaption><pre><code>export default function ({n}) {
+    let sum = 0;
+    for (let i = 1; i &lt;= n; ++i) {
+        sum += i;
+    }
+    parent.post({progress: 100});
+    return sum;             // the result of runAsync()
+}</code></pre></figure></div>
+<p>With <code>concurrency</code> set, further instances wait in order until one ends. An instance ends when its result is ready, nothing it started is still pending, and it no longer listens for messages.</p>
+</section>
+
+<section id="pool">
+<h2>The thread pool</h2>
+<p>Instances of tasks run on a shared pool. By default it uses at most one thread per CPU core for scripts. Threads start when they are needed and end when they stay idle. An instance stays on the thread where it started.</p>
+<p>Try it. This pool behaves as it would on a machine with four cores.</p>
+<figure class="fig">
+  <div class="btns"><button class="btn main" data-pool="task" type="button">Start a task instance</button><button class="btn" data-pool="task" data-times="6" type="button">Start six</button><button class="btn" data-pool="thread" type="button">Start a thread</button><button class="btn" data-pool="job" type="button">Add a blocking job</button></div>
+  <div class="pool-h"><b>Shared pool</b><span id="pool-next"></span></div>
+  <div class="workers" id="pool-shared"></div>
+  <div class="pool-h"><b>Dedicated workers and queued jobs</b><span id="pool-jobs"></span></div>
+  <div class="workers" id="pool-dedicated"></div>
+  <ol class="log" id="pool-log"></ol>
+  <figcaption>Each number is an instance. The orange one is running. Select an instance to stop it. Script speed is slowed down, while the five second watchdog check is in real time.</figcaption>
+</figure>
+<h3>Where a new instance goes</h3>
+<ol>
+  <li>While fewer threads than the limit run scripts, it gets an idle thread, or a new one.</li>
+  <li>At the limit, it joins the thread with the fewest instances.</li>
+  <li>The limit is one thread per core. The environment variable <code>VODA_POOL_THREADS</code> changes it.</li>
+</ol>
+<h3>Blocking work</h3>
+<p>Some native calls cannot be suspended, such as a database read inside a library. voda runs these jobs on pool threads that have no scripts. The pool may grow to twice its limit for them, and further jobs wait in a queue.</p>
+<h3>The watchdog</h3>
+<p>Every five seconds voda looks for threads with nothing to do. A shared thread that is empty at two checks in a row ends. When the last main script ends, the whole pool stops.</p>
+</section>
+
+<section id="slices">
+<h2>Taking turns</h2>
+<p>Most scripts give up their thread by waiting. For those that compute without a pause, the engine checks the clock every few thousand operations. After about 2 ms, the script lets the others on its thread run.</p>
+<figure class="fig"><div class="svg-scroll"><svg viewBox="0 0 640 158" role="img" aria-label="Timeline of one thread. Scripts A and B compute and alternate in slices of about two milliseconds. Script C takes short turns in between."><text x="10" y="41" font-size="14" font-weight="700">A</text><path d="M70 36H600" stroke="var(--line)" stroke-width="2"/><text x="10" y="79" font-size="14" font-weight="700">B</text><path d="M70 74H600" stroke="var(--line)" stroke-width="2"/><text x="10" y="117" font-size="14" font-weight="700">C</text><path d="M70 112H600" stroke="var(--line)" stroke-width="2"/><rect x="70" y="24" width="38" height="24" rx="3" fill="var(--r1)"/><rect x="110" y="62" width="38" height="24" rx="3" fill="var(--r2)"/><rect x="150" y="100" width="12" height="24" rx="3" fill="var(--buoy)"/><rect x="164" y="24" width="38" height="24" rx="3" fill="var(--r1)"/><rect x="204" y="62" width="38" height="24" rx="3" fill="var(--r2)"/><rect x="244" y="24" width="38" height="24" rx="3" fill="var(--r1)"/><rect x="284" y="100" width="12" height="24" rx="3" fill="var(--buoy)"/><rect x="298" y="62" width="38" height="24" rx="3" fill="var(--r2)"/><rect x="338" y="24" width="38" height="24" rx="3" fill="var(--r1)"/><rect x="378" y="62" width="38" height="24" rx="3" fill="var(--r2)"/><rect x="418" y="100" width="12" height="24" rx="3" fill="var(--buoy)"/><rect x="432" y="24" width="38" height="24" rx="3" fill="var(--r1)"/><rect x="472" y="62" width="38" height="24" rx="3" fill="var(--r2)"/><rect x="512" y="24" width="38" height="24" rx="3" fill="var(--r1)"/><rect x="552" y="100" width="12" height="24" rx="3" fill="var(--buoy)"/><path d="M70 142h38M70 137v10M108 137v10" stroke="var(--ink-2)" stroke-width="1.500"/><text class="t2" x="118" y="147" font-size="13">about 2 ms</text><text class="t2" x="600" y="147" font-size="13" text-anchor="end">one thread, time runs to the right</text></svg></div><figcaption>A and B are busy loops. C wakes up now and then for a little work, and gets its turn. Even an endless loop does not block its neighbors.</figcaption></figure>
+<p>This check happens between JavaScript operations. A single long call into native code is not interrupted, so plugins should use the blocking jobs described above.</p>
+</section>
+
+<section id="threads">
+<h2>When a script needs its own thread</h2>
+<p>A <code>thread</code> has the same API as a <code>task</code>, but every running instance gets an OS thread that it shares with no one. It fits work that should not wait for a turn.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col"></th><th scope="col"><code>task</code></th><th scope="col"><code>thread</code></th></tr></thead>
+<tbody>
+<tr><th scope="row">Runs on</th><td>the shared pool</td><td>a dedicated worker</td></tr>
+<tr><th scope="row">Number of threads</th><td>at most one per core by default</td><td>one per running instance</td></tr>
+<tr><th scope="row">Concurrency limit</th><td>optional, with a queue</td><td>none, each run starts at once</td></tr>
+<tr><th scope="row">Good for</th><td>many scripts that mostly wait</td><td>a few scripts that are always busy</td></tr>
+</tbody></table></div>
+<p class="spec">A dedicated worker that becomes idle can be reused by the next run, always with a fresh runtime. It ends after about ten idle seconds.</p>
+</section>
+
+<section id="messages">
+<h2>Messages</h2>
+<p>Instances do not share JavaScript objects. They send messages, which wake the receiver and are handled in the order they were sent.</p>
+<figure class="fig">
+  <div class="btns"><button class="btn" data-msg="post" type="button">post()</button><button class="btn" data-msg="ask" type="button">sendAsync()</button><button class="btn" data-msg="transfer" type="button">Transfer</button><button class="btn" data-msg="share" type="button">Native object</button></div>
+  <div class="msg" id="msg"><div class="box"><b>Parent</b><small>its own memory</small><div class="slot" id="msg-l"></div></div><div></div><div class="box"><b>Instance</b><small>its own memory</small><div class="slot" id="msg-r"></div></div></div>
+  <p class="say" id="msg-say" aria-live="polite"></p>
+</figure>
+<div class="pair"><figure class="code"><figcaption>ask.voda</figcaption><pre><code>import {task} from "voda::async";
+
+const worker = new task("adder.js").start();
+
+console.log(await worker.sendAsync({a: 2, b: 3}));
+
+worker.close();             // no more messages from this side
+await worker.waitAsync();</code></pre></figure><figure class="code"><figcaption>adder.js</figcaption><pre><code>export default function () {
+    // what the handler returns is the reply
+    parent.onmessage = ({a, b}) =&gt; a + b;
+}</code></pre></figure></div>
+<p>Large buffers can be transferred instead of kept on both sides:</p>
+<div class="pair"><figure class="code"><figcaption>move.voda</figcaption><pre><code>import {task} from "voda::async";
+
+const worker = new task("invert.js").start();
+const frame = new ArrayBuffer(1920 * 1080);
+
+const reply = worker.sendAsync({frame}, {transfer: [frame]});
+console.log(frame.detached);          // true: this script gave it up
+
+const back = await reply;
+console.log(new Uint8Array(back)[0]); // 255
+worker.close();</code></pre></figure><figure class="code"><figcaption>invert.js</figcaption><pre><code>export default function () {
+    parent.onmessage = ({frame}) =&gt; {
+        const pixels = new Uint8Array(frame);
+        for (let i = 0; i &lt; pixels.length; ++i) {
+            pixels[i] = 255 - pixels[i];
+        }
+        return frame;
+    };
+}</code></pre></figure></div>
+<p>Functions, promises and network connections cannot be sent. An attempt throws a <code>DataCloneError</code> and changes nothing.</p>
+</section>
+
+<section id="servers">
+<h2>A server on the pool</h2>
+<p>Give a server a task, and voda starts one instance per connection. The listening thread only accepts. A TCP-based connection then moves to the thread of its instance, and the TLS or WebSocket handshake, the parsing and the timers all happen there.</p>
+<figure class="fig"><div class="svg-scroll"><svg viewBox="0 0 640 210" role="img" aria-label="Three clients connect to a listener thread, which accepts and passes each connection to a pool thread."><g font-size="14" font-weight="600" text-anchor="middle"><path d="M112 40C170 40 170 105 226 105" fill="none" stroke="var(--line)" stroke-width="2"/><path class="dash" d="M112 40C170 40 170 105 226 105" fill="none" stroke="var(--buoy)" stroke-width="4" stroke-linecap="round"/><path d="M366 105C420 105 420 40 470 40" fill="none" stroke="var(--line)" stroke-width="2"/><path class="dash" d="M366 105C420 105 420 40 470 40" fill="none" stroke="var(--buoy)" stroke-width="4" stroke-linecap="round"/><rect x="12" y="21" width="100" height="38" rx="7" fill="var(--surface)" stroke="var(--line)"/><text x="62" y="45">client 1</text><rect x="470" y="15" width="158" height="50" rx="7" fill="var(--water)"/><text x="549" y="37" style="fill:var(--paper)">pool thread 1</text><text x="549" y="55" font-size="12.500" font-weight="500" style="fill:var(--paper)">instance + connection</text><path d="M112 105C170 105 170 105 226 105" fill="none" stroke="var(--line)" stroke-width="2"/><path class="dash" d="M112 105C170 105 170 105 226 105" fill="none" stroke="var(--buoy)" stroke-width="4" stroke-linecap="round"/><path d="M366 105C420 105 420 105 470 105" fill="none" stroke="var(--line)" stroke-width="2"/><path class="dash" d="M366 105C420 105 420 105 470 105" fill="none" stroke="var(--buoy)" stroke-width="4" stroke-linecap="round"/><rect x="12" y="86" width="100" height="38" rx="7" fill="var(--surface)" stroke="var(--line)"/><text x="62" y="110">client 2</text><rect x="470" y="80" width="158" height="50" rx="7" fill="var(--water)"/><text x="549" y="102" style="fill:var(--paper)">pool thread 2</text><text x="549" y="120" font-size="12.500" font-weight="500" style="fill:var(--paper)">instance + connection</text><path d="M112 170C170 170 170 105 226 105" fill="none" stroke="var(--line)" stroke-width="2"/><path class="dash" d="M112 170C170 170 170 105 226 105" fill="none" stroke="var(--buoy)" stroke-width="4" stroke-linecap="round"/><path d="M366 105C420 105 420 170 470 170" fill="none" stroke="var(--line)" stroke-width="2"/><path class="dash" d="M366 105C420 105 420 170 470 170" fill="none" stroke="var(--buoy)" stroke-width="4" stroke-linecap="round"/><rect x="12" y="151" width="100" height="38" rx="7" fill="var(--surface)" stroke="var(--line)"/><text x="62" y="175">client 3</text><rect x="470" y="145" width="158" height="50" rx="7" fill="var(--water)"/><text x="549" y="167" style="fill:var(--paper)">pool thread 3</text><text x="549" y="185" font-size="12.500" font-weight="500" style="fill:var(--paper)">instance + connection</text><rect x="226" y="78" width="140" height="54" rx="7" fill="var(--ink)"/><text x="296" y="101" style="fill:var(--paper)">listener</text><text x="296" y="119" font-size="12.500" font-weight="500" style="fill:var(--paper)">only accepts</text></g></svg></div><figcaption>A connection stays with its script until it closes.</figcaption></figure>
+<p>QUIC and HTTP/3 connections are created on the thread of their instance. On Linux each one also gets a UDP socket there, so the kernel can deliver its packets directly to that thread.</p>
+<p>A server also accepts a <code>thread</code>, for a dedicated worker per connection, or a plain function, to handle every connection inside the listening script.</p>
+</section>
+
+<section id="ending">
+<h2>Stopping and cleaning up</h2>
+<p>Every instance belongs to the script that started it. When a script ends or is stopped, voda first stops the instances it owns and waits for them, so none of them is left running.</p>
+<figure class="fig"><div class="svg-scroll"><svg viewBox="0 0 640 210" role="img" aria-label="Ownership tree: the main script owns three task instances, and one of these owns two instances of its own."><g stroke="var(--ink-2)" stroke-width="1.500" fill="none"><path d="M320 48V72M130 96V72H510V96M320 72V96M60 168V150H200V168M130 132V150"/></g><g><rect x="250" y="12" width="140" height="36" rx="7" fill="var(--ink)"/><g fill="var(--water)"><rect x="60" y="96" width="140" height="36" rx="7"/><rect x="250" y="96" width="140" height="36" rx="7"/><rect x="440" y="96" width="140" height="36" rx="7"/></g><g fill="var(--r2)"><rect x="5" y="168" width="110" height="34" rx="7"/><rect x="145" y="168" width="110" height="34" rx="7"/></g></g><g font-size="14" font-weight="600" text-anchor="middle"><text x="320" y="35" style="fill:var(--paper)">main script</text><g style="fill:var(--paper)"><text x="130" y="119" style="fill:var(--paper)">instance 1</text><text x="320" y="119" style="fill:var(--paper)">instance 2</text><text x="510" y="119" style="fill:var(--paper)">instance 3</text><text x="60" y="190" style="fill:var(--paper)">1.1</text><text x="200" y="190" style="fill:var(--paper)">1.2</text></g></g></svg></div><figcaption>Stopping instance 1 also stops 1.1 and 1.2.</figcaption></figure>
+<p><code>stop()</code> also works on a script in an endless loop. It is meant as a firm stop: <code>finally</code> blocks do not run. To end an instance gently, use <code>close()</code> and let it finish its work.</p>
+</section>
+</div>
+</div>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in development and has no public release yet. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="how-it-works.html">How it works</a></li>
+    <li><a href="features.html">Features</a></li>
+    <li><a href="plugins.html">Plugins</a></li>
+    <li><a href="platforms.html">Platforms</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="assets/site.js" defer></script>
+<script src="assets/how.js" defer></script>
+</body>
+</html>

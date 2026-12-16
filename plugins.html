@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda: plugins</title>
+<meta name="description" content="SQLite, LevelDB, RocksDB, media, FFmpeg, WebRTC and Skia plugins for the voda JavaScript runtime, and how to write your own.">
+<link rel="canonical" href="https://voda.dev/plugins.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="voda: plugins">
+<meta property="og:description" content="SQLite, LevelDB, RocksDB, media, FFmpeg, WebRTC and Skia plugins for the voda JavaScript runtime, and how to write your own.">
+<meta property="og:url" content="https://voda.dev/plugins.html">
+<meta property="og:image" content="https://voda.dev/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="how-it-works.html">How it works</a>
+    <a href="features.html">Features</a>
+    <a href="plugins.html" aria-current="page">Plugins</a>
+    <a href="platforms.html">Platforms</a>
+  </nav>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main">
+<div class="wrap page-head"><h1>Plugins</h1><p>A plugin is a native library that voda loads on the first import. It unloads again once nothing has used it for a few seconds.</p></div>
+<div class="wrap doc">
+<details class="toc" open><summary>On this page</summary><ul>
+  <li><a href="#overview">All plugins</a></li>
+  <li><a href="#storage">Storage</a></li>
+  <li><a href="#media">Media</a></li>
+  <li><a href="#ffmpeg">FFmpeg</a></li>
+  <li><a href="#webrtc">WebRTC</a></li>
+  <li><a href="#skia">Skia</a></li>
+  <li><a href="#bench">Benchmarks</a></li>
+  <li><a href="#write">Writing your own</a></li>
+</ul></details>
+<div class="body">
+<section id="overview">
+<h2>All plugins</h2>
+<div class="scroll"><table class="wide">
+<thead><tr><th scope="col">Import</th><th scope="col">What it adds</th><th scope="col">Built on</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="#sqlite"><code>sqlite.plugin</code></a></th><td>SQL and key/value storage in one file</td><td>SQLite 3.54</td></tr>
+<tr><th scope="row"><a href="#leveldb"><code>leveldb.plugin</code></a></th><td>Ordered key/value storage</td><td>LevelDB 1.23, Snappy</td></tr>
+<tr><th scope="row"><a href="#rocksdb"><code>rocksdb.plugin</code></a></th><td>Key/value storage for larger data sets</td><td>RocksDB 11.13, Snappy</td></tr>
+<tr><th scope="row"><a href="#media"><code>media.plugin</code></a></th><td>Audio devices, image files, pixel operations</td><td>miniaudio, libyuv, libjpeg-turbo, libspng, libwebp</td></tr>
+<tr><th scope="row"><a href="#ffmpeg"><code>FFmpeg.plugin</code></a></th><td>Codecs, containers and streams</td><td>FFmpeg 9, loaded at run time</td></tr>
+<tr><th scope="row"><a href="#webrtc"><code>WebRtc.plugin</code></a></th><td>Peer connections and data channels</td><td>WebRTC M159</td></tr>
+<tr><th scope="row"><a href="#skia"><code>skia.plugin</code></a></th><td>2D drawing and text</td><td>Skia m159</td></tr>
+<tr><th scope="row"><a href="#bench"><code>bench.plugin</code></a></th><td>Benchmarks written in JavaScript</td><td>Google Benchmark</td></tr>
+</tbody></table></div>
+<p>Long calls follow the same rule as the core: <code>get()</code> suspends the script, <code>getAsync()</code> returns a Promise.</p>
+</section>
+
+<section id="storage">
+<h2>Storage</h2>
+<p>The three databases share one key/value API: <code>put</code>, <code>get</code>, <code>del</code>, atomic batches, ordered ranges, iterators and snapshots. Values can be strings, buffers or JSON, and come back with the same type.</p>
+<figure class="code"><figcaption>kv.voda</figcaption><pre><code>import {leveldb} from "leveldb.plugin";
+import {tempDirectoryPath} from "voda::fs";
+
+const db = new leveldb(`${tempDirectoryPath()}/voda-site-kv`);
+db.put("user:1", {name: "Ada"});
+await db.putAsync("user:2", {name: "Grace"});
+
+for (const {key, value} of db.entries("user:", "user;")) {
+    console.log(key, value.name);
+}
+db.close();</code></pre></figure>
+<h3 id="sqlite">SQLite</h3>
+<p>Adds SQL next to the key/value calls: <code>exec</code>, <code>query</code>, prepared statements, positional and named parameters, vacuum and integrity checks.</p>
+<figure class="code"><figcaption>people.voda</figcaption><pre><code>import {sqlite} from "sqlite.plugin";
+
+const db = new sqlite(":memory:");
+db.exec("CREATE TABLE people(id INTEGER PRIMARY KEY, name TEXT, age INTEGER)");
+db.exec("INSERT INTO people(name, age) VALUES(?, ?)", ["Ada", 36]);
+db.exec("INSERT INTO people(name, age) VALUES(:name, :age)", {name: "Grace", age: 45});
+
+// queryAsync() is the Promise form of the same call
+const rows = db.query("SELECT name, age FROM people ORDER BY age");
+console.log(rows.map((row) =&gt; `${row.name} (${row.age})`).join(", "));
+db.close();</code></pre></figure>
+<h3 id="leveldb">LevelDB</h3>
+<p>The smallest of the three. Also has properties, compaction, approximate sizes and repair.</p>
+<h3 id="rocksdb">RocksDB</h3>
+<p>Adds column families, merge operators, <code>multiGet</code>, range deletes, checkpoints and read-only handles.</p>
+</section>
+
+<section id="media">
+<h2>Media</h2>
+<p>Video frames, audio samples and encoded packets are native objects that all plugins understand. A frame decoded by FFmpeg can be drawn on with Skia and sent with WebRTC. Read-only frames go to other scripts by reference, without a copy.</p>
+<dl class="rows">
+  <div><dt>Audio devices</dt><dd>A <code>microphone</code> to read samples from and a <code>speaker</code> to write them to.</dd></div>
+  <div><dt>Image files</dt><dd>Decode, edit and save JPEG, PNG, WebP and BMP.</dd></div>
+  <div><dt>Pixel operations</dt><dd>Convert, scale, rotate and mirror frames with libyuv.</dd></div>
+</dl>
+</section>
+
+<section id="ffmpeg">
+<h2>FFmpeg</h2>
+<p>Video and audio encoders and decoders, containers, network streams, scaling and resampling. The plugin contains no FFmpeg code. It loads the FFmpeg 9 libraries installed on the machine, and offers what that build supports, including hardware codecs.</p>
+<p class="spec">The license of the FFmpeg build you install applies to your use of it.</p>
+</section>
+
+<section id="webrtc">
+<h2>WebRTC</h2>
+<p>A <code>peer</code> sends and receives video, audio and data channel messages. How the two sides exchange their offer and answer is up to you, for example over a WebSocket. Codecs come from WebRTC itself or from the FFmpeg plugin.</p>
+</section>
+
+<section id="skia">
+<h2>Skia</h2>
+<p>Draws shapes, paths, images, gradients, shadows and shaped text directly on video frames. Drawings can be recorded once and replayed on every frame, also from other scripts. It draws on the CPU. This plugin is the newest one and still in progress.</p>
+<figure class="code"><figcaption>draw.voda</figcaption><pre><code>import {canvas, shader} from "skia.plugin";
+import {image} from "media.plugin";
+
+const c = canvas.create({width: 320, height: 180});
+c.clear("white");
+c.draw_circle([160, 90], 60, {
+    shader: shader.linear([100, 30], [220, 150], ["#14738f", "#d9480f"]),
+});
+const frame = c.end();      // a read-only video sample
+console.log(frame.format, frame.width, frame.height);</code></pre></figure>
+</section>
+
+<section id="bench">
+<h2>Benchmarks</h2>
+<p>Registers JavaScript functions and times them with Google Benchmark. We use it to measure voda itself.</p>
+</section>
+
+<section id="write">
+<h2>Writing your own</h2>
+<p>A plugin is a shared library in C++23, built against the installed headers. You describe a class once, and voda takes care of the conversions between C++ and JavaScript.</p>
+<p>For slow work, return a <code>voda::promise</code>. One binding gives scripts both forms of the call.</p>
+<figure class="code"><figcaption>plugin.cpp (excerpt)</figcaption><pre><code>class cpp_demo final : public js_base&lt;"cpp_demo", "minimal C++ plugin", 1&gt; {
+public:
+  static std::unique_ptr&lt;cpp_demo&gt; create() { return std::make_unique&lt;cpp_demo&gt;(); }
+
+  int32_t add(int32_t a, int32_t b) noexcept { return a + b; }
+
+  // runs on a pool thread that has no scripts
+  static voda::promise&lt;int32_t&gt; slow_add(int32_t a, int32_t b) {
+    return voda::blocking([a, b] { return a + b; });
+  }
+
+  static entries_t get_entries() noexcept {
+    static constexpr js_list_entry entries[] = {
+        function&lt;"add", &amp;cpp_demo::add&gt;(),
+        VODA_JS_WAITING("slow_add", &amp;cpp_demo::slow_add),
+    };
+    return {entries, countof(entries)};
+  }
+};</code></pre></figure>
+<figure class="code"><figcaption>demo.voda</figcaption><pre><code>import {cpp_demo} from "cpp_demo.plugin";
+
+const demo = new cpp_demo();
+console.log(demo.add(2, 3));
+console.log(demo.slow_add(2, 3));             // suspends this script
+console.log(await demo.slow_addAsync(2, 3));  // returns a Promise</code></pre></figure>
+<p>Errors thrown inside a blocking job become JavaScript exceptions or rejected promises. If the script is stopped while it waits, the wait ends at once.</p>
+</section>
+</div>
+</div>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in development and has no public release yet. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="how-it-works.html">How it works</a></li>
+    <li><a href="features.html">Features</a></li>
+    <li><a href="plugins.html">Plugins</a></li>
+    <li><a href="platforms.html">Platforms</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="assets/site.js" defer></script>
+</body>
+</html>

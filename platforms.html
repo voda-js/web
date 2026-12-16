@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda: platforms</title>
+<meta name="description" content="Where the voda JavaScript runtime builds today: Linux, Windows, macOS, Android and iOS, and how mature each one is.">
+<link rel="canonical" href="https://voda.dev/platforms.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="voda: platforms">
+<meta property="og:description" content="Where the voda JavaScript runtime builds today: Linux, Windows, macOS, Android and iOS, and how mature each one is.">
+<meta property="og:url" content="https://voda.dev/platforms.html">
+<meta property="og:image" content="https://voda.dev/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="how-it-works.html">How it works</a>
+    <a href="features.html">Features</a>
+    <a href="plugins.html">Plugins</a>
+    <a href="platforms.html" aria-current="page">Platforms</a>
+  </nav>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main">
+<div class="wrap page-head"><h1>Platforms</h1><p>One source tree builds for all of these. They are not equally mature, and this page tries to be clear about that.</p></div>
+<div class="wrap doc">
+<details class="toc" open><summary>On this page</summary><ul>
+  <li><a href="#status">Where voda builds</a></li>
+  <li><a href="#differences">What differs</a></li>
+  <li><a href="#next">Before a first release</a></li>
+</ul></details>
+<div class="body">
+<section id="status">
+<h2>Where voda builds</h2>
+<div class="scroll"><table class="wide">
+<thead><tr><th scope="col">Platform</th><th scope="col">Architectures</th><th scope="col">Requires</th><th scope="col">State</th></tr></thead>
+<tbody>
+<tr><th scope="row">Linux</th><td>x86_64</td><td>Clang or GCC</td><td>Main development platform. All tests, stress tests and sanitizers run here.</td></tr>
+<tr><th scope="row">Linux on ARM</th><td>64-bit and 32-bit, including Raspberry Pi</td><td>Cross-compiler</td><td>Builds. Tested less.</td></tr>
+<tr><th scope="row">Windows</th><td>x86_64, ARM64</td><td>clang-cl and the Visual Studio tools</td><td>Builds, with a test runner of its own. ARM64 is cross-built.</td></tr>
+<tr><th scope="row">macOS</th><td>Apple silicon, Intel</td><td>macOS 15</td><td>Builds. Tested less.</td></tr>
+<tr><th scope="row">Android</th><td>ARM64, ARMv7, x86_64, x86, RISC-V 64</td><td>API 33, or 35 for RISC-V</td><td>Builds. Tested less.</td></tr>
+<tr><th scope="row">iOS</th><td>ARM64</td><td>iOS 17</td><td>Builds. Child processes are not available.</td></tr>
+</tbody></table></div>
+<p>Builds outside Linux x86_64 may still have known bugs. There are no packages to download yet.</p>
+</section>
+
+<section id="differences">
+<h2>What differs</h2>
+<dl class="rows">
+  <div><dt>File access</dt><dd>On Linux with io_uring and on Windows, reads and writes suspend only the script. Elsewhere they hold the thread for the length of the call.</dd></div>
+  <div><dt>QUIC and HTTP/3</dt><dd>Available on all platforms. On Linux each connection of a task gets its own socket on its own thread. Elsewhere the listener passes the packets on.</dd></div>
+  <div><dt>Child processes</dt><dd>Everywhere except iOS. On Windows, signals are mapped to their closest equivalent.</dd></div>
+  <div><dt>Audio</dt><dd>PulseAudio, ALSA and JACK on Linux. Core Audio on macOS and iOS. AAudio and OpenSL ES on Android. WASAPI, DirectSound and WinMM on Windows.</dd></div>
+  <div><dt>WebRTC and Skia</dt><dd>These plugins need prebuilt libraries for the target, and are left out of the build where there are none.</dd></div>
+</dl>
+</section>
+
+<section id="next">
+<h2>Before a first release</h2>
+<p>We have no date to share. voda will be released when it is stable enough to be useful to others. Until then, this site is the place to learn what it is, and it will change as voda does.</p>
+</section>
+</div>
+</div>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in development and has no public release yet. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="how-it-works.html">How it works</a></li>
+    <li><a href="features.html">Features</a></li>
+    <li><a href="plugins.html">Plugins</a></li>
+    <li><a href="platforms.html">Platforms</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="assets/site.js" defer></script>
+</body>
+</html>

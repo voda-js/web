@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda: a JavaScript runtime with stackful coroutines</title>
+<meta name="description" content="voda is a JavaScript runtime in development. Every script is a coroutine with its own stack, and many scripts share a small pool of threads.">
+<link rel="canonical" href="https://voda.dev/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="voda: a JavaScript runtime with stackful coroutines">
+<meta property="og:description" content="voda is a JavaScript runtime in development. Every script is a coroutine with its own stack, and many scripts share a small pool of threads.">
+<meta property="og:url" content="https://voda.dev/">
+<meta property="og:image" content="https://voda.dev/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="how-it-works.html">How it works</a>
+    <a href="features.html">Features</a>
+    <a href="plugins.html">Plugins</a>
+    <a href="platforms.html">Platforms</a>
+  </nav>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main">
+<div class="wrap hero">
+  <h1>A JavaScript runtime with stackful coroutines</h1>
+  <p class="lead">Each script in voda runs on a stack of its own. When it has to wait, for a socket, a file or a timer, voda suspends that one script and lets the thread run others. You can write the code from top to bottom, or use promises where they fit better.</p>
+  <p class="dev"><strong>voda is still in development.</strong> There is no public release yet. This site is a first description of what it does and how.</p>
+  <div class="btns"><a class="btn main" href="how-it-works.html">See how it works</a><a class="btn" href="features.html">Browse the features</a></div>
+</div>
+
+<div class="flow">
+  <canvas id="flow" role="img" aria-label="Animation: four pool threads, each shared by several scripts. On every thread one script runs at a time while the others wait."></canvas>
+</div>
+<div class="wrap flow-note">
+  <p>A simulation of four pool threads, slowed down. Each ribbon is a script: wide while it runs, thin while it waits. Only one script runs on a thread at any moment.</p>
+  <button class="btn" id="flow-pause" type="button">Pause</button>
+</div>
+
+<section class="sec"><div class="wrap">
+  <h2>One connection, one script</h2>
+  <p>This is a complete HTTP server. voda starts an instance of <code>hello.js</code> for every connection and spreads the instances over a pool of threads. Inside, a plain loop is enough, because <code>read()</code> and <code>respond()</code> suspend only the script that calls them.</p>
+  <div class="pair" style="margin-top:2rem"><figure class="code"><figcaption>server.voda</figcaption><pre><code>import {server} from "voda:net:http";
+import {task} from "voda::async";
+
+// one instance of hello.js per connection, on the pool
+const http = new server({maxConnections: 1024});
+const port = http.start(new task("./hello.js"), 8080);
+
+console.log(`listening on port ${port}`);</code></pre></figure><figure class="code"><figcaption>hello.js</figcaption><pre><code>// read() and respond() suspend only this script
+export default function (peer) {
+    for (let request; (request = peer.read()) !== null; ) {
+        peer.respond(200, {path: request.path});
+    }
+}</code></pre></figure></div>
+</div></section>
+
+<section class="sec"><div class="wrap">
+  <h2>Three ideas behind it</h2>
+  <div class="ideas">
+    <div>
+      <svg viewBox="0 0 240 120" aria-hidden="true"><g fill="var(--r5)"><rect x="20" y="84" width="88" height="16" rx="3"/><rect x="20" y="64" width="88" height="16" rx="3"/><rect x="20" y="44" width="88" height="16" rx="3"/></g><rect x="20" y="24" width="88" height="16" rx="3" fill="var(--water)"/><g fill="var(--r5)"><rect x="132" y="84" width="88" height="16" rx="3"/></g><rect x="132" y="64" width="88" height="16" rx="3" fill="var(--buoy)"/></svg>
+      <h3>A stack for each script</h3>
+      <p>A waiting call keeps every function above it in place. An ordinary function can wait without being <code>async</code>, and so can a callback you pass to <code>map()</code>.</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 240 120" aria-hidden="true"><g fill="none" stroke-linecap="round"><path d="M20 30H220M20 60H220M20 90H220" stroke="var(--line)" stroke-width="3"/><path d="M28 30h50M92 30h28M160 30h52M40 60h78M134 60h34M28 90h24M70 90h60M150 90h62" stroke="var(--water)" stroke-width="13"/><path d="M134 30h12M182 60h26" stroke="var(--buoy)" stroke-width="13"/></g></svg>
+      <h3>A small pool of threads</h3>
+      <p>By default the pool runs scripts on at most one thread per CPU core. Many instances share each thread, and one that computes for long still lets the others take turns.</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 240 120" aria-hidden="true"><g fill="none" stroke="var(--ink-2)" stroke-width="2"><rect x="20" y="24" width="72" height="72" rx="8"/><rect x="148" y="24" width="72" height="72" rx="8"/></g><path d="M100 60H138" stroke="var(--buoy)" stroke-width="4" stroke-dasharray="6 6"/><rect x="42" y="46" width="28" height="28" rx="4" fill="var(--water)"/><rect x="170" y="46" width="28" height="28" rx="4" fill="var(--water)"/></svg>
+      <h3>Nothing shared by accident</h3>
+      <p>Every instance has its own globals, modules and memory. Instances talk through messages, so one script cannot change a JavaScript object that belongs to another.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="sec"><div class="wrap">
+  <h2>What is in the runtime</h2>
+  <p>The core is one library and a small command line program. These parts need no plugin.</p>
+  <dl class="rows">
+  <div><dt><a href="features.html#tasks">Tasks and threads</a></dt><dd>Run scripts as isolated instances, with messages, replies, transfers and a concurrency limit.</dd></div>
+  <div><dt><a href="features.html#network">Networking</a></dt><dd>Servers and clients for TCP, TLS, UDP, HTTP, HTTPS, WebSocket, QUIC and HTTP/3.</dd></div>
+  <div><dt><a href="features.html#crypto">Cryptography</a></dt><dd>Web Crypto, X.509 certificates, JSON Web Tokens and TLS settings.</dd></div>
+  <div><dt><a href="features.html#files">Files and processes</a></dt><dd>Paths, files, folders, and child processes with line by line output.</dd></div>
+  <div><dt><a href="features.html#globals">Familiar globals</a></dt><dd><code>console</code>, timers, <code>URL</code>, <code>TextEncoder</code>, <code>structuredClone</code>, <code>crypto</code>.</dd></div>
+  <div><dt><a href="features.html#embedding">Embedding</a></dt><dd>A small C API to run scripts inside another program.</dd></div>
+</dl>
+</div></section>
+
+<section class="sec"><div class="wrap">
+  <h2>Plugins for the larger pieces</h2>
+  <p>Databases, media and drawing live in plugins. A plugin is a native library that voda loads when a script imports it, so a script that does not use one does not pay for it.</p>
+  <dl class="rows">
+  <div><dt><a href="plugins.html#storage">Storage</a></dt><dd>SQLite, LevelDB and RocksDB.</dd></div>
+  <div><dt><a href="plugins.html#media">Media</a></dt><dd>Audio devices, image files and pixel operations, FFmpeg codecs, and WebRTC.</dd></div>
+  <div><dt><a href="plugins.html#skia">Drawing</a></dt><dd>2D graphics and text with Skia.</dd></div>
+  <div><dt><a href="plugins.html#write">Your own</a></dt><dd>Written in C++23 against the installed headers.</dd></div>
+</dl>
+</div></section>
+
+<section class="sec"><div class="wrap split">
+  <div class="text"><h2>Where it stands</h2><p>We would rather say too little than promise too much.</p></div>
+  <div class="text">
+    <p>Development happens on Linux x86_64, where the full test, stress and sanitizer suites run. voda also builds for Windows, macOS, Android, iOS and ARM Linux. Those builds are younger, and some have <a href="platforms.html">known problems</a>.</p>
+    <p>voda is not a drop-in replacement for Node.js. It has no npm client and implements only a few Node.js modules. Its engine is QuickJS, a compact interpreter without a JIT compiler, so long calculations in pure JavaScript will be slower than in engines that have one.</p>
+    <p>Names and behavior can change before the first release.</p>
+  </div>
+</div></section>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in development and has no public release yet. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="how-it-works.html">How it works</a></li>
+    <li><a href="features.html">Features</a></li>
+    <li><a href="plugins.html">Plugins</a></li>
+    <li><a href="platforms.html">Platforms</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="assets/site.js" defer></script>
+<script src="assets/flow.js" defer></script>
+</body>
+</html>

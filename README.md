@@ -1,0 +1,22 @@
+# voda.dev
+
+The website of voda, a JavaScript runtime with stackful coroutines. voda is
+still in development.
+
+Plain HTML, CSS and JavaScript. There is no build step and nothing is loaded
+from other servers. To see it locally:
+
+```bash
+python3 -m http.server 8000
+```
+
+| File | What it is |
+|------|------------|
+| `*.html` | the pages; header and footer are repeated in each one |
+| `assets/site.css`, `assets/site.js` | used by every page |
+| `assets/flow.js` | the animation on the home page |
+| `assets/how.js` | the interactive figures of "How it works" |
+| `CNAME` | the domain, read by GitHub Pages |
+
+GitHub Pages publishes the `main` branch. The fonts are under the SIL Open
+Font License, see `assets/fonts`.

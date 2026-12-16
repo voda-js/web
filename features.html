@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda: core features</title>
+<meta name="description" content="Tasks, threads, messages, networking up to HTTP/3, Web Crypto, files, processes and embedding in the voda JavaScript runtime.">
+<link rel="canonical" href="https://voda.dev/features.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="voda: core features">
+<meta property="og:description" content="Tasks, threads, messages, networking up to HTTP/3, Web Crypto, files, processes and embedding in the voda JavaScript runtime.">
+<meta property="og:url" content="https://voda.dev/features.html">
+<meta property="og:image" content="https://voda.dev/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="how-it-works.html">How it works</a>
+    <a href="features.html" aria-current="page">Features</a>
+    <a href="plugins.html">Plugins</a>
+    <a href="platforms.html">Platforms</a>
+  </nav>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main">
+<div class="wrap page-head"><h1>Core features</h1><p>What voda offers without any plugin. Import names are written as they are today and may still change.</p></div>
+<div class="wrap doc">
+<details class="toc" open><summary>On this page</summary><ul>
+  <li><a href="#language">Language and modules</a></li>
+  <li><a href="#tasks">Tasks, threads and messages</a></li>
+  <li><a href="#sources">Sources and sinks</a></li>
+  <li><a href="#processes">Child processes</a></li>
+  <li><a href="#network">Networking</a></li>
+  <li><a href="#crypto">Cryptography</a></li>
+  <li><a href="#files">Files and paths</a></li>
+  <li><a href="#globals">Familiar globals</a></li>
+  <li><a href="#utilities">Utilities</a></li>
+  <li><a href="#command">The command line</a></li>
+  <li><a href="#embedding">Embedding</a></li>
+  <li><a href="#built-on">Built on the work of others</a></li>
+</ul></details>
+<div class="body">
+<section id="language">
+<h2>Language and modules</h2>
+<p>voda runs JavaScript on <a href="https://bellard.org/quickjs/">QuickJS</a>, a small and complete engine by Fabrice Bellard. Classes with private fields, modules, generators, <code>BigInt</code>, promises and top-level <code>await</code> all work.</p>
+<dl class="rows">
+  <div><dt>Modules</dt><dd>ES modules from <code>.voda</code>, <code>.js</code> and <code>.mjs</code> files, with static and dynamic <code>import</code>. <code>import.meta.url</code> and <code>import.meta.main</code> are there.</dd></div>
+  <div><dt>Caching</dt><dd>Sources and bytecode are cached in the process, so starting another instance of the same script does not compile it again. Set <code>is_cached: false</code> to read changes from disk while you develop.</dd></div>
+  <div><dt><code>using</code></dt><dd>Tasks, instances, timers and sinks can be disposed at the end of a block.</dd></div>
+  <div><dt>The <code>script</code> object</dt><dd>Information about the running script: version, operating system, options, and counters that help to find leaks.</dd></div>
+</dl>
+<p class="spec">There is no TypeScript support and no package manager.</p>
+</section>
+
+<section id="tasks">
+<h2>Tasks, threads and messages</h2>
+<p>From <code>voda::async</code>. <a href="how-it-works.html">How voda works</a> explains the ideas with figures.</p>
+<dl class="rows">
+  <div><dt><code>task</code></dt><dd>Runs a script on the shared pool. <code>runAsync()</code> gives its result, <code>start()</code> gives an instance to talk to. Optional concurrency limit.</dd></div>
+  <div><dt><code>thread</code></dt><dd>The same API on a dedicated OS thread.</dd></div>
+  <div><dt>Messages</dt><dd><code>post()</code> to tell, <code>sendAsync()</code> to ask, in both directions. Values are structured clones, with cycles and shared references kept.</dd></div>
+  <div><dt>Transfers</dt><dd>Give up an <code>ArrayBuffer</code> or a native object instead of keeping a copy.</dd></div>
+  <div><dt>Startup options</dt><dd>Stack size, caching and folders, set for each task.</dd></div>
+  <div><dt>Stopping</dt><dd><code>stop()</code> works at any time. Owned instances are stopped first.</dd></div>
+</dl>
+</section>
+
+<section id="sources">
+<h2>Sources and sinks</h2>
+<p>A <code>source</code> publishes a value to every <code>sink</code> with the same name, in any script of the process. It fits live data, such as video frames or prices.</p>
+<figure class="code"><figcaption>sources.voda</figcaption><pre><code>import {source, sink} from "voda::async";
+
+const input = new sink("prices");
+input.onmessage = ({symbol, price}) =&gt; {
+    console.log(symbol, price);
+    input.stop();           // lets the script end
+};
+input.start();
+
+new source("prices").post({symbol: "ABC", price: 12.5});</code></pre></figure>
+<p>Each sink keeps at most 16 messages and 64 MiB of binary data. If a sink is too slow, its newest messages are dropped and counted, so memory stays bounded.</p>
+</section>
+
+<section id="processes">
+<h2>Child processes</h2>
+<p>Start a program, write to it, and read its output as chunks or whole lines. Timeouts, signals and exit codes are supported. Not available on iOS.</p>
+<figure class="code"><figcaption>child.voda</figcaption><pre><code>import {process} from "voda::async";
+
+const child = new process("sort", ["-r"], {input: "a\nb\nc\n", lines: true});
+child.onmessage = (line, stream) =&gt; console.log(stream, line);
+
+console.log("exit code", child.wait());</code></pre></figure>
+</section>
+
+<section id="network">
+<h2>Networking</h2>
+<p>Every protocol has a <code>server</code> and a <code>client</code> with the same basic calls.</p>
+<div class="scroll"><table class="wide">
+<thead><tr><th scope="col">Import</th><th scope="col">Protocol</th><th scope="col">Notes</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>voda:net:tcp</code></th><td>TCP</td><td>Byte streams, with reads by line or delimiter</td></tr>
+<tr><th scope="row"><code>voda:net:tls</code></th><td>TLS</td><td>Certificates are verified by default</td></tr>
+<tr><th scope="row"><code>voda:net:udp</code></th><td>UDP</td><td>Datagrams, with a connection object per peer</td></tr>
+<tr><th scope="row"><code>voda:net:http</code></th><td>HTTP/1.1</td><td>Connection reuse, JSON bodies, <code>sendFile()</code></td></tr>
+<tr><th scope="row"><code>voda:net:https</code></th><td>HTTP/1.1 over TLS</td><td>The same API as HTTP</td></tr>
+<tr><th scope="row"><code>voda:net:ws</code></th><td>WebSocket</td><td>Text, binary and subprotocols</td></tr>
+<tr><th scope="row"><code>voda:net:wss</code></th><td>WebSocket over TLS</td><td>The same API as WebSocket</td></tr>
+<tr><th scope="row"><code>voda:net:quic</code></th><td>QUIC</td><td>Streams, datagrams, connection migration, session resumption</td></tr>
+<tr><th scope="row"><code>voda:net:h3</code></th><td>HTTP/3</td><td>Parallel requests, trailers, priorities, HTTP datagrams</td></tr>
+</tbody></table></div>
+<p>A server can pass each connection to a function, a task or a thread, and <code>maxConnections</code> limits how many it serves at once. This example makes its own certificate and checks it:</p>
+<figure class="code"><figcaption>tls.voda</figcaption><pre><code>import {certificate} from "voda:crypto";
+import {client, server} from "voda:net:https";
+
+const cert = certificate.create({
+    subject: {CN: "localhost"},
+    altNames: ["localhost", "127.0.0.1"],
+});
+
+const https = new server({cert});
+const port = https.start(async (peer) =&gt; {
+    await peer.readAsync();
+    await peer.respondAsync(200, {secure: peer.secure});
+}, 0, "127.0.0.1");
+
+const conn = await new client({ca: cert}).connectAsync("127.0.0.1", port);
+const response = await conn.requestAsync({target: "/"});
+console.log(response.status, response.json);
+await conn.closeAsync();
+https.close();</code></pre></figure>
+<p class="spec">HTTP/2 and a global <code>fetch()</code> are not available today. QUIC does not offer 0-RTT.</p>
+</section>
+
+<section id="crypto">
+<h2>Cryptography</h2>
+<p>Built on BoringSSL. The global <code>crypto</code> object follows the Web Crypto API.</p>
+<dl class="rows">
+  <div><dt>Web Crypto</dt><dd>AES in GCM, CBC, CTR and KW modes, HMAC, RSA, ECDSA, ECDH, Ed25519, X25519, HKDF and PBKDF2. Digests with SHA-1, SHA-2 and SHA-3.</dd></div>
+  <div><dt><code>certificate</code></dt><dd>Load, create, sign, verify and save X.509 certificates, from PEM, DER or PKCS#12. A certificate can be sent to other scripts together with its key.</dd></div>
+  <div><dt><code>jwt</code></dt><dd>Create, decode and verify JSON Web Tokens.</dd></div>
+  <div><dt><code>ssl</code></dt><dd>TLS contexts for native transports.</dd></div>
+</dl>
+<figure class="code"><figcaption>hash.voda</figcaption><pre><code>const data = new TextEncoder().encode("voda");
+const hash = await crypto.subtle.digest("SHA-256", data);
+
+console.log(new Uint8Array(hash).length);   // 32</code></pre></figure>
+</section>
+
+<section id="files">
+<h2>Files and paths</h2>
+<p><code>voda::fs</code> covers paths, files, folders, links, permissions, disk space, and copying with progress.</p>
+<figure class="code"><figcaption>file.voda</figcaption><pre><code>import {file, tempDirectoryPath} from "voda::fs";
+
+const name = `${tempDirectoryPath()}/hello.txt`;
+
+const out = new file(name, "wb");
+out.write("hello from voda\n");
+out.close();
+
+const text = new TextDecoder().decode(new file(name).read());
+console.log(text.trim());</code></pre></figure>
+<p class="spec">On Linux with io_uring and on Windows, a read or write suspends only the calling script. In other builds, and for calls such as opening a file, the thread waits.</p>
+</section>
+
+<section id="globals">
+<h2>Familiar globals</h2>
+<p>These are there in every script, without an import.</p>
+<dl class="rows">
+  <div><dt><code>console</code></dt><dd>Log levels, groups, tables, counters and timers.</dd></div>
+  <div><dt>Timers</dt><dd><code>setTimeout</code>, <code>setInterval</code> and <code>setImmediate</code>, with <code>ref</code> behavior as in Node.js. The modules <code>timers</code> and <code>timers/promises</code> work too.</dd></div>
+  <div><dt>Text and data</dt><dd><code>TextEncoder</code>, <code>TextDecoder</code>, <code>atob</code>, <code>btoa</code>, <code>structuredClone</code>, <code>queueMicrotask</code>.</dd></div>
+  <div><dt>URLs</dt><dd><code>URL</code> and <code>URLSearchParams</code>.</dd></div>
+</dl>
+</section>
+
+<section id="utilities">
+<h2>Utilities</h2>
+<p><code>voda::utils</code> has a <code>logger</code> with levels and patterns, a <code>stopwatch</code>, and <code>sleep()</code> in units from nanoseconds to hours.</p>
+</section>
+
+<section id="command">
+<h2>The command line</h2>
+<p>The <code>voda</code> program runs one script. Arguments for the script are given as JSON.</p>
+<figure class="code"><figcaption>terminal</figcaption><pre><code data-plain>voda server.voda
+voda --json '{"name": "Ada"}' hello.voda
+voda --level debug --stack 1048576 server.voda</code></pre></figure>
+<p>Ctrl-C stops the script and everything it started: instances, child processes, timers and sockets.</p>
+</section>
+
+<section id="embedding">
+<h2>Embedding</h2>
+<p>The runtime is a library with a small C API. A host program can run a script and receive its output and result through a callback.</p>
+<figure class="code"><figcaption>host.c</figcaption><pre><code>#include &lt;voda_js.h&gt;
+#include &lt;stdio.h&gt;
+
+static void on_event(voda_event event, voda_result const* result, void* param)
+{
+    if (VODA_EVENT_FINISH == event &amp;&amp; VODA_TYPE_ERROR == result-&gt;type) {
+        fprintf(stderr, "%.*s\n", (int)result-&gt;str.len, result-&gt;str.ptr);
+    }
+}
+
+int main(void)
+{
+    voda_options opts = {0};
+    opts.name = "demo";
+    opts.level = VODA_LOG_LEVEL_WARN;
+    opts.event = on_event;
+    return voda_eval("console.log('hello')", &amp;opts) ? 0 : 1;
+}</code></pre></figure>
+<p><code>voda_eval()</code> returns when the script and everything it started have ended.</p>
+</section>
+
+<section id="built-on">
+<h2>Built on the work of others</h2>
+<p>voda stands on many open source projects, and we are grateful for them. The core uses QuickJS, Boost (Asio, Beast, Context and Process), BoringSSL, ngtcp2, nghttp3, liburing, mimalloc, spdlog, JSON for Modern C++, jwt-cpp and cxxopts. The plugins add the libraries named on <a href="plugins.html">their page</a>.</p>
+</section>
+</div>
+</div>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in development and has no public release yet. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="how-it-works.html">How it works</a></li>
+    <li><a href="features.html">Features</a></li>
+    <li><a href="plugins.html">Plugins</a></li>
+    <li><a href="platforms.html">Platforms</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="assets/site.js" defer></script>
+</body>
+</html>
