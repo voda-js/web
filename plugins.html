@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>voda: plugins</title>
-<meta name="description" content="SQLite, LevelDB, RocksDB, media, FFmpeg, WebRTC and Skia plugins for the voda JavaScript runtime, and how to write your own.">
+<meta name="description" content="SQLite, LevelDB, RocksDB, media, FFmpeg, llama.cpp, WebRTC and Skia plugins for the voda JavaScript runtime, and how to write your own.">
 <link rel="canonical" href="https://voda.dev/plugins.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="voda: plugins">
-<meta property="og:description" content="SQLite, LevelDB, RocksDB, media, FFmpeg, WebRTC and Skia plugins for the voda JavaScript runtime, and how to write your own.">
+<meta property="og:description" content="SQLite, LevelDB, RocksDB, media, FFmpeg, llama.cpp, WebRTC and Skia plugins for the voda JavaScript runtime, and how to write your own.">
 <meta property="og:url" content="https://voda.dev/plugins.html">
 <meta property="og:image" content="https://voda.dev/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -42,6 +42,7 @@
   <li><a href="#storage">Storage</a></li>
   <li><a href="#media">Media</a></li>
   <li><a href="#ffmpeg">FFmpeg</a></li>
+  <li><a href="#llama-cpp">llama.cpp</a></li>
   <li><a href="#webrtc">WebRTC</a></li>
   <li><a href="#skia">Skia</a></li>
   <li><a href="#bench">Benchmarks</a></li>
@@ -58,6 +59,7 @@
 <tr><th scope="row"><a href="#rocksdb"><code>rocksdb.plugin</code></a></th><td>Key/value storage for larger data sets</td><td>RocksDB 11.13, Snappy</td></tr>
 <tr><th scope="row"><a href="#media"><code>media.plugin</code></a></th><td>Audio devices, image files, pixel operations</td><td>miniaudio, libyuv, libjpeg-turbo, libspng, libwebp</td></tr>
 <tr><th scope="row"><a href="#ffmpeg"><code>FFmpeg.plugin</code></a></th><td>Codecs, containers and streams</td><td>FFmpeg 9, loaded at run time</td></tr>
+<tr><th scope="row"><a href="#llama-cpp"><code>llama-cpp.plugin</code></a></th><td>Language models that read text, images, audio and video</td><td>llama.cpp 1.1, loaded at run time</td></tr>
 <tr><th scope="row"><a href="#webrtc"><code>WebRtc.plugin</code></a></th><td>Peer connections and data channels</td><td>WebRTC M159</td></tr>
 <tr><th scope="row"><a href="#skia"><code>skia.plugin</code></a></th><td>2D drawing and text</td><td>Skia m159</td></tr>
 <tr><th scope="row"><a href="#bench"><code>bench.plugin</code></a></th><td>Benchmarks written in JavaScript</td><td>Google Benchmark</td></tr>
@@ -112,6 +114,24 @@ db.close();</code></pre></figure>
 <h2>FFmpeg</h2>
 <p>Video and audio encoders and decoders, containers, network streams, scaling and resampling. The plugin contains no FFmpeg code. It loads the FFmpeg 9 libraries installed on the machine, and offers what that build supports, including hardware codecs.</p>
 <p class="spec">The license of the FFmpeg build you install applies to your use of it.</p>
+</section>
+
+<section id="llama-cpp">
+<h2>llama.cpp</h2>
+<p>Runs language models from GGUF files on the CPU or the GPU. With a multimodal model a prompt can mix text with images, audio and video. Frames and sounds from the other plugins go in as they are, and so do the bytes of image and sound files.</p>
+<p>The answer comes piece by piece or as a whole, and can be held to a grammar, for example to get valid JSON. Scripts that open the same model share one copy of it in memory.</p>
+<figure class="code"><figcaption>look.voda</figcaption><pre><code>import {model, session} from "llama-cpp.plugin";
+import {file} from "voda::fs";
+
+const m = new model("model.gguf", {mmproj: "mmproj.gguf"});
+const s = new session(m);
+const photo = new Uint8Array(new file("photo.jpg").read());
+
+s.prompt({messages: [{role: "user", content: [photo, "What is this?"]}]});
+for (let text; null !== (text = s.next());) {   // suspends this script
+    console.log(text);
+}</code></pre></figure>
+<p class="spec">The plugin contains no llama.cpp code and no models. It loads the llama.cpp libraries installed on the machine; the license of each model applies to your use of it.</p>
 </section>
 
 <section id="webrtc">

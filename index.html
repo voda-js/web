@@ -104,10 +104,11 @@ export default function (peer) {
 
 <section class="sec"><div class="wrap">
   <h2>Plugins for the larger pieces</h2>
-  <p>Databases, media and drawing live in plugins. A plugin is a native library that voda loads when a script imports it, so a script that does not use one does not pay for it.</p>
+  <p>Databases, media, language models and drawing live in plugins. A plugin is a native library that voda loads when a script imports it, so a script that does not use one does not pay for it.</p>
   <dl class="rows">
   <div><dt><a href="plugins.html#storage">Storage</a></dt><dd>SQLite, LevelDB and RocksDB.</dd></div>
   <div><dt><a href="plugins.html#media">Media</a></dt><dd>Audio devices, image files and pixel operations, FFmpeg codecs, and WebRTC.</dd></div>
+  <div><dt><a href="plugins.html#llama-cpp">Language models</a></dt><dd>Prompts with text, images, audio and video, with llama.cpp.</dd></div>
   <div><dt><a href="plugins.html#skia">Drawing</a></dt><dd>2D graphics and text with Skia.</dd></div>
   <div><dt><a href="plugins.html#write">Your own</a></dt><dd>Written in C++23 against the installed headers.</dd></div>
 </dl>
