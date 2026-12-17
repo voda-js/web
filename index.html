@@ -38,8 +38,8 @@
 <div class="wrap hero">
   <h1>A JavaScript runtime with stackful coroutines</h1>
   <p class="lead">Each script in voda runs on a stack of its own. When it has to wait, for a socket, a file or a timer, voda suspends that one script and lets the thread run others. You can write the code from top to bottom, or use promises where they fit better.</p>
-  <p class="dev"><strong>voda is still in development.</strong> There is no public release yet. This site is a first description of what it does and how.</p>
-  <div class="btns"><a class="btn main" href="how-it-works.html">See how it works</a><a class="btn" href="features.html">Browse the features</a></div>
+  <p class="dev"><strong>voda is in alpha.</strong> You can install it on Linux to try it out, but it is not for production use. Names and behavior can still change.</p>
+  <div class="btns"><a class="btn main" href="how-it-works.html">See how it works</a><a class="btn" href="platforms.html#download">Download the alpha</a><a class="btn" href="features.html">Browse the features</a></div>
 </div>
 
 <div class="flow">
@@ -119,12 +119,12 @@ export default function (peer) {
   <div class="text">
     <p>Development happens on Linux x86_64, where the full test, stress and sanitizer suites run. voda also builds for Windows, macOS, Android, iOS and ARM Linux. Those builds are younger, and some have <a href="platforms.html">known problems</a>.</p>
     <p>voda is not a drop-in replacement for Node.js. It has no npm client and implements only a few Node.js modules. Its engine is QuickJS, a compact interpreter without a JIT compiler, so long calculations in pure JavaScript will be slower than in engines that have one.</p>
-    <p>Names and behavior can change before the first release.</p>
+    <p>Names and behavior can change before the first stable release.</p>
   </div>
 </div></section>
 </main>
 <footer class="foot"><div class="wrap">
-  <p>voda is in development and has no public release yet. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
   <ul>
     <li><a href="how-it-works.html">How it works</a></li>
     <li><a href="features.html">Features</a></li>

@@ -38,11 +38,27 @@
 <div class="wrap page-head"><h1>Platforms</h1><p>One source tree builds for all of these. They are not equally mature, and this page tries to be clear about that.</p></div>
 <div class="wrap doc">
 <details class="toc" open><summary>On this page</summary><ul>
+  <li><a href="#download">Download the alpha</a></li>
   <li><a href="#status">Where voda builds</a></li>
   <li><a href="#differences">What differs</a></li>
-  <li><a href="#next">Before a first release</a></li>
+  <li><a href="#next">Before a stable release</a></li>
 </ul></details>
 <div class="body">
+<section id="download">
+<h2>Download the alpha</h2>
+<p><strong>voda 3.0.2 is an alpha version and not for production use.</strong> Expect bugs, and changes that break your scripts between versions.</p>
+<div class="scroll"><table class="wide">
+<thead><tr><th scope="col">Debian package</th><th scope="col">For</th><th scope="col">Size</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="downloads/voda_3.0.2_amd64.deb" download>voda_3.0.2_amd64.deb</a></th><td>Linux x86_64</td><td>19.6 MB</td></tr>
+<tr><th scope="row"><a href="downloads/voda_3.0.2_arm64.deb" download>voda_3.0.2_arm64.deb</a></th><td>Linux ARM64</td><td>17.8 MB</td></tr>
+</tbody></table></div>
+<p>They need Ubuntu 24.04, Debian 13 or newer. The arm64 package is cross-built and has been tested less. Install the one for your machine from the folder you saved it in:</p>
+<figure class="code"><figcaption>terminal</figcaption><pre><code>sudo apt install ./voda_3.0.2_amd64.deb
+voda --version</code></pre></figure>
+<p>Everything goes to <code>/opt/voda</code>: the runtime, the plugins, the C++ headers, and the documentation with its examples in <code>/opt/voda/docs</code>. To check a download, compare it with <a href="downloads/SHA256SUMS">SHA256SUMS</a>.</p>
+</section>
+
 <section id="status">
 <h2>Where voda builds</h2>
 <div class="scroll"><table class="wide">
@@ -55,7 +71,7 @@
 <tr><th scope="row">Android</th><td>ARM64, ARMv7, x86_64, x86, RISC-V 64</td><td>API 33, or 35 for RISC-V</td><td>Builds. Tested less.</td></tr>
 <tr><th scope="row">iOS</th><td>ARM64</td><td>iOS 17</td><td>Builds. Child processes are not available.</td></tr>
 </tbody></table></div>
-<p>Builds outside Linux x86_64 may still have known bugs. There are no packages to download yet.</p>
+<p>Builds outside Linux x86_64 may still have known bugs.</p>
 </section>
 
 <section id="differences">
@@ -70,14 +86,14 @@
 </section>
 
 <section id="next">
-<h2>Before a first release</h2>
-<p>We have no date to share. voda will be released when it is stable enough to be useful to others. Until then, this site is the place to learn what it is, and it will change as voda does.</p>
+<h2>Before a stable release</h2>
+<p>We have no date to share. voda will leave alpha when it is stable enough to be useful to others. Until then, this site is the place to learn what it is, and it will change as voda does.</p>
 </section>
 </div>
 </div>
 </main>
 <footer class="foot"><div class="wrap">
-  <p>voda is in development and has no public release yet. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
   <ul>
     <li><a href="how-it-works.html">How it works</a></li>
     <li><a href="features.html">Features</a></li>

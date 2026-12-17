@@ -1,7 +1,7 @@
 # voda.dev
 
 The website of voda, a JavaScript runtime with stackful coroutines. voda is
-still in development.
+in alpha and not for production use.
 
 Plain HTML, CSS and JavaScript. There is no build step and nothing is loaded
 from other servers. To see it locally:
@@ -17,6 +17,7 @@ python3 -m http.server 8000
 | `assets/water.js` | the moving water behind every page |
 | `assets/flow.js` | the animation on the home page |
 | `assets/how.js` | the interactive figures of "How it works" |
+| `downloads/` | the Debian packages of the current version and their checksums; Cloudflare takes files up to 25 MiB |
 | `CNAME` | the domain, read by GitHub Pages |
 
 GitHub Pages publishes the `main` branch. The fonts are under the SIL Open
