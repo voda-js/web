@@ -131,6 +131,7 @@ s.prompt({messages: [{role: "user", content: [photo, "What is this?"]}]});
 for (let text; null !== (text = s.next());) {   // suspends this script
     console.log(text);
 }</code></pre></figure>
+<p>Live feeds work as well: decode a film or a stream with the FFmpeg plugin, and ask about its frames and its sound while it plays.</p>
 <p class="spec">The plugin contains no llama.cpp code and no models. It loads the llama.cpp libraries installed on the machine; the license of each model applies to your use of it.</p>
 </section>
 
