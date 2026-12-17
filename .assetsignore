@@ -1,6 +1,8 @@
 .git
 .gitignore
+.wrangler
 .assetsignore
+.nojekyll
 wrangler.jsonc
 README.md
 LICENSE
