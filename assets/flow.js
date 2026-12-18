@@ -1,3 +1,7 @@
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
 // The picture on the home page: four pool threads, each shared by a few
 // scripts. A ribbon is wide while its script runs and thin while it waits.
 // At most one script runs on a thread at a time, as in voda's scheduler.

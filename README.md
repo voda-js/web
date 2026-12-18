@@ -1,3 +1,4 @@
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
 # voda.dev
 
 The website of voda, a JavaScript runtime with stackful coroutines. voda is

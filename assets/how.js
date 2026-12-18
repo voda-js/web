@@ -1,3 +1,7 @@
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
 // The interactive figures of "How it works"
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const $ = (id) => document.getElementById(id);

@@ -1,3 +1,7 @@
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
 // The water behind every page: light refracted by a moving surface, drawn by a
 // small WebGL shader. It reacts to the pointer, gets deeper as you scroll, and
 // stands still when motion is paused. Without WebGL the CSS gradient remains.

@@ -1,3 +1,7 @@
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
 // voda.dev - shared by every page: theme, code colors, table of contents
 (() => {
   const root = document.documentElement;

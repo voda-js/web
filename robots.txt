@@ -1,3 +1,4 @@
+# (c) 2026 voda.dev, Sofia (BG)
 User-agent: *
 Allow: /
 
