@@ -55,14 +55,14 @@
 <div class="scroll"><table class="wide">
 <thead><tr><th scope="col">Import</th><th scope="col">What it adds</th><th scope="col">Built on</th></tr></thead>
 <tbody>
-<tr><th scope="row"><a href="#sqlite"><code>sqlite.plugin</code></a></th><td>SQL and key/value storage in one file</td><td>SQLite 3.54</td></tr>
+<tr><th scope="row"><a href="#sqlite"><code>sqlite.plugin</code></a></th><td>SQL and key/value storage in one file</td><td>SQLite 3.55</td></tr>
 <tr><th scope="row"><a href="#leveldb"><code>leveldb.plugin</code></a></th><td>Ordered key/value storage</td><td>LevelDB 1.23, Snappy</td></tr>
-<tr><th scope="row"><a href="#rocksdb"><code>rocksdb.plugin</code></a></th><td>Key/value storage for larger data sets</td><td>RocksDB 11.13, Snappy</td></tr>
+<tr><th scope="row"><a href="#rocksdb"><code>rocksdb.plugin</code></a></th><td>Key/value storage for larger data sets</td><td>RocksDB 11.14, Snappy</td></tr>
 <tr><th scope="row"><a href="#media"><code>media.plugin</code></a></th><td>Audio devices, image files, pixel operations</td><td>miniaudio, libyuv, libjpeg-turbo, libspng, libwebp</td></tr>
 <tr><th scope="row"><a href="#ffmpeg"><code>FFmpeg.plugin</code></a></th><td>Codecs, containers and streams</td><td>FFmpeg 9, loaded at run time</td></tr>
-<tr><th scope="row"><a href="#llama-cpp"><code>llama-cpp.plugin</code></a></th><td>Language models that read text, images, audio and video</td><td>llama.cpp 1.1, loaded at run time</td></tr>
+<tr><th scope="row"><a href="#llama-cpp"><code>llama-cpp.plugin</code></a></th><td>Language models that read text, images, audio and video</td><td>llama.cpp 1.2 or a later 1.x, loaded at run time</td></tr>
 <tr><th scope="row"><a href="#webrtc"><code>WebRtc.plugin</code></a></th><td>Peer connections and data channels</td><td>WebRTC M160</td></tr>
-<tr><th scope="row"><a href="#skia"><code>skia.plugin</code></a></th><td>2D drawing and text</td><td>Skia m159</td></tr>
+<tr><th scope="row"><a href="#skia"><code>skia.plugin</code></a></th><td>2D drawing and text</td><td>Skia m160</td></tr>
 <tr><th scope="row"><a href="#bench"><code>bench.plugin</code></a></th><td>Benchmarks written in JavaScript</td><td>Google Benchmark</td></tr>
 </tbody></table></div>
 <p>Long calls follow the same rule as the core: <code>get()</code> suspends the script, <code>getAsync()</code> returns a Promise.</p>
@@ -133,7 +133,7 @@ for (let text; null !== (text = s.next());) {   // suspends this script
     console.log(text);
 }</code></pre></figure>
 <p>Live feeds work as well: decode a film or a stream with the FFmpeg plugin, and ask about its frames and its sound while it plays.</p>
-<p class="spec">The plugin contains no llama.cpp code and no models. It loads the llama.cpp libraries installed on the machine; the license of each model applies to your use of it.</p>
+<p class="spec">The plugin contains no llama.cpp code and no models. It loads the llama.cpp libraries installed on the machine, version 1.2 or a later 1.x; on macOS it also finds those from Homebrew. The license of each model applies to your use of it.</p>
 </section>
 
 <section id="webrtc">

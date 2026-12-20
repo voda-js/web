@@ -47,6 +47,8 @@
   <li><a href="#crypto">Cryptography</a></li>
   <li><a href="#files">Files and paths</a></li>
   <li><a href="#globals">Familiar globals</a></li>
+  <li><a href="#formats">Data formats</a></li>
+  <li><a href="#tests">Tests</a></li>
   <li><a href="#utilities">Utilities</a></li>
   <li><a href="#command">The command line</a></li>
   <li><a href="#embedding">Embedding</a></li>
@@ -75,6 +77,7 @@
   <div><dt>Transfers</dt><dd>Give up an <code>ArrayBuffer</code> or a native object instead of keeping a copy.</dd></div>
   <div><dt>Startup options</dt><dd>Stack size, caching and folders, set for each task.</dd></div>
   <div><dt>Stopping</dt><dd><code>stop()</code> works at any time. Owned instances are stopped first.</dd></div>
+  <div><dt><code>timer</code></dt><dd>Calls a function at a fixed period. Unlike <code>setInterval()</code> it does not drift: a late tick does not move the ones after it. The function ends it by returning <code>false</code>.</dd></div>
 </dl>
 </section>
 
@@ -114,7 +117,7 @@ console.log("exit code", child.wait());</code></pre></figure>
 <tr><th scope="row"><code>voda:net:tcp</code></th><td>TCP</td><td>Byte streams, with reads by line or delimiter</td></tr>
 <tr><th scope="row"><code>voda:net:tls</code></th><td>TLS</td><td>Certificates are verified by default</td></tr>
 <tr><th scope="row"><code>voda:net:udp</code></th><td>UDP</td><td>Datagrams, with a connection object per peer</td></tr>
-<tr><th scope="row"><code>voda:net:http</code></th><td>HTTP/1.1</td><td>Connection reuse, JSON bodies, <code>sendFile()</code></td></tr>
+<tr><th scope="row"><code>voda:net:http</code></th><td>HTTP/1.1</td><td>Connection reuse, JSON bodies, redirects, <code>sendFile()</code></td></tr>
 <tr><th scope="row"><code>voda:net:https</code></th><td>HTTP/1.1 over TLS</td><td>The same API as HTTP</td></tr>
 <tr><th scope="row"><code>voda:net:ws</code></th><td>WebSocket</td><td>Text, binary and subprotocols</td></tr>
 <tr><th scope="row"><code>voda:net:wss</code></th><td>WebSocket over TLS</td><td>The same API as WebSocket</td></tr>
@@ -151,10 +154,10 @@ https.close();</code></pre></figure>
 <h2>Cryptography</h2>
 <p>Built on BoringSSL. The global <code>crypto</code> object follows the Web Crypto API.</p>
 <dl class="rows">
-  <div><dt>Web Crypto</dt><dd>AES in GCM, CBC, CTR and KW modes, HMAC, RSA, ECDSA, ECDH, Ed25519, X25519, HKDF and PBKDF2. Digests with SHA-1, SHA-2 and SHA-3.</dd></div>
-  <div><dt><code>certificate</code></dt><dd>Load, create, sign, verify and save X.509 certificates, from PEM, DER or PKCS#12. A certificate can be sent to other scripts together with its key.</dd></div>
+  <div><dt>Web Crypto</dt><dd>AES in GCM, CBC, CTR and KW modes, HMAC, RSA, ECDSA, ECDH, Ed25519, X25519, HKDF and PBKDF2. Digests with SHA-1, SHA-2 and SHA-3. Post-quantum ML-DSA and SLH-DSA signatures and ML-KEM key encapsulation.</dd></div>
+  <div><dt><code>certificate</code></dt><dd>Load, create, sign, verify and save X.509 certificates, from PEM, DER or PKCS#12, with classic or ML-DSA and ML-KEM keys. A certificate can be sent to other scripts together with its key.</dd></div>
   <div><dt><code>jwt</code></dt><dd>Create, decode and verify JSON Web Tokens.</dd></div>
-  <div><dt><code>ssl</code></dt><dd>TLS contexts for native transports.</dd></div>
+  <div><dt><code>ssl</code></dt><dd>TLS contexts for native transports. Key exchange is post-quantum by default, with the hybrid X25519MLKEM768.</dd></div>
 </dl>
 <figure class="code"><figcaption>hash.voda</figcaption><pre><code>const data = new TextEncoder().encode("voda");
 const hash = await crypto.subtle.digest("SHA-256", data);
@@ -189,6 +192,26 @@ console.log(text.trim());</code></pre></figure>
 </dl>
 </section>
 
+<section id="formats">
+<h2>Data formats</h2>
+<p><code>voda:convert</code> turns objects and arrays into JSON, CBOR, MessagePack, BSON, UBJSON or BJData bytes, and bytes back into values.</p>
+<figure class="code"><figcaption>convert.voda</figcaption><pre><code>import {cbor} from "voda:convert";
+
+const bytes = cbor.encode({name: "voda", ports: [80, 443]});
+console.log(bytes.byteLength, cbor.decode(bytes).ports);   // 23 [80, 443]</code></pre></figure>
+<p class="spec">Data from outside is read with limits: no more than 1000 levels of nesting, and no more values than it has bytes.</p>
+</section>
+
+<section id="tests">
+<h2>Tests</h2>
+<p><code>voda:test</code> is a test runner in the style of Jest and <code>bun:test</code>: <code>test()</code>, <code>describe()</code>, <code>expect()</code>, hooks, mocks and spies. A file named <code>*.test.voda</code> runs as tests.</p>
+<figure class="code"><figcaption>sum.test.voda</figcaption><pre><code>import {test, expect} from "voda:test";
+
+test("adds", () =&gt; {
+    expect(1 + 2).toBe(3);
+});</code></pre></figure>
+</section>
+
 <section id="utilities">
 <h2>Utilities</h2>
 <p><code>voda::utils</code> has a <code>logger</code> with levels and patterns, a <code>stopwatch</code>, and <code>sleep()</code> in units from nanoseconds to hours.</p>
@@ -199,7 +222,8 @@ console.log(text.trim());</code></pre></figure>
 <p>The <code>voda</code> program runs one script. Arguments for the script are given as JSON.</p>
 <figure class="code"><figcaption>terminal</figcaption><pre><code data-plain>voda server.voda
 voda --json '{"name": "Ada"}' hello.voda
-voda --level debug --stack 1048576 server.voda</code></pre></figure>
+voda --level debug --stack 1048576 server.voda
+voda test sum.test.voda</code></pre></figure>
 <p>Ctrl-C stops the script and everything it started: instances, child processes, timers and sockets.</p>
 </section>
 
@@ -224,12 +248,12 @@ int main(void)
     opts.event = on_event;
     return voda_eval("console.log('hello')", &amp;opts) ? 0 : 1;
 }</code></pre></figure>
-<p><code>voda_eval()</code> returns when the script and everything it started have ended.</p>
+<p><code>voda_eval()</code> returns when the script and everything it started have ended. To talk to a running script, make it with <code>voda_create()</code> and run it with <code>voda_run()</code>: the host sends messages to <code>parent.onmessage</code> with <code>voda_post()</code>, or <code>voda_send()</code> for an answer, and answers the script's own requests.</p>
 </section>
 
 <section id="built-on">
 <h2>Built on the work of others</h2>
-<p>voda stands on many open source projects, and we are grateful for them. The core uses QuickJS, Boost (Asio, Beast, Context and Process), BoringSSL, ngtcp2, nghttp3, liburing, mimalloc, spdlog, JSON for Modern C++, jwt-cpp and cxxopts. The plugins add the libraries named on <a href="plugins.html">their page</a>.</p>
+<p>voda stands on many open source projects, and we are grateful for them. The core uses QuickJS, Boost (Asio, Beast, Context and Process), BoringSSL, nghttp2, ngtcp2, nghttp3, liburing, mimalloc, spdlog, JSON for Modern C++, jwt-cpp and cxxopts. The plugins add the libraries named on <a href="plugins.html">their page</a>.</p>
 </section>
 </div>
 </div>
