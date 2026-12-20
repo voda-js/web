@@ -118,8 +118,11 @@ console.log("exit code", child.wait());</code></pre></figure>
 <tr><th scope="row"><code>voda:net:https</code></th><td>HTTP/1.1 over TLS</td><td>The same API as HTTP</td></tr>
 <tr><th scope="row"><code>voda:net:ws</code></th><td>WebSocket</td><td>Text, binary and subprotocols</td></tr>
 <tr><th scope="row"><code>voda:net:wss</code></th><td>WebSocket over TLS</td><td>The same API as WebSocket</td></tr>
+<tr><th scope="row"><code>voda:net:h2</code></th><td>HTTP/2 over TLS</td><td>Parallel requests on one connection, trailers, flow control, GOAWAY</td></tr>
+<tr><th scope="row"><code>voda:net:h2c</code></th><td>HTTP/2 in cleartext</td><td>The same API as HTTP/2, with prior knowledge</td></tr>
 <tr><th scope="row"><code>voda:net:quic</code></th><td>QUIC</td><td>Streams, datagrams, connection migration, session resumption</td></tr>
 <tr><th scope="row"><code>voda:net:h3</code></th><td>HTTP/3</td><td>Parallel requests, trailers, priorities, HTTP datagrams</td></tr>
+<tr><th scope="row"><code>voda:net:webtransport</code></th><td>WebTransport over HTTP/3</td><td>Sessions by path, streams both ways, datagrams, close codes</td></tr>
 </tbody></table></div>
 <p>A server can pass each connection to a function, a task or a thread, and <code>maxConnections</code> limits how many it serves at once. This example makes its own certificate and checks it:</p>
 <figure class="code"><figcaption>tls.voda</figcaption><pre><code>import {certificate} from "voda:crypto";
@@ -141,7 +144,7 @@ const response = await conn.requestAsync({target: "/"});
 console.log(response.status, response.json);
 await conn.closeAsync();
 https.close();</code></pre></figure>
-<p class="spec">HTTP/2 and a global <code>fetch()</code> are not available today. QUIC does not offer 0-RTT.</p>
+<p class="spec">A global <code>fetch()</code> is not available today, and HTTP and HTTPS do not switch to HTTP/2 on their own. QUIC does not offer 0-RTT. WebTransport speaks drafts 02 and 07.</p>
 </section>
 
 <section id="crypto">
