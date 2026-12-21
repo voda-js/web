@@ -147,6 +147,8 @@ const response = await conn.requestAsync({target: "/"});
 console.log(response.status, response.json);
 await conn.closeAsync();
 https.close();</code></pre></figure>
+<p>Text from a visitor is safe to put in a header value. A line break or another control character makes the call fail before anything is sent, so it cannot add a header or a second response.</p>
+<p>HTTP and WebSocket clients introduce themselves with <code>User-Agent: voda</code>, and servers with <code>Server: voda</code>. Set the header yourself to use another name. WebSocket servers and WebTransport always send <code>voda</code>.</p>
 <p class="spec">A global <code>fetch()</code> is not available today, and HTTP and HTTPS do not switch to HTTP/2 on their own. QUIC does not offer 0-RTT. WebTransport speaks drafts 02 and 07.</p>
 </section>
 
