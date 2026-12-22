@@ -41,6 +41,7 @@
 <details class="toc" open><summary>On this page</summary><ul>
   <li><a href="#language">Language and modules</a></li>
   <li><a href="#tasks">Tasks, threads and messages</a></li>
+  <li><a href="#limits">Folder and plugin limits</a></li>
   <li><a href="#sources">Sources and sinks</a></li>
   <li><a href="#processes">Child processes</a></li>
   <li><a href="#network">Networking</a></li>
@@ -75,10 +76,31 @@
   <div><dt><code>thread</code></dt><dd>The same API on a dedicated OS thread.</dd></div>
   <div><dt>Messages</dt><dd><code>post()</code> to tell, <code>sendAsync()</code> to ask, in both directions. Values are structured clones, with cycles and shared references kept.</dd></div>
   <div><dt>Transfers</dt><dd>Give up an <code>ArrayBuffer</code> or a native object instead of keeping a copy.</dd></div>
-  <div><dt>Startup options</dt><dd>Stack size, caching and folders, set for each task.</dd></div>
+  <div><dt><code>coro</code></dt><dd>Runs a script inside the calling one: the same thread, but its own globals, modules and options. It is loaded once and called many times, for a small part of the price of a task.</dd></div>
+  <div><dt>Startup options</dt><dd>Stack size, caching, <a href="#limits">folders and plugins</a>, set for each task.</dd></div>
   <div><dt>Stopping</dt><dd><code>stop()</code> works at any time. Owned instances are stopped first.</dd></div>
   <div><dt><code>timer</code></dt><dd>Calls a function at a fixed period. Unlike <code>setInterval()</code> it does not drift: a late tick does not move the ones after it. The function ends it by returning <code>false</code>.</dd></div>
 </dl>
+</section>
+
+<section id="limits">
+<h2>Folder and plugin limits</h2>
+<p>One server can run the same scripts for many users and keep their files apart. A <code>coro</code>, <code>task</code> or <code>thread</code> with a <code>data</code> folder reaches only that folder: <code>../..</code>, absolute names and links that lead elsewhere are refused.</p>
+<figure class="code"><figcaption>server.voda</figcaption><pre><code>import {coro} from "voda::async";
+
+const page = new coro("page.js", {options: {
+    data: `/srv/users/${user}`,        // read and write; "notes.txt" is a file in here
+    shared: "/srv/public",             // read only
+    allow_plugins: ["sqlite"],         // the only plugins it may import
+}});
+await page.runAsync(conn, request);</code></pre></figure>
+<dl class="rows">
+  <div><dt>Files</dt><dd>The limits hold for <code>voda::fs</code>, <code>sendFile()</code>, certificates and every plugin that comes with voda: databases, images, fonts, models and FFmpeg.</dd></div>
+  <div><dt>Code</dt><dd>Scripts are imported only from the folder of the main script and the libraries, never from a user's folder. A limited script starts no other programs.</dd></div>
+  <div><dt>Children</dt><dd>Whatever a limited script starts gets the same limits or narrower ones.</dd></div>
+  <div><dt>Plugins</dt><dd><code>allow_plugins</code> lists the only ones a script may import, <code>ban_plugins</code> those it may not. Both work without folder limits too.</dd></div>
+</dl>
+<p class="spec">The limits protect trusted scripts from bad file names. They are not a sandbox for hostile code, and they do not limit memory, disk space, CPU or network.</p>
 </section>
 
 <section id="sources">
@@ -238,7 +260,10 @@ test("adds", () =&gt; {
 <figure class="code"><figcaption>terminal</figcaption><pre><code data-plain>voda server.voda
 voda --json '{"name": "Ada"}' hello.voda
 voda --level debug --stack 1048576 server.voda
-voda test sum.test.voda</code></pre></figure>
+voda test sum.test.voda
+voda --confine /srv/data --shared /srv/public server.voda
+voda --allow-plugins sqlite,media server.voda</code></pre></figure>
+<p><code>--confine</code> lets the script reach only one folder, see <a href="#limits">folder and plugin limits</a>.</p>
 <p>Ctrl-C stops the script and everything it started: instances, child processes, timers and sockets.</p>
 </section>
 
@@ -264,6 +289,7 @@ int main(void)
     return voda_eval("console.log('hello')", &amp;opts) ? 0 : 1;
 }</code></pre></figure>
 <p><code>voda_eval()</code> returns when the script and everything it started have ended. To talk to a running script, make it with <code>voda_create()</code> and run it with <code>voda_run()</code>: the host sends messages to <code>parent.onmessage</code> with <code>voda_post()</code>, or <code>voda_send()</code> for an answer, and answers the script's own requests.</p>
+<p>A script of a host program reaches no files until the host names a <code>data</code> or <code>shared</code> folder in the options, or sets <code>unlimited</code>.</p>
 </section>
 
 <section id="built-on">
