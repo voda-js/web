@@ -190,7 +190,7 @@ const demo = new cpp_demo();
 console.log(demo.add(2, 3));
 console.log(demo.slow_add(2, 3));             // suspends this script
 console.log(await demo.slow_addAsync(2, 3));  // returns a Promise</code></pre></figure>
-<p>Errors thrown inside a blocking job become JavaScript exceptions or rejected promises. If the script is stopped while it waits, the wait ends at once.</p>
+<p>Errors thrown inside a blocking job become JavaScript exceptions or rejected promises. The job lets go of everything it captured before the script gets the result, so a database it used can be closed and opened again right away. If the script is stopped while it waits, the wait ends at once.</p>
 </section>
 </div>
 </div>
