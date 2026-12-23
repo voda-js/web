@@ -64,7 +64,7 @@
   <figcaption>Two scripts on one thread. Each has a stack. The newest call is on top.</figcaption>
 </figure>
 <p>It works in callbacks as well. Here <code>map()</code> calls <code>load()</code>, and <code>load()</code> waits:</p>
-<figure class="code"><figcaption>nested.voda</figcaption><pre><code>import {sleep} from "voda::utils";
+<figure class="code"><figcaption>nested.voda</figcaption><pre><code>import {sleep} from "voda:utils";
 
 // an ordinary function, called from an ordinary callback
 function load(id) {
@@ -86,7 +86,7 @@ console.log(items.join(", "));</code></pre></figure>
 <tr><th scope="row"><code>read()</code></th><td>the value, or throws</td><td>This script is suspended, including its callbacks and timers. Other scripts on the thread go on.</td></tr>
 <tr><th scope="row"><code>readAsync()</code></th><td>a Promise</td><td>This script goes on too. Use <code>await</code>, or start several at once.</td></tr>
 </tbody></table></div>
-<figure class="code"><figcaption>forms.voda</figcaption><pre><code>import {sleep, sleepAsync} from "voda::utils";
+<figure class="code"><figcaption>forms.voda</figcaption><pre><code>import {sleep, sleepAsync} from "voda:utils";
 
 sleep(50);                  // bare: this script waits here
 
@@ -102,7 +102,7 @@ console.log("done");</code></pre></figure>
 <section id="tasks">
 <h2>Tasks and instances</h2>
 <p>A <code>task</code> is a script file that is ready to run. Each run is an <em>instance</em>, with its own JavaScript runtime, globals and modules. The default export receives the arguments, and what it returns is the result.</p>
-<div class="pair"><figure class="code"><figcaption>main.voda</figcaption><pre><code>import {task} from "voda::async";
+<div class="pair"><figure class="code"><figcaption>main.voda</figcaption><pre><code>import {task} from "voda:async";
 
 const worker = new task("sum.js", {concurrency: 2});
 
@@ -178,7 +178,7 @@ console.log(totals.join(", "));</code></pre></figure><figure class="code"><figca
   <div class="msg" id="msg"><div class="box"><b>Parent</b><small>its own memory</small><div class="slot" id="msg-l"></div></div><div></div><div class="box"><b>Instance</b><small>its own memory</small><div class="slot" id="msg-r"></div></div></div>
   <p class="say" id="msg-say" aria-live="polite"></p>
 </figure>
-<div class="pair"><figure class="code"><figcaption>ask.voda</figcaption><pre><code>import {task} from "voda::async";
+<div class="pair"><figure class="code"><figcaption>ask.voda</figcaption><pre><code>import {task} from "voda:async";
 
 const worker = new task("adder.js").start();
 
@@ -190,7 +190,7 @@ await worker.waitAsync();</code></pre></figure><figure class="code"><figcaption>
     parent.onmessage = ({a, b}) =&gt; a + b;
 }</code></pre></figure></div>
 <p>Large buffers can be transferred instead of kept on both sides:</p>
-<div class="pair"><figure class="code"><figcaption>move.voda</figcaption><pre><code>import {task} from "voda::async";
+<div class="pair"><figure class="code"><figcaption>move.voda</figcaption><pre><code>import {task} from "voda:async";
 
 const worker = new task("invert.js").start();
 const frame = new ArrayBuffer(1920 * 1080);

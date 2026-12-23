@@ -72,7 +72,7 @@
 <h2>Storage</h2>
 <p>The three databases share one key/value API: <code>put</code>, <code>get</code>, <code>del</code>, atomic batches, ordered ranges, iterators and snapshots. Values can be strings, buffers or JSON, and come back with the same type.</p>
 <figure class="code"><figcaption>kv.voda</figcaption><pre><code>import {leveldb} from "leveldb.plugin";
-import {tempDirectoryPath} from "voda::fs";
+import {tempDirectoryPath} from "voda:fs";
 
 const db = new leveldb(`${tempDirectoryPath()}/voda-site-kv`);
 db.put("user:1", {name: "Ada"});
@@ -122,7 +122,7 @@ db.close();</code></pre></figure>
 <p>Runs language models from GGUF files on the CPU or the GPU. With a multimodal model a prompt can mix text with images, audio and video. Frames and sounds from the other plugins go in as they are, and so do the bytes of image and sound files.</p>
 <p>The answer comes piece by piece or as a whole, and can be held to a grammar, for example to get valid JSON. Scripts that open the same model share one copy of it in memory.</p>
 <figure class="code"><figcaption>look.voda</figcaption><pre><code>import {model, session} from "llama-cpp.plugin";
-import {file} from "voda::fs";
+import {file} from "voda:fs";
 
 const m = new model("model.gguf", {mmproj: "mmproj.gguf"});
 const s = new session(m);
@@ -163,11 +163,11 @@ console.log(frame.format, frame.width, frame.height);</code></pre></figure>
 
 <section id="write">
 <h2>Writing your own</h2>
-<p>A plugin is a shared library in C++23, built against the installed headers. You describe a class once, and voda takes care of the conversions between C++ and JavaScript.</p>
+<p>A plugin is a shared library in C++23, built against the headers of voda. The alpha download does not contain them yet. You describe a class once, and voda takes care of the conversions between C++ and JavaScript.</p>
 <p>For slow work, return a <code>voda::promise</code>. One binding gives scripts both forms of the call.</p>
 <figure class="code"><figcaption>plugin.cpp (excerpt)</figcaption><pre><code>class cpp_demo final : public js_base&lt;"cpp_demo", "minimal C++ plugin", 1&gt; {
 public:
-  static std::unique_ptr&lt;cpp_demo&gt; create() { return std::make_unique&lt;cpp_demo&gt;(); }
+  static voda::unique_ptr&lt;cpp_demo&gt; create() { return voda::make_unique&lt;cpp_demo&gt;(); }
 
   int32_t add(int32_t a, int32_t b) noexcept { return a + b; }
 

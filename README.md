@@ -18,7 +18,7 @@ python3 -m http.server 8000
 | `assets/water.js` | the moving water behind every page |
 | `assets/flow.js` | the animation on the home page |
 | `assets/how.js` | the interactive figures of "How it works" |
-| `downloads/` | the Debian packages of the current version and their checksums; Cloudflare takes files up to 25 MiB |
+| `downloads/` | the Linux archives of the current version and their checksums, written by `build.sh install` of voda; Cloudflare takes files up to 25 MiB |
 | `CNAME` | the domain, read by GitHub Pages |
 
 GitHub Pages publishes the `main` branch. The fonts are under the SIL Open

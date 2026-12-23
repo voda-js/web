@@ -55,7 +55,7 @@
   <h2>One connection, one script</h2>
   <p>This is a complete HTTP server. voda starts an instance of <code>hello.js</code> for every connection and spreads the instances over a pool of threads. Inside, a plain loop is enough, because <code>read()</code> and <code>respond()</code> suspend only the script that calls them.</p>
   <div class="pair" style="margin-top:2rem"><figure class="code"><figcaption>server.voda</figcaption><pre><code>import {server} from "voda:net:http";
-import {task} from "voda::async";
+import {task} from "voda:async";
 
 // one instance of hello.js per connection, on the pool
 const http = new server({maxConnections: 1024});
@@ -114,7 +114,7 @@ export default function (peer) {
   <div><dt><a href="plugins.html#media">Media</a></dt><dd>Audio devices, image files and pixel operations, FFmpeg codecs, and WebRTC.</dd></div>
   <div><dt><a href="plugins.html#llama-cpp">Language models</a></dt><dd>Prompts with text, images, audio and video, with llama.cpp.</dd></div>
   <div><dt><a href="plugins.html#skia">Drawing</a></dt><dd>2D graphics and text with Skia.</dd></div>
-  <div><dt><a href="plugins.html#write">Your own</a></dt><dd>Written in C++23 against the installed headers.</dd></div>
+  <div><dt><a href="plugins.html#write">Your own</a></dt><dd>Written in C++23 against the headers of voda.</dd></div>
 </dl>
 </div></section>
 

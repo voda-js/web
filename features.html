@@ -70,7 +70,7 @@
 
 <section id="tasks">
 <h2>Tasks, threads and messages</h2>
-<p>From <code>voda::async</code>. <a href="how-it-works.html">How voda works</a> explains the ideas with figures.</p>
+<p>From <code>voda:async</code>. <a href="how-it-works.html">How voda works</a> explains the ideas with figures.</p>
 <dl class="rows">
   <div><dt><code>task</code></dt><dd>Runs a script on the shared pool. <code>runAsync()</code> gives its result, <code>start()</code> gives an instance to talk to. Optional concurrency limit.</dd></div>
   <div><dt><code>thread</code></dt><dd>The same API on a dedicated OS thread.</dd></div>
@@ -86,7 +86,7 @@
 <section id="limits">
 <h2>Folder and plugin limits</h2>
 <p>One server can run the same scripts for many users and keep their files apart. A <code>coro</code>, <code>task</code> or <code>thread</code> with a <code>data</code> folder reaches only that folder: <code>../..</code>, absolute names and links that lead elsewhere are refused.</p>
-<figure class="code"><figcaption>server.voda</figcaption><pre><code>import {coro} from "voda::async";
+<figure class="code"><figcaption>server.voda</figcaption><pre><code>import {coro} from "voda:async";
 
 const page = new coro("page.js", {options: {
     data: `/srv/users/${user}`,        // read and write; "notes.txt" is a file in here
@@ -95,7 +95,7 @@ const page = new coro("page.js", {options: {
 }});
 await page.runAsync(conn, request);</code></pre></figure>
 <dl class="rows">
-  <div><dt>Files</dt><dd>The limits hold for <code>voda::fs</code>, <code>sendFile()</code>, certificates and every plugin that comes with voda: databases, images, fonts, models and FFmpeg.</dd></div>
+  <div><dt>Files</dt><dd>The limits hold for <code>voda:fs</code>, <code>sendFile()</code>, certificates and every plugin that comes with voda: databases, images, fonts, models and FFmpeg.</dd></div>
   <div><dt>Code</dt><dd>Scripts are imported only from the folder of the main script and the libraries, never from a user's folder. A limited script starts no other programs.</dd></div>
   <div><dt>Children</dt><dd>Whatever a limited script starts gets the same limits or narrower ones.</dd></div>
   <div><dt>Plugins</dt><dd><code>allow_plugins</code> lists the only ones a script may import, <code>ban_plugins</code> those it may not. Both work without folder limits too.</dd></div>
@@ -106,7 +106,7 @@ await page.runAsync(conn, request);</code></pre></figure>
 <section id="sources">
 <h2>Sources and sinks</h2>
 <p>A <code>source</code> publishes a value to every <code>sink</code> with the same name, in any script of the process. It fits live data, such as video frames or prices.</p>
-<figure class="code"><figcaption>sources.voda</figcaption><pre><code>import {source, sink} from "voda::async";
+<figure class="code"><figcaption>sources.voda</figcaption><pre><code>import {source, sink} from "voda:async";
 
 const input = new sink("prices");
 input.onmessage = ({symbol, price}) =&gt; {
@@ -122,7 +122,7 @@ new source("prices").post({symbol: "ABC", price: 12.5});</code></pre></figure>
 <section id="processes">
 <h2>Child processes</h2>
 <p>Start a program, write to it, and read its output as chunks or whole lines. Timeouts, signals and exit codes are supported. Not available on iOS.</p>
-<figure class="code"><figcaption>child.voda</figcaption><pre><code>import {process} from "voda::async";
+<figure class="code"><figcaption>child.voda</figcaption><pre><code>import {process} from "voda:async";
 
 const child = new process("sort", ["-r"], {input: "a\nb\nc\n", lines: true});
 child.onmessage = (line, stream) =&gt; console.log(stream, line);
@@ -172,7 +172,7 @@ await conn.closeAsync();
 https.close();</code></pre></figure>
 <p>gRPC runs on an HTTP/2 connection: a <code>channel</code> makes calls and a <code>service</code> answers them. With a schema made by <code>protoc</code>, messages are plain objects. Without one they are bytes.</p>
 <figure class="code"><figcaption>greeter.voda</figcaption><pre><code>import {client} from "voda:net:h2";
-import {file} from "voda::fs";
+import {file} from "voda:fs";
 import {channel, schema} from "voda:net:grpc";
 
 const types = new schema(new file("grpc.pb").read());
@@ -204,8 +204,8 @@ console.log(new Uint8Array(hash).length);   // 32</code></pre></figure>
 
 <section id="files">
 <h2>Files and paths</h2>
-<p><code>voda::fs</code> covers paths, files, folders, links, permissions, disk space, and copying with progress.</p>
-<figure class="code"><figcaption>file.voda</figcaption><pre><code>import {file, tempDirectoryPath} from "voda::fs";
+<p><code>voda:fs</code> covers paths, files, folders, links, permissions, disk space, and copying with progress.</p>
+<figure class="code"><figcaption>file.voda</figcaption><pre><code>import {file, tempDirectoryPath} from "voda:fs";
 
 const name = `${tempDirectoryPath()}/hello.txt`;
 
@@ -251,7 +251,7 @@ test("adds", () =&gt; {
 
 <section id="utilities">
 <h2>Utilities</h2>
-<p><code>voda::utils</code> has a <code>logger</code> with levels and patterns, a <code>stopwatch</code>, and <code>sleep()</code> in units from nanoseconds to hours.</p>
+<p><code>voda:utils</code> has a <code>logger</code> with levels and patterns, a <code>stopwatch</code>, and <code>sleep()</code> in units from nanoseconds to hours.</p>
 </section>
 
 <section id="command">
@@ -273,10 +273,10 @@ voda --allow-plugins sqlite,media server.voda</code></pre></figure>
 <figure class="code"><figcaption>host.c</figcaption><pre><code>#include &lt;voda_js.h&gt;
 #include &lt;stdio.h&gt;
 
-static void on_event(voda_event event, voda_result const* result, void* param)
+static void on_event(voda_event event, voda_value const* value, void* param)
 {
-    if (VODA_EVENT_FINISH == event &amp;&amp; VODA_TYPE_ERROR == result-&gt;type) {
-        fprintf(stderr, "%.*s\n", (int)result-&gt;str.len, result-&gt;str.ptr);
+    if (VODA_EVENT_FINISH == event &amp;&amp; VODA_TYPE_ERROR == value-&gt;type) {
+        fprintf(stderr, "%.*s\n", (int)value-&gt;str.len, value-&gt;str.ptr);
     }
 }
 
