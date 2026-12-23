@@ -40,6 +40,7 @@
 <div class="wrap doc">
 <details class="toc" open><summary>On this page</summary><ul>
   <li><a href="#download">Download the alpha</a></li>
+  <li><a href="#changes">New in 3.0.3</a></li>
   <li><a href="#status">Where voda builds</a></li>
   <li><a href="#differences">What differs</a></li>
   <li><a href="#next">Before a stable release</a></li>
@@ -58,6 +59,42 @@
 <figure class="code"><figcaption>terminal</figcaption><pre><code>sudo tar -xf voda_3.0.2_linux_amd64.tar.xz -C /opt
 /opt/voda/bin/voda --version</code></pre></figure>
 <p>The archive has one folder, <code>voda</code>, with the runtime, the plugins, and the documentation with its examples in <code>docs</code>. It runs from any place. To update, delete the old folder first. If you installed the earlier Debian package, remove it with <code>sudo apt remove voda</code>. To check a download, compare it with <a href="downloads/SHA256SUMS">SHA256SUMS</a>.</p>
+</section>
+
+<section id="changes">
+<h2>New in 3.0.3</h2>
+<p>What changed since 3.0.2, the first version for download.</p>
+<h3>New features</h3>
+<dl class="rows">
+  <div><dt><a href="features.html#network">HTTP/2</a></dt><dd>Servers and clients over TLS and in cleartext, with <code>voda:net:h2</code> and <code>voda:net:h2c</code>.</dd></div>
+  <div><dt><a href="features.html#network">gRPC</a></dt><dd>Unary and streaming calls, Protobuf schemas, metadata and deadlines, with <code>voda:net:grpc</code>.</dd></div>
+  <div><dt><a href="features.html#network">WebTransport</a></dt><dd>Sessions over HTTP/3 with streams and datagrams, with <code>voda:net:webtransport</code>.</dd></div>
+  <div><dt><a href="features.html#tasks"><code>coro</code></a></dt><dd>Runs a script inside the calling one, for a small part of the price of a task.</dd></div>
+  <div><dt><a href="features.html#tasks"><code>timer</code></a></dt><dd>Calls a function at a fixed period, without drift.</dd></div>
+  <div><dt><a href="features.html#limits">Folder and plugin limits</a></dt><dd>Keep a script in its own folder, and choose which plugins it may import.</dd></div>
+  <div><dt><a href="features.html#formats"><code>voda:convert</code></a></dt><dd>JSON, CBOR, MessagePack, BSON, UBJSON and BJData.</dd></div>
+  <div><dt><a href="features.html#tests"><code>voda:test</code></a></dt><dd>A built-in test runner, and the command <code>voda test</code>.</dd></div>
+  <div><dt><a href="features.html#crypto">Post-quantum cryptography</a></dt><dd>ML-DSA, SLH-DSA and ML-KEM in Web Crypto, ML-DSA and ML-KEM in certificates.</dd></div>
+  <div><dt><a href="features.html#embedding">Embedding</a></dt><dd>A host program can exchange messages with a running script, stop it, and receive its console output.</dd></div>
+</dl>
+<h3>Faster</h3>
+<ul>
+  <li>The x86_64 build uses AVX2 and is optimized with profiles of real runs. Our native benchmarks run about 20% faster than with a plain build.</li>
+  <li>On Linux, plain HTTP sends files straight from the kernel, without copying them through voda.</li>
+  <li>Tasks start faster, and unused memory goes back to the system.</li>
+</ul>
+<h3>Safer</h3>
+<ul>
+  <li>HTTP and WebSocket refuse header values with line breaks or other control characters.</li>
+  <li>An HTTP/1.1 server no longer reads the rest of a refused body as the next request.</li>
+  <li>HTTP and HTTPS servers drop silent clients after 30 seconds, unless you set another <code>timeout</code>.</li>
+</ul>
+<h3>Changes to your scripts</h3>
+<ul>
+  <li>Three modules have new names, with one colon like all others: <code>voda:async</code>, <code>voda:fs</code> and <code>voda:utils</code>.</li>
+  <li>The options <code>curr</code> and <code>temp</code> are gone. Use <code>data</code> and <code>shared</code>.</li>
+  <li>The C API was rewritten, so host programs must be adapted.</li>
+</ul>
 </section>
 
 <section id="status">
