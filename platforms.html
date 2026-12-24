@@ -51,18 +51,24 @@
 <h2>Download the alpha</h2>
 <p><strong>voda 3.0.3 is an alpha version and not for production use.</strong> Expect bugs, and changes that break your scripts between versions.</p>
 <div class="scroll"><table class="wide">
-<thead><tr><th scope="col">Archive</th><th scope="col">For</th><th scope="col">Size</th></tr></thead>
+<thead><tr><th scope="col">Download</th><th scope="col">For</th><th scope="col">Size</th></tr></thead>
 <tbody>
 <tr><th scope="row"><a href="downloads/voda_3.0.3_linux_amd64.tar.xz" download>voda_3.0.3_linux_amd64.tar.xz</a></th><td>Linux x86_64 with AVX2</td><td>25.2 MB</td></tr>
 <tr><th scope="row"><a href="downloads/voda_3.0.3_linux_arm64.tar.xz" download>voda_3.0.3_linux_arm64.tar.xz</a></th><td>Linux ARM64</td><td>17.8 MB</td></tr>
 <tr><th scope="row"><a href="https://github.com/voda-js/web/releases/download/v3.0.3/voda_3.0.3_windows_amd64.zip">voda_3.0.3_windows_amd64.zip</a></th><td>Windows x86_64</td><td>28.9 MB</td></tr>
 <tr><th scope="row"><a href="https://github.com/voda-js/web/releases/download/v3.0.3/voda_3.0.3_windows_arm64.zip">voda_3.0.3_windows_arm64.zip</a></th><td>Windows ARM64</td><td>26.1 MB</td></tr>
+<tr><th scope="row"><a href="https://github.com/voda-js/voda/releases/download/v3.0.3/voda_3.0.3_macos_arm64.pkg">voda_3.0.3_macos_arm64.pkg</a></th><td>macOS Apple silicon</td><td>24.3 MB</td></tr>
+<tr><th scope="row"><a href="https://github.com/voda-js/voda/releases/download/v3.0.3/voda_3.0.3_macos_x86_64.pkg">voda_3.0.3_macos_x86_64.pkg</a></th><td>macOS Intel</td><td>27.3 MB</td></tr>
 </tbody></table></div>
 <p>The Linux archives use the C and C++ libraries of your system, and need those of Ubuntu 24.04, Debian 13, Fedora 40 or newer. The Skia plugin also needs <code>libfontconfig</code>. On x86_64 the CPU must have AVX2, as Intel Core has since 2013 and AMD Ryzen from the start. The arm64 archives are cross-built and have been tested less. Unpack the one for your machine from the folder you saved it in:</p>
 <figure class="code"><figcaption>terminal</figcaption><pre><code>sudo tar -xf voda_3.0.3_linux_amd64.tar.xz -C /opt
 /opt/voda/bin/voda --version</code></pre></figure>
 <p>On Windows, unzip the archive and run <code>bin\voda.exe</code>.</p>
-<p>The archive has one folder, <code>voda</code>, with the runtime, the plugins, and the documentation with its examples in <code>docs</code>. It runs from any place. To update, delete the old folder first. If you installed the earlier Debian package, remove it with <code>sudo apt remove voda</code>. To check a download, compare it with <a href="downloads/SHA256SUMS">SHA256SUMS</a>.</p>
+<p>On macOS, open the package for your Mac, or install it from the terminal:</p>
+<figure class="code"><figcaption>terminal</figcaption><pre><code>sudo installer -pkg voda_3.0.3_macos_arm64.pkg -target /
+voda --version</code></pre></figure>
+<p>The macOS package installs to <code>/usr/local/voda</code> and links <code>voda</code> in <code>/usr/local/bin</code>. It is not signed: if macOS blocks it, right-click it in the Finder and choose Open, or use the <code>installer</code> command above.</p>
+<p>The Linux archives and Windows zip have one folder, <code>voda</code>, with the runtime, the plugins, and the documentation with its examples in <code>docs</code>. It runs from any place. To update, delete the old folder first. If you installed the earlier Debian package, remove it with <code>sudo apt remove voda</code>. To check a Linux download, compare it with <a href="downloads/SHA256SUMS">SHA256SUMS</a>.</p>
 </section>
 
 <section id="changes">
