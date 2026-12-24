@@ -1,0 +1,40 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  rocksdb - merge operators: counters and append-only lists without a
+//  read-modify-write round trip.
+//
+import {rocksdb, destroy} from "rocksdb.plugin";
+import * as fs from "voda:fs";
+
+const dir = fs.tempDirectoryPath().toString() + "/voda-rocksdb-merge-" + Date.now();
+fs.removeAll(dir);
+
+//  "add" sums numbers
+const counters = new rocksdb(dir + "-add", {mergeOperator: "add"});
+await Promise.all(Array.from({length: 100}, () => counters.mergeAsync("hits", 1)));
+counters.merge("hits", 0.5);
+console.log("hits:", counters.get("hits"));
+counters.close();
+destroy(dir + "-add");
+
+//  "append" joins strings (or ArrayBuffers) with mergeSeparator
+const log = new rocksdb(dir + "-append", {mergeOperator: "append", mergeSeparator: "\n"});
+log.merge("log", "started");
+log.merge("log", "working");
+log.merge("log", "done");
+console.log("log:\n" + log.get("log"));
+
+//  a column family can bring its own operator
+log.createColumnFamily("totals", {mergeOperator: "add"});
+log.merge("bytes", 512, {columnFamily: "totals"});
+log.merge("bytes", 512, {columnFamily: "totals"});
+console.log("bytes:", log.get("bytes", {columnFamily: "totals"}));
+log.close();
+destroy(dir + "-append");
+
+fs.removeAll(dir + "-add");
+fs.removeAll(dir + "-append");
+fs.removeAll(dir);

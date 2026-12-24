@@ -1,0 +1,38 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  text: an answer piece by piece, as a whole, and one that follows a grammar.
+//  With a chat model it answers a question:
+//
+//    voda text.voda --json '{"model": "model.gguf"}'
+//
+import {model, session} from "llama-cpp.plugin";
+
+const tests = script.options.path + "/../../tests/llama-cpp/models";
+
+export default async function (args)
+{
+    const m = new model(args?.model ?? tests + "/stories260K.gguf", {gpu_layers: args?.model ? -1 : 0});
+    const s = new session(m, {temperature: 0});
+
+    //  a chat model gets messages, any other one a text to go on with
+    const ask = (question) => m.info.chat ? {messages: [{role: "user", content: question}]} : question;
+
+    //  piece by piece; next() suspends this script, nextAsync() returns a Promise
+    s.prompt(ask("Once upon a time"));
+    let text = "";
+    for (let piece; text.length < 200 && null !== (piece = s.next());) {
+        text += piece;
+    }
+    console.log(text);
+
+    //  the session remembers: a second prompt needs only the new text
+    const answer = await s.generateAsync(ask(" One day, the dog"), {max_tokens: 60, stop: ["."]});
+    console.log(`${answer.text} (${answer.reason}, ${answer.tokens} tokens, ${s.used} of ${s.context} used)`);
+
+    //  a grammar: the answer can only be one of these
+    const strict = new session(m, {grammar: 'root ::= "{\\"happy\\": " ("true" | "false") "}"'});
+    console.log(JSON.parse(strict.generate(ask("Was Lily happy?")).text));
+}

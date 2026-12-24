@@ -1,0 +1,36 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  timer - call a function at an exact period.
+//
+import {timer} from "voda:async";
+
+//  60 frames a second; false ends the timer
+await new Promise(resolve =>
+{
+    const period = 1000 / 60;
+    new timer(({count, time}) =>
+    {
+        const late = time - count * period * 1000;
+        console.log(`frame ${count} at ${(time / 1000).toFixed(3)} ms, ${late.toFixed(0)} us late`);
+        if (5 === count) {
+            resolve();
+            return false;
+        }
+    }).start(period);
+});
+
+//  one tick: a timeout
+new timer(() => {console.log("once"); return false;}).start(10);
+
+//  stop() and start() again, with a new period
+const heartbeat = new timer(({id, count}) => console.log(`timer ${id}: beat ${count}`));
+heartbeat.start(10);
+await new Promise(resolve => setTimeout(resolve, 35));
+heartbeat.stop();
+console.log(`stopped after ${heartbeat.count} beats`);
+heartbeat.start(5);
+await new Promise(resolve => setTimeout(resolve, 12));
+heartbeat[Symbol.dispose]();        //  the same as stop(), for "using"

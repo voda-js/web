@@ -1,0 +1,40 @@
+#!/usr/bin/env voda
+//
+//  (c) 2025 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  loopback - the microphone straight into the speaker for three seconds.
+//  The samples are converted on the way: s16 mono at 16 kHz in, the
+//  speaker's own format out. Use headphones - or it will howl.
+//
+//      voda examples/media/loopback.voda
+//
+import {microphone, speaker, devices} from "media.plugin";
+
+//  what there is
+const list = devices();
+console.log(`backend: ${list.backend}`);
+for (const d of list.capture)  console.log(`  in  ${d.index}: ${d.name}${d.default ? " (default)" : ""}`);
+for (const d of list.playback) console.log(`  out ${d.index}: ${d.name}${d.default ? " (default)" : ""}`);
+
+const mic = new microphone({format: "s16", rate: 16000, channels: 1});
+const out = new speaker({buffer: 60});
+
+mic.start();
+out.start();
+
+//  readAsync / writeAsync: the script stays free for other work meanwhile
+const end = Date.now() + 3000;
+while (Date.now() < end)
+{
+    const sample = await mic.readAsync();
+    if (null === sample) {
+        break;
+    }
+    await out.writeAsync(sample);
+}
+
+mic.close();
+await out.drainAsync();
+out.close();
+console.log("done");

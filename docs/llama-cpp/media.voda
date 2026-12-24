@@ -1,0 +1,63 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  images, video and audio in a prompt. The small model of the tests takes all
+//  three but writes nonsense; a real one needs its projector file as well:
+//
+//    voda media.voda --json '{"model": "model.gguf", "mmproj": "mmproj.gguf", "file": "photo.jpg"}'
+//
+//  Needs FFmpeg.plugin, which makes the samples here. Frames from a decoder, a
+//  camera or skia.plugin work the same way.
+//
+import {model, session} from "llama-cpp.plugin";
+import {ffmpeg} from "FFmpeg.plugin";
+import {file} from "voda:fs";
+
+const tests = script.options.path + "/../../tests/llama-cpp/models";
+
+export default async function (args)
+{
+    const m = args?.model
+        ? new model(args.model, {mmproj: args.mmproj})
+        : new model(tests + "/tinyLFM3-Omni-for-testing-Q2_K.gguf",
+                    {mmproj: tests + "/mmproj-tinyLFM3-Omni-for-testing-Q2_K.gguf", gpu_layers: 0});
+    const ask = async (what, ...content) => {
+        const s = new session(m, {temperature: 0});
+        const answer = await s.generateAsync({messages: [{role: "user", content}]}, {max_tokens: 60});
+        console.log(`${what}: ${s.used} tokens, ${JSON.stringify(answer.text)}`);
+    };
+
+    //  the bytes of a JPEG, PNG, GIF, BMP, WAV, MP3 or FLAC file
+    if (args?.file) {
+        const bytes = new file(args.file).read();
+        await ask("file", new Uint8Array(bytes), "What is this?");
+    }
+
+    if (m.info.vision) {
+        //  a video sample is an image, an array of them with increasing times is a video
+        const frame = (i) => {
+            //  red, green or blue: only channel i % 3 of each pixel is on
+            const pixels = new Uint8Array(128 * 96 * 3).map((_, n) => n % 3 === i % 3 ? 255 : 0);
+            return ffmpeg.video_sample({format: "rgb24", width: 128, height: 96, time: i * 500_000}, pixels);
+        };
+        await ask("image", frame(0), "Which color is this?");
+        await ask("video", [0, 1, 2, 3].map(frame), "Which colors does the video show?");
+    }
+    if (m.info.audio) {
+        //  one sample or an array of chunks, of any rate and format
+        const rate = 48000;
+        const size = rate / 10;
+        const chunk = (n) => {
+            //  100 ms of a 440 Hz tone
+            const wave = new Float32Array(size).map((_, i) => {
+                const seconds = (n * size + i) / rate;
+                return 0.3 * Math.sin(2 * Math.PI * 440 * seconds);
+            });
+            return ffmpeg.audio_sample({format: "f32", rate, channels: 1}, size, wave);
+        };
+        const second = Array.from({length: 10}, (_, n) => chunk(n));
+        await ask("audio", second, "What do you hear?");
+    }
+}

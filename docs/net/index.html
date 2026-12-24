@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; net</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap">
+<header>
+    <h1>net</h1>
+    <p class="spec">import {client, server} from <code>"voda:net:&lt;protocol&gt;"</code></p>
+    <p class="lead">Open a client connection or listen for peers. Choose a byte stream, datagrams, HTTP, WebSocket, HTTP/2, QUIC, HTTP/3 or WebTransport.</p>
+</header>
+<p>Each protocol module loads on its first import. A native connection or
+message received before an import has its normal methods and retains its
+prototype when the corresponding module is later imported. HTTP, HTTPS, HTTP/2 and
+HTTP/3 share the <code>message</code> constructor within each script.</p>
+
+<h2>Server and client examples</h2>
+<p>Each script starts a server, exercises it with a client and shuts down. It binds to
+<code>127.0.0.1</code> on an available port. From the installed <code>docs/net</code>
+folder, with <code>voda</code> on your path:</p>
+<pre><code>voda tcp.voda
+voda --json '{"host":"::1"}' ws.voda</code></pre>
+
+<table>
+    <thead><tr><th>Module</th><th>Example</th><th>Shows</th></tr></thead>
+    <tbody>
+        <tr><td><code>server.start()</code></td><td class="file"><a href="serving.voda.html">serving.voda</a></td>
+            <td>Serve HTTP with a task per connection on the pool (bare calls) and with a callback (<code>Async</code> forms).</td></tr>
+        <tr><td><code>voda:net:tcp</code></td><td class="file"><a href="tcp.voda.html">tcp.voda</a></td>
+            <td>Echo a line over a TCP byte stream.</td></tr>
+        <tr><td><code>voda:net:tls</code></td><td class="file"><a href="tls.voda.html">tls.voda</a></td>
+            <td>Echo a line over TLS and show the negotiated version and verification result.</td></tr>
+        <tr><td><code>voda:net:udp</code></td><td class="file"><a href="udp.voda.html">udp.voda</a></td>
+            <td>Accept a peer on its first datagram and echo binary data.</td></tr>
+        <tr><td><code>voda:net:http</code></td><td class="file"><a href="http.voda.html">http.voda</a></td>
+            <td>Send two HTTP requests over one connection and return JSON.</td></tr>
+        <tr><td><code>sendFile</code></td><td class="file"><a href="send_file.voda.html">send_file.voda</a></td>
+            <td>Serve files from a folder: content type by name, 404 for a missing file, HEAD, cached small files.</td></tr>
+        <tr><td><code>voda:net:https</code></td><td class="file"><a href="https.voda.html">https.voda</a></td>
+            <td>Serve JSON over TLS and make a one-shot HTTPS request.</td></tr>
+        <tr><td><code>voda:net:ws</code></td><td class="file"><a href="ws.voda.html">ws.voda</a></td>
+            <td>Negotiate a subprotocol and echo text and binary messages.</td></tr>
+        <tr><td><code>voda:net:wss</code></td><td class="file"><a href="wss.voda.html">wss.voda</a></td>
+            <td>Echo WebSocket messages over a verified TLS connection.</td></tr>
+        <tr><td><code>voda:net:h2</code>, <code>voda:net:h2c</code></td><td class="file"><a href="h2.voda.html">h2.voda</a></td>
+            <td>Make HTTP/2 requests in parallel over TLS, stream a body with trailers, reset a request, stop with a GOAWAY, then the same in cleartext.</td></tr>
+        <tr><td><code>voda:net:quic</code></td><td class="file"><a href="quic.voda.html">quic.voda</a></td>
+            <td>Open a stream per request, receive a one-way stream, echo a datagram and close with an error code.</td></tr>
+        <tr><td><code>voda:net:h3</code></td><td class="file"><a href="h3.voda.html">h3.voda</a></td>
+            <td>Make HTTP/3 requests in parallel, stream a body with trailers, send an HTTP datagram and stop with a GOAWAY.</td></tr>
+        <tr><td><code>voda:net:webtransport</code></td><td class="file"><a href="webtransport.voda.html">webtransport.voda</a></td>
+            <td>Accept a WebTransport session on a path, echo a stream and a datagram, push a one-way stream and close with a code and a reason.</td></tr>
+        <tr><td><code>voda:net:grpc</code></td><td class="file"><a href="grpc.voda.html">grpc.voda</a>, <a href="grpc_speech.voda.html">grpc_speech.voda</a></td>
+            <td>Unary and streaming calls with protobuf messages, metadata, status and deadlines; live audio to Google Speech-to-Text</td></tr>
+    </tbody>
+</table>
+
+<h2 id="tls">TLS options</h2>
+<p>The secure modules (TLS, HTTPS, WSS, QUIC, HTTP/3, WebTransport) take these options. A certificate is a
+<a href="../crypto/index.html#certificates"><code>certificate</code></a> from <code>voda:crypto</code>, or
+PEM / DER / PKCS#12 as text or bytes.</p>
+<table>
+    <thead><tr><th>Option</th><th>Side</th><th>Meaning</th></tr></thead>
+    <tbody>
+        <tr><td><code>cert</code></td><td>server</td><td>Required. The server certificate, with its key, and its chain
+            (sent after the leaf).</td></tr>
+        <tr><td><code>key</code>, <code>password</code></td><td>server</td><td>The private key when <code>cert</code>
+            has none, and the password of an encrypted key or a PKCS#12 <code>cert</code>.</td></tr>
+        <tr><td><code>ca</code></td><td>client</td><td>Trust anchors: a certificate, PEM text or bytes, or an array of
+            these. Omitted: the system trust store.</td></tr>
+        <tr><td><code>servername</code></td><td>client</td><td>Sent as SNI and checked against the certificate's
+            alternative names. Default: the host connected to.</td></tr>
+        <tr><td><code>verify</code></td><td>client</td><td><code>true</code> by default. <code>false</code> accepts any
+            certificate; <code>verified</code> on the connection says which way it went.</td></tr>
+    </tbody>
+</table>
+<p>Options are always an object; any other value except <code>undefined</code> and <code>null</code> throws.
+The options are read when the server or client is made: a damaged certificate, a key that does not match,
+<code>key</code> without <code>cert</code>, or an empty <code>ca</code> array throws there. A connection's
+<code>peerCertificate</code> is the <code>certificate</code> the peer sent (without its key), or
+<code>null</code> &mdash; a server sees <code>null</code>, as clients send none.</p>
+<pre><code>import {certificate} from "voda:crypto";
+const dev = certificate.create({subject: {CN: "localhost"}, altNames: ["localhost", "127.0.0.1", "::1"]});
+const listener = new server({cert: dev});                    // https, wss, tls, h2, quic, h3 or webtransport
+const conn = await new client({ca: dev}).connectAsync("127.0.0.1", port);
+console.log(conn.peerCertificate.subject);                   // "CN=localhost"</code></pre>
+<p>The TLS, HTTPS, WSS, QUIC and HTTP/3 examples make such a certificate with the helper
+<a href="tls-options.js.html">tls-options.js</a>. To use your own files, pass their paths with
+<code>--json '{"certFile":"cert.pem","keyFile":"key.pem","caFile":"ca.pem"}'</code>.</p>
+
+<h2>Connection basics</h2>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>server.start(handler, port, host)</code></td><td>Bind and give every connection to <code>handler</code>, a function, task or thread; returns the bound port. See <a href="#start">Serving</a>.</td></tr>
+        <tr><td><code>server.listen(port, host)</code></td><td>Bind to a numeric address and return the bound port. Use port <code>0</code> for an available port. The default host is <code>0.0.0.0</code>.</td></tr>
+        <tr><td><code>server.accept()</code>, <code>await server.acceptAsync()</code></td><td>Wait for a connection, or in UDP for a peer's first datagram. A canceled accept can return <code>null</code>. <code>server.close()</code> stops listening.</td></tr>
+        <tr><td><code>client.connect(host, port)</code>, <code>await client.connectAsync(host, port)</code></td><td>Get a connection. All modules except UDP also accept a URL. Pass an IPv6 address as <code>"::1"</code> with a separate port, or put brackets around it in a URL: <code>http://[::1]:8080/</code>.</td></tr>
+        <tr><td><code>conn.close()</code>, <code>await conn.closeAsync()</code></td><td>Close the connection, with a shutdown handshake where the protocol supports it. <code>conn.abort()</code> closes immediately.</td></tr>
+        <tr><td><code>conn.noDelay</code>, <code>conn.keepAlive</code></td><td>TCP-based connections only (TCP, TLS, HTTP, HTTPS, WS, WSS). <code>noDelay</code> is <code>true</code> by default, so a small write goes out at once instead of waiting up to ~40 ms for the peer's delayed ACK. Set it to <code>false</code> to turn Nagle's algorithm back on for a stream of many tiny writes. <code>keepAlive</code> turns on TCP keep-alive probes and is <code>false</code> by default.</td></tr>
+    </tbody>
+</table>
+<p>Connection timeouts are in milliseconds. Finish a read or write before starting
+another operation in the same direction on that connection. Send HTTP/1.1
+requests one at a time on a reused connection.</p>
+
+<h2 id="styles">Two ways to call: bare and <code>Async</code></h2>
+<p>Every method that waits for the network has two names that do the same work with the same
+arguments, limits and errors:</p>
+<table>
+    <thead><tr><th>Name</th><th>Returns</th><th>While it waits</th></tr></thead>
+    <tbody>
+        <tr><td>bare: <code>read()</code>, <code>write()</code>, <code>respond()</code> &hellip;</td><td>the value itself; a failure throws</td><td>the calling script is suspended. The other scripts of its thread run, but nothing else of this script does: no other callback, timer or promise reaction.</td></tr>
+        <tr><td><code>Async</code>: <code>readAsync()</code>, <code>writeAsync()</code>, <code>respondAsync()</code> &hellip;</td><td>a <code>Promise</code> of the value; a failure rejects it</td><td>the script goes on; <code>await</code> it, or run several at once.</td></tr>
+    </tbody>
+</table>
+<pre><code>// worker.voda - a task per connection: bare calls read top to bottom
+export default function (peer) {
+    for (let request; (request = peer.read()) !== null; ) {
+        peer.respond(200, {path: request.path});
+    }
+}</code></pre>
+<p>Use bare calls in a task that serves one connection, and the <code>Async</code> forms where one
+script serves several connections at once (a <code>start()</code> callback, <code>accept()</code> in a
+loop) or does several things at once on one connection, such as reading a QUIC stream while writing
+another. A bare call in a callback works, but holds up the script's other callbacks until it returns.</p>
+<p>Because a bare call stops its whole script, two things it waits for must not need that script:</p>
+<ul>
+    <li>A client and a server in one script: a bare client call cannot be answered by a <code>start()</code>
+        callback or <code>accept()</code> loop of the same script, and a bare server call cannot wait for
+        a client of the same script. Use the <code>Async</code> forms there, or put one side in a task.</li>
+    <li>The script that called <code>server.start()</code> with a callback runs every new
+        connection's callback. While it waits in a bare call, their new connections wait too:
+        keep that script free and make the bare calls in the handlers. A task does not need it: its
+        instances start and end while the listening script waits or runs.</li>
+</ul>
+<p>The calls that wait: <code>connect</code>, <code>accept</code>, <code>close</code>; <code>read</code>,
+<code>readLine</code>, <code>readUntil</code>, <code>write</code>; <code>send</code>, <code>receive</code>,
+<code>ping</code>; HTTP <code>read</code>, <code>respond</code>, <code>sendFile</code>, <code>request</code>,
+<code>upgrade</code>; QUIC <code>openStream</code>, <code>acceptStream</code>, <code>migrate</code> and a
+stream's <code>end</code>; HTTP/3 <code>accept</code>, <code>open</code>, <code>request</code>,
+<code>shutdown</code>, <code>receive</code>, <code>migrate</code> and a stream's <code>readHead</code>,
+<code>readMessage</code>, <code>writeHead</code>, <code>end</code>, <code>writeTrailers</code>,
+<code>sendDatagram</code>. Each has its <code>Async</code> twin. Calls that never wait have one name:
+<code>abort()</code>, a TCP <code>end()</code>, <code>reset()</code>, <code>stopSending()</code>,
+<code>setPriority()</code>, <code>server.start()</code>, <code>server.listen()</code>,
+<code>server.close()</code> and the properties.</p>
+<p>A bare call needs a script running as a coroutine, as every script and task is. When the script is
+stopped (<code>task.stop()</code>, its parent ending) during a bare call, the connection is closed and
+the call throws <code>"Script stopped"</code>.</p>
+
+<h2 id="start">Serving: <code>server.start(handler, port[, host])</code></h2>
+<p>Give the server its handler and it calls it once per connection. A connection lives on the
+thread of its handler for its whole life and never leaves its script.</p>
+<pre><code>import {server} from "voda:net:http";
+import {task, thread} from "voda:async";
+
+// a function: every connection in this script
+const port = new server().start(async peer =&gt; {
+    for (let request; (request = await peer.readAsync()) !== null; ) {
+        await peer.respondAsync(200, {path: request.path});
+    }
+}, 8080);
+
+// a task: an instance per connection on a pool thread; its default function gets it
+new server({maxConnections: 1024}).start(new task("./worker.voda"), 8081);
+// a thread: reserve a dedicated worker for each connection
+new server({maxConnections: 8}).start(new thread("./worker.voda"), 8082);</code></pre>
+<table>
+    <thead><tr><th>Handler</th><th>Its code runs</th><th>The connection lives</th></tr></thead>
+    <tbody>
+        <tr><td>function or async function</td><td>in the listening script, one call per connection</td><td>on the listener's thread</td></tr>
+        <tr><td>task</td><td>an instance per connection on a pool thread; its default function is called with the connection</td><td>on that pool thread: its socket, TLS, parser and timers</td></tr>
+        <tr><td>thread</td><td>the same handler API on a dedicated OS worker</td><td>on the dedicated worker, which remains reserved until the transport is gone</td></tr>
+    </tbody>
+</table>
+<ul>
+    <li><code>start()</code> binds, starts accepting and returns the bound port, like <code>listen()</code>.
+        It throws a <code>TypeError</code> for any handler other than a function, task or thread,
+        or if the server is already started or listening. A UDP server runs its handlers on its own
+        thread and accepts only a function.</li>
+    <li>A TCP, TLS, HTTP, HTTPS, WS or WSS connection for a task
+        is accepted on the listener's thread and moves to the task's thread before any I/O. Its TLS
+        or WebSocket handshake runs there, so the listener's thread only accepts. A failed handshake
+        ends only that peer.</li>
+    <li>A QUIC, HTTP/3 or WebTransport connection for a task is made on the
+        task's thread when the client's first packet arrives: its TLS handshake, streams, timers and,
+        for HTTP/3 and WebTransport, the HTTP/3 session and the CONNECT run there. On Linux it then opens a UDP socket of its own on
+        that thread, on the server's address and port and connected to the client, so the kernel
+        delivers that client's packets to it directly: everything of the connection runs on one
+        thread. The listener's thread sees only the client's first packets, and passes on any that
+        still arrive there (a client that changed its address). The server's socket uses
+        <code>SO_REUSEPORT</code> for this. On other systems the listener reads every packet and
+        passes it on.</li>
+    <li>The handler owns its connection. When it returns, throws or rejects (or the task instance
+        ends), the connection is closed if it is still open. Do not keep it for later.</li>
+    <li>A handler that throws or rejects is reported as an unhandled promise rejection of the
+        listening script; the server keeps serving. A handler instance stopped with its task
+        (<code>task.stop()</code>) is not reported.</li>
+    <li>A task's instance of a TCP, TLS, HTTP, HTTPS, WS or WSS
+        server starts on its own thread as soon as the handshake there is done; for QUIC, HTTP/3 and WebTransport it
+        is started from the listener's thread. Its slot of <code>maxConnections</code> is free as soon
+        as it ends. Neither needs the listening script's JS: that script can be busy or waiting in a
+        bare call. <code>task.running</code> counts a handler instance a moment after it has started.
+        Messages the instance posted still reach the script before the instance counts as ended in
+        <code>task.running</code>.</li>
+    <li>Pass <code>maxConnections</code> to <code>new server({maxConnections: 1024})</code>
+        to set the limit from accept until the handler ends. The default is 256,
+        or 10000 for QUIC, HTTP/3 and WebTransport, where it also limits the live connections. At the
+        limit a TCP-based server stops accepting and new clients wait in the OS backlog; QUIC refuses them.</li>
+    <li><code>server.close()</code> stops accepting and closes connections still in their handshake. Handlers
+        that run finish; the script ends once they have. <code>accept()</code> cannot be used on a started
+        server.</li>
+    <li>A connection cannot leave its script: <code>task.start(conn)</code>, <code>post()</code>,
+        <code>sendAsync()</code>, <code>structuredClone()</code> and transfer lists throw a
+        <code>DataCloneError</code>.</li>
+    <li>A handler instance reports back with messages: its <code>parent.post(value)</code> and
+        <code>parent.sendAsync(value)</code> arrive at the task's <code>onmessage(value)</code>, with
+        no instance object as its second argument.</li>
+</ul>
+
+<h2>Reading and writing</h2>
+<p>Every HTTP, WebSocket and WebTransport client sends <code>User-Agent: voda</code>, and every
+    server answers with <code>Server: voda</code>. Set the header yourself to send another name;
+    WebSocket servers and WebTransport have no option for it and always send <code>voda</code>.</p>
+<ul>
+    <li><strong>TCP and TLS:</strong> <code>read()</code> returns bytes as an
+        <code>ArrayBuffer</code>. Use <code>readLine()</code> for newline-delimited
+        text or <code>readUntil(delimiter)</code> for another delimiter. Reads return
+        <code>null</code> at end of stream. <code>write(data)</code> sends bytes or text.</li>
+    <li><strong>UDP:</strong> <code>send(data)</code> and <code>receive()</code> send
+        or receive one datagram. Received datagrams are <code>ArrayBuffer</code>s.
+        A listener tracks up to 1024 peers and uses an 8 MiB budget for queued
+        datagrams. The <code>dropped</code> property counts drops for a tracked peer.</li>
+    <li><strong>HTTP and HTTPS:</strong> The server uses <code>read()</code> and
+        <code>respond(status, body, headers)</code>. The client can use
+        <code>request(url, options)</code> for one request, or
+        <code>connect()</code> and then <code>conn.request(options)</code> to reuse the connection.
+        A <code>respond()</code>, <code>sendFile()</code>, <code>request()</code> or
+        <code>upgrade()</code> whose header values, reason, target or authority hold a CR, LF or
+        other control character (a tab is fine), or whose method or header names are not HTTP tokens,
+        rejects with <code>Invalid argument</code> before anything is sent, so a value from a visitor
+        cannot add a header or a second response, and the connection stays usable.
+        The body sets the length of a request: <code>Content-Length</code> and
+        <code>Transfer-Encoding</code> in <code>headers</code> are dropped.
+        <code>request(url, options)</code> follows up to <code>options.redirects</code> redirects
+        (301, 302, 303, 307, 308; default 5). A 303, or a 301 or 302 after a <code>POST</code>,
+        repeats the request as a <code>GET</code> without the body and its <code>Content-Type</code>,
+        <code>Content-Encoding</code>, <code>Content-Language</code> and <code>Content-Location</code>;
+        a <code>HEAD</code> stays a <code>HEAD</code>. A redirect to another scheme, host or port drops
+        <code>Authorization</code>, <code>Proxy-Authorization</code>, <code>Cookie</code> and
+        <code>Host</code>. A client skips interim (1xx) responses.
+        The <code>timeout</code> of a server is 30000 ms unless you set it, so silent clients
+        cannot hold all of <code>maxConnections</code>; <code>0</code> waits forever. When it passes
+        before a request starts, <code>read()</code> returns <code>null</code>; within a request it rejects.
+        After a request that <code>read()</code> refused, like one over <code>bodyLimit</code>, you can still
+        <code>respond()</code>, with <code>Connection: close</code>, and the next <code>read()</code> returns
+        <code>null</code>. A client connection closes after a response it refused.</li>
+    <li><strong>WS and WSS:</strong> <code>send(data)</code> sends strings as text
+        and buffers as binary. <code>receive()</code> returns a string, an
+        <code>ArrayBuffer</code>, or <code>null</code> after close. <code>messageMax</code>
+        is the incoming message-size limit; zero means unlimited. A nonzero limit
+        above the platform's byte range is capped at that range for reading.
+        A client whose <code>protocol</code> or <code>headers</code> values hold a CR, LF or other
+        control character (a tab is fine), or whose header names are not HTTP tokens, rejects
+        <code>connect()</code> with <code>Invalid argument</code> before the upgrade request is sent.</li>
+</ul>
+<p>Byte limits for stream and datagram reads, plus queue and QPACK counts, must fit the
+    platform's supported integer range. An out-of-range value is an error.</p>
+
+<h2 id="quic">QUIC</h2>
+<p class="spec">import {client, server, connection, stream} from <code>"voda:net:quic"</code></p>
+<p>QUIC (RFC 9000) over UDP, with TLS 1.3 always on. One connection carries many
+independent streams, so a lost packet delays only its own stream. It also carries
+unreliable datagrams (RFC 9221). The transport is ngtcp2 with BoringSSL. A server
+needs a certificate. Both sides agree on an ALPN protocol, <code>"voda"</code> unless you set one.</p>
+
+<h3>Options</h3>
+<table>
+    <thead><tr><th>Option</th><th>Side</th><th>Meaning</th></tr></thead>
+    <tbody>
+        <tr><td><code>cert</code>, <code>key</code>, <code>password</code></td><td>server</td><td>As in <a href="#tls">TLS options</a>; <code>cert</code> is required.</td></tr>
+        <tr><td><code>ca</code>, <code>servername</code>, <code>verify</code></td><td>client</td><td>As in <a href="#tls">TLS options</a>.</td></tr>
+        <tr><td><code>alpn</code></td><td>both</td><td>A protocol name or an array in preference order. Default <code>"voda"</code>. The server picks its first protocol the client offers. With none in common, the handshake fails.</td></tr>
+        <tr><td><code>timeout</code></td><td>both</td><td>Milliseconds a pending call waits without progress before it rejects with "timed out". The connection stays open. <code>0</code> (default) waits forever.</td></tr>
+        <tr><td><code>idleTimeout</code></td><td>both</td><td>Milliseconds of silence that end the connection, default 30000. The smaller of both sides' values applies. <code>0</code> means none.</td></tr>
+        <tr><td><code>handshakeTimeout</code></td><td>both</td><td>Milliseconds the handshake may take, default 10000. The client shares this budget across address attempts after DNS resolution. <code>0</code> disables the handshake deadline.</td></tr>
+        <tr><td><code>keepAlive</code></td><td>both</td><td>Send a PING after this many idle milliseconds. <code>0</code> (default) never does.</td></tr>
+        <tr><td><code>maxStreams</code>, <code>maxStreamsBidi</code>, <code>maxStreamsUni</code></td><td>both</td><td>Streams the peer may have open at once, default 100 of each type. More are granted as streams finish and are accepted.</td></tr>
+        <tr><td><code>maxStreamData</code>, <code>maxData</code></td><td>both</td><td>Receive window of a stream (default 1 MiB) and of the connection (default 16 MiB). Each window may grow to 4&times; its size. Must be more than 0.</td></tr>
+        <tr><td><code>sendBuffer</code></td><td>both</td><td>Bytes a stream buffers before <code>write()</code> waits, default 1 MiB.</td></tr>
+        <tr><td><code>datagrams</code>, <code>datagramQueue</code></td><td>both</td><td>Accept datagrams (default <code>true</code>), and how many received ones are kept until read (default 1024, more are dropped).</td></tr>
+        <tr><td><code>congestion</code></td><td>both</td><td><code>"cubic"</code> (default), <code>"reno"</code> or <code>"bbr"</code>. Anything else throws.</td></tr>
+        <tr><td><code>retry</code></td><td>server</td><td>Validate client addresses with a Retry packet first. This costs one round trip and protects against spoofed sources. Default <code>false</code>.</td></tr>
+        <tr><td><code>maxConnections</code></td><td>server</td><td>Live connections, default 10000. Past it, new clients are refused and <code>connect()</code> rejects with "refused".</td></tr>
+    </tbody>
+</table>
+
+<h3>server and client</h3>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new server(options)</code></td><td>A listener. <code>listen(port, host)</code>, <code>port</code>, <code>address</code> and <code>listening</code> work as for the other modules.</td></tr>
+        <tr><td><code>await server.accept()</code></td><td>The next connection whose handshake completed. Failed handshakes never appear. Returns <code>null</code> once the server is closed.</td></tr>
+        <tr><td><code>server.close()</code></td><td>Stop accepting and abort handshakes still in progress. Accepted connections keep running on the socket until they end.</td></tr>
+        <tr><td><code>new client(options)</code></td><td>Keeps the TLS session ticket of each host, so later connections to it resume (<code>resumed</code>).</td></tr>
+        <tr><td><code>await client.connect(host, port)</code><br><code>await client.connect("quic://host:port")</code></td><td>A connection once the handshake completed. Default port 443. If a socket reports an unreachable or refused address, the client tries the next resolved address with the same TLS name. Certificate, name and ALPN failures, handshake timeouts, and refusals sent by the QUIC peer end the connect call.</td></tr>
+    </tbody>
+</table>
+
+<h3>connection</h3>
+<p>Everything a connection has in the other modules: <code>protocol</code> (<code>"quic"</code>),
+<code>id</code>, <code>role</code>, <code>state</code>, <code>isOpen</code>, <code>secure</code>,
+<code>owner</code>, the addresses and ports, <code>bytesIn</code>, <code>bytesOut</code>,
+<code>timeout</code> (read and write), <code>abort()</code>. It also has the TLS properties
+<code>tlsVersion</code>, <code>cipher</code>, <code>serverName</code>, <code>alpn</code>,
+<code>verified</code>, <code>resumed</code> and <code>peerCertificate</code>, plus:</p>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>await conn.openStream([type])</code></td><td>A new stream: <code>"bidi"</code> (default, also <code>"bidirectional"</code>) or <code>"uni"</code> (<code>"unidirectional"</code>), which can only be written. Waits while the peer's stream limit is reached. Rejects on another type, or once the connection is closed.</td></tr>
+        <tr><td><code>await conn.acceptStream()</code></td><td>The next stream the peer opened, in order. Returns <code>null</code> once the connection is closed.</td></tr>
+        <tr><td><code>conn.streamsLeft([type])</code></td><td>Streams of that type that can be opened now. Throws on another type.</td></tr>
+        <tr><td><code>conn.openStreams</code></td><td>Streams not finished yet, in both directions.</td></tr>
+        <tr><td><code>await conn.send(data)</code></td><td>One datagram. It is not resent if lost, and may arrive out of order. Rejects when longer than <code>maxDatagram</code> ("too long") or when datagrams are off ("not supported").</td></tr>
+        <tr><td><code>await conn.receive()</code></td><td>The next datagram as an <code>ArrayBuffer</code>, <code>null</code> once closed. <code>dropped</code> counts those dropped because the queue was full.</td></tr>
+        <tr><td><code>conn.maxDatagram</code>, <code>conn.datagrams</code></td><td>The largest datagram that fits a packet, and whether both sides accept datagrams.</td></tr>
+        <tr><td><code>await conn.close([code[, reason]])</code></td><td>Send CONNECTION_CLOSE with an application error code (default 0, no error) and a reason text. Pending calls end. The connection drains a few round trips in the background. A negative code rejects.</td></tr>
+        <tr><td><code>conn.closeError</code></td><td>After the end, <code>{code, application, reason}</code> of the CONNECTION_CLOSE sent or received; <code>{code: 0}</code> after an idle timeout or <code>abort()</code>. <code>null</code> while open. On the peer, a non-zero code makes stream reads reject with "closed the connection with an error". Code 0 ends them with <code>null</code>.</td></tr>
+        <tr><td><code>await conn.migrate([address[, port]])</code></td><td>Client only: move to a new local socket, for example after a network change. The server follows by connection ID. Waits for the handshake to be confirmed. Rejects with "not supported" on a server, or when the server disallows migration.</td></tr>
+        <tr><td><code>conn.version</code>, <code>conn.earlyData</code></td><td>The QUIC version (1). Whether 0-RTT data was accepted (always <code>false</code>: 0-RTT is not offered).</td></tr>
+        <tr><td><code>conn.idleTimeout</code>, <code>conn.keepAlive</code></td><td>The negotiated idle timeout in milliseconds. The keep-alive interval, which you can set at any time; <code>0</code> turns it off.</td></tr>
+        <tr><td><code>conn.stats</code></td><td><code>{latestRtt, minRtt, smoothedRtt, rttVar}</code> in milliseconds, plus <code>cwnd</code>, <code>bytesInFlight</code>, <code>packetsSent</code>, <code>packetsReceived</code> and <code>packetsLost</code>.</td></tr>
+    </tbody>
+</table>
+
+<h3>stream</h3>
+<p>A stream has the common connection properties and the TLS properties of its
+connection. It reads and writes like a TCP connection:</p>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>read([max])</code>, <code>readLine([max])</code>, <code>readUntil(delimiter[, max])</code></td><td>As for TCP. <code>null</code> at the peer's end of stream. Rejects with "reset the stream" when the peer reset it. On a stream that can only be written, rejects with "can not be used that way".</td></tr>
+        <tr><td><code>await write(data)</code></td><td>Queue the bytes. Resolves with their count while the stream's send buffer has room, otherwise waits for flow control. Rejects with "stopped reading" after the peer's STOP_SENDING.</td></tr>
+        <tr><td><code>await end()</code></td><td>Send the FIN once everything before it is sent. The stream still reads. Calling it again is fine; writing afterwards rejects.</td></tr>
+        <tr><td><code>await close()</code></td><td>End sending (FIN) and stop reading. <code>abort()</code> resets both directions now; a pending read gives <code>null</code>.</td></tr>
+        <tr><td><code>reset([code])</code>, <code>stopSending([code])</code></td><td>Abandon sending (RESET_STREAM) or reading (STOP_SENDING) with an application error code (default 0). A negative code throws.</td></tr>
+        <tr><td><code>streamId</code>, <code>type</code>, <code>localInitiated</code></td><td>The QUIC stream ID, <code>"bidi"</code> or <code>"uni"</code>, and whether this side opened it.</td></tr>
+        <tr><td><code>peerError</code></td><td>The code of the peer's RESET_STREAM or STOP_SENDING, <code>null</code> if none came.</td></tr>
+    </tbody>
+</table>
+<p>A stream whose object is garbage collected without <code>end()</code> or <code>close()</code>
+is reset, so the peer does not wait for it. Keep a reference to every stream you still use.
+A connection and its streams stay in their script; for a task per connection use
+<a href="#start"><code>server.start(task)</code></a>.</p>
+
+<h2 id="h3">HTTP/3</h2>
+<p class="spec">import {client, server, connection, stream, message, datagram} from <code>"voda:net:h3"</code></p>
+<p>HTTP/3 (RFC 9114) over <a href="#quic">QUIC</a>, with nghttp3 and QPACK header
+compression. Each request has a QUIC stream of its own, so many run at once on one
+connection and a lost packet delays only its own request. A connection also carries
+HTTP datagrams (RFC 9297) and request priorities (RFC 9218). ALPN is <code>"h3"</code>.</p>
+
+<h3>Options</h3>
+<p>All <a href="#quic">QUIC options</a> apply, with <code>alpn</code> defaulting to
+<code>"h3"</code>. These are added:</p>
+<table>
+    <thead><tr><th>Option</th><th>Side</th><th>Meaning</th></tr></thead>
+    <tbody>
+        <tr><td><code>timeout</code></td><td>both</td><td>Milliseconds a pending call (<code>accept()</code>, <code>readHead()</code>, <code>read()</code>, <code>write()</code> and the rest) waits without progress on the connection before it rejects with "timed out". The connection stays open. <code>0</code> (default) waits forever.</td></tr>
+        <tr><td><code>bodyLimit</code></td><td>both</td><td>Largest body a request or response may have, default 64 MiB. Each stream can raise or lower it with <code>stream.bodyLimit</code> before reading the body. A negative value throws.</td></tr>
+        <tr><td><code>maxFieldSectionSize</code></td><td>both</td><td>Largest header block accepted, default 65536 bytes. The peer learns it from SETTINGS.</td></tr>
+        <tr><td><code>qpackTableCapacity</code>, <code>qpackBlockedStreams</code></td><td>both</td><td>QPACK dynamic table size the peer may use, default 4096 bytes, and how many streams may wait for it, default 100.</td></tr>
+        <tr><td><code>extendedConnect</code></td><td>server</td><td>Announce extended CONNECT (RFC 9220) in SETTINGS. Default <code>false</code>.</td></tr>
+    </tbody>
+</table>
+
+<h3>server and client</h3>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new server(options)</code></td><td>A listener; needs <code>cert</code> (<a href="#tls">TLS options</a>). <code>listen(port, host)</code>, <code>port</code>, <code>address</code>, <code>listening</code> and <code>close()</code> work as for QUIC.</td></tr>
+        <tr><td><code>await server.accept()</code></td><td>The next connection whose handshake and HTTP/3 setup completed. A connection that fails either never appears. Returns <code>null</code> once the server is closed.</td></tr>
+        <tr><td><code>new client(options)</code></td><td>Resumes TLS sessions per host, like the QUIC client.</td></tr>
+        <tr><td><code>await client.connect(host[, port])</code><br><code>await client.connect("https://host:port/")</code></td><td>A connection ready for requests. The default port is 443. A URL may use <code>https://</code> or <code>h3://</code>; anything else rejects. The authority of requests defaults to the host and port connected to. A peer that does not speak <code>"h3"</code> fails the handshake.</td></tr>
+    </tbody>
+</table>
+
+<h3>connection</h3>
+<p>A connection has the common properties, the TLS properties and the QUIC
+<code>version</code>, <code>idleTimeout</code>, <code>keepAlive</code>, <code>stats</code>,
+<code>closeError</code>, <code>maxDatagram</code>, <code>datagrams</code> and
+<code>migrate()</code>. Its <code>protocol</code> is <code>"h3"</code>. Its QUIC streams
+belong to HTTP/3, so it has no <code>openStream()</code> or <code>acceptStream()</code>. Use these instead:</p>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>await conn.request(options)</code></td><td>Client only: send one request and resolve with the whole response <code>message</code>. Options: <code>method</code> (default <code>"GET"</code>), <code>path</code> or <code>target</code> (default <code>"/"</code>), <code>authority</code>, <code>scheme</code>, <code>headers</code> (<code>{name: value}</code>) and <code>body</code>: a string, an <code>ArrayBuffer</code>, a typed array, or an object sent as JSON. A body without <code>content-type</code> gets one that fits it, and a request without <code>user-agent</code> sends <code>voda</code>. Rejects with "the peer rejected the request", "the peer cancelled the request", or "the peer is going away" when the server's GOAWAY came first.</td></tr>
+        <tr><td><code>await conn.open()</code></td><td>Client only: a new request <code>stream</code>, to write the request yourself. Waits while the server allows no more requests. Rejects with "the peer is going away" after a GOAWAY, and with "not supported" on a server.</td></tr>
+        <tr><td><code>await conn.accept()</code></td><td>Server only: the next request <code>stream</code>, once its head has arrived. Returns <code>null</code> once the connection has ended. Rejects with "not supported" on a client.</td></tr>
+        <tr><td><code>conn.requests</code></td><td>Requests opened or accepted on this connection.</td></tr>
+        <tr><td><code>await conn.shutdown()</code></td><td>Graceful stop: send GOAWAY, so the peer opens no new requests. Requests already under way finish. Resolves once they are done and the connection is closed with H3_NO_ERROR.</td></tr>
+        <tr><td><code>await conn.close([code[, reason]])</code></td><td>Close now with an HTTP/3 error code, default <code>0x100</code> (H3_NO_ERROR), and a reason text. Requests still under way end. <code>abort()</code> closes without a CONNECTION_CLOSE.</td></tr>
+        <tr><td><code>await conn.receive()</code></td><td>The next HTTP datagram as a <code>datagram</code> object, <code>null</code> once the connection ended.</td></tr>
+        <tr><td><code>conn.peerMaxFieldSectionSize</code>, <code>conn.extendedConnect</code></td><td>From the peer's SETTINGS: the largest header block it takes, and whether it allows extended CONNECT.</td></tr>
+    </tbody>
+</table>
+
+<h3>stream</h3>
+<p>A request and its response. On the server it carries the request in and the
+response out; on the client the other way round. A stream has the common and TLS
+properties, <code>streamId</code> and <code>peerError</code>. Write a message as a head,
+then the body, then optional trailers; read it the same way.</p>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>await readHead()</code></td><td>The head of the incoming message as a <code>message</code> without a body: <code>status</code> for a response; <code>method</code>, <code>target</code>, <code>path</code>, <code>query</code> and <code>authority</code> for a request; <code>headers</code> and <code>header(name)</code>. Interim 1xx responses are skipped. <code>null</code> when no head comes.</td></tr>
+        <tr><td><code>read([max])</code>, <code>readLine([max])</code>, <code>readUntil(delimiter[, max])</code></td><td>The body, after <code>readHead()</code>, as for TCP: <code>null</code> at its end. Before the head they reject with "out of order". Past the body limit they reject with "Message too long", and a server tells the client to stop sending (H3_EXCESSIVE_LOAD). Bytes that arrived before the stream closed can still be read.</td></tr>
+        <tr><td><code>await readMessage()</code></td><td>The head and the whole body as one <code>message</code>.</td></tr>
+        <tr><td><code>bodyDone</code>, <code>trailers</code>, <code>bodyLimit</code></td><td>Whether the whole body has been read; the trailer fields received, as <code>{name: value}</code>, once it has; and this stream's body limit, which you can set.</td></tr>
+        <tr><td><code>await writeHead(head)</code></td><td>Send the head. A response takes <code>{status, headers, contentLength}</code>; <code>status</code> must be 100&ndash;599 or it rejects with "Invalid argument". A request takes <code>{method, path, authority, scheme, headers, contentLength}</code>. A final response without a <code>server</code> header and a request without <code>user-agent</code> send <code>voda</code>. A second head rejects with "out of order".</td></tr>
+        <tr><td><code>await write(data)</code>, <code>await end([data])</code></td><td>Body bytes. <code>end()</code> sends the last ones and finishes the message. Writing a body after a 204 or 304 status, a HEAD request's response or the trailers rejects.</td></tr>
+        <tr><td><code>await writeTrailers(headers)</code></td><td>Send trailer fields and finish the message.</td></tr>
+        <tr><td><code>await respond(status[, body[, headers]])</code></td><td>Server: a whole response in one call, the body as for <code>request()</code>. The <code>server</code> header is <code>voda</code> unless given.</td></tr>
+        <tr><td><code>await sendFile(path[, status[, headers]])</code></td><td>Server: a response whose body is a file, read in chunks. The content type comes from the file name unless given. Resolves with the bytes sent. With <a href="../async/index.html#folder-limits">folder limits</a> the file must be in <code>data</code> or <code>shared</code> of the script that calls. A missing file rejects before anything is sent, so you can still answer with an error status. On Linux a plain <code>http</code> connection sends the file with <code>sendfile(2)</code>: the kernel copies it to the socket, with no buffer and no copy through the script's process. Otherwise (<code>https</code>, HTTP/3, other systems) the file is read asynchronously (io_uring on Linux, IOCP on Windows) in 64&nbsp;KiB chunks, the next chunk while the last one is written; small chunks keep the buffers of many connections in the CPU cache. A directory rejects like a missing file. A response to <code>HEAD</code>, 204 or 304 carries the length and no bytes, and resolves with 0. When the script runs with <code>script.options.is_cached</code> (the <code>voda</code> app does), a file of up to 8&nbsp;KiB is kept in a process-wide cache after it is first sent (up to 1024 files, the least used replaced) and later sends of the same path, as written, come from memory: a change on disk shows only after <code>script.flush(true)</code>.</td></tr>
+        <tr><td><code>await sendDatagram(data)</code></td><td>An HTTP datagram tied to this request. It is not resent if lost. Waits for the peer's SETTINGS. Rejects with "not supported" if the peer does not take datagrams.</td></tr>
+        <tr><td><code>urgency</code>, <code>incremental</code>, <code>setPriority(urgency[, incremental])</code></td><td>The request's priority: urgency 0 (highest) to 7, default 3, and whether its response may be interleaved with others. On a client, set it before <code>writeHead()</code> to send it as a <code>priority</code> field. On a server, it changes how the response is scheduled. An urgency outside 0..7 throws.</td></tr>
+        <tr><td><code>reset([code])</code>, <code>stopSending([code])</code>, <code>abort()</code></td><td>Abandon sending, reading, or both, with an HTTP/3 error code. <code>abort()</code> uses H3_REQUEST_CANCELLED (<code>0x10c</code>), and the peer's reads reject with "the peer cancelled the request". <code>peerError</code> holds the code the peer used.</td></tr>
+    </tbody>
+</table>
+
+<h3>message and datagram</h3>
+<p>A <code>message</code> is the HTTP message object of <code>voda:net:http</code>, with
+<code>version</code> <code>"3.0"</code>: <code>status</code> or <code>method</code>/<code>path</code>,
+<code>headers</code>, <code>header(name)</code>, <code>body</code> (<code>ArrayBuffer</code>),
+<code>text</code>, <code>json</code> and <code>size</code>. A <code>datagram</code> has
+<code>streamId</code> (the request it belongs to), <code>data</code> (<code>ArrayBuffer</code>),
+<code>text</code> and <code>size</code>.</p>
+<p>A connection and its request streams stay in their script; for a task per connection use
+<a href="#start"><code>server.start(task)</code></a>.</p>
+
+<h2 id="h2">HTTP/2</h2>
+<p class="spec">import {client, server, connection, stream, message} from <code>"voda:net:h2"</code><br>
+import {client, server, connection, stream, message} from <code>"voda:net:h2c"</code></p>
+<p>HTTP/2 (RFC 9113) with nghttp2 and HPACK header compression. Many requests run at
+once on one TCP connection, each on a stream of its own. <code>voda:net:h2</code> runs over
+TLS and needs ALPN <code>"h2"</code> from the peer; <code>voda:net:h2c</code> runs in
+cleartext with prior knowledge: the client starts with the HTTP/2 preface, without an HTTP/1.1
+<code>Upgrade</code>. Both modules share the <code>connection</code>, <code>stream</code>
+and <code>message</code> classes. The API is the one of <a href="#h3">HTTP/3</a>, without
+datagrams, priorities and migration.</p>
+<p>Flow control follows the reader: a request's body is taken from the peer only as fast
+as <code>read()</code> consumes it. A body nobody reads holds back its sender once
+<code>streamWindow</code> bytes are buffered, without stopping the other requests until the
+connection's window, <code>connectionWindow</code>, is full. A body write completes once its
+bytes are on the socket.</p>
+
+<h3>Options</h3>
+<p>The <a href="#tls">TLS options</a> apply to <code>voda:net:h2</code>. Both modules add:</p>
+<table>
+    <thead><tr><th>Option</th><th>Side</th><th>Meaning</th></tr></thead>
+    <tbody>
+        <tr><td><code>timeout</code></td><td>both</td><td>Milliseconds a pending call (<code>accept()</code>, <code>readHead()</code>, <code>read()</code>, <code>write()</code> and the rest) waits without progress on the connection before it rejects with "timed out". The connection stays open. It also limits the TCP connect and the TLS handshake. <code>0</code> (default) waits forever.</td></tr>
+        <tr><td><code>bodyLimit</code></td><td>both</td><td>Largest body a request or response may have, default 64 MiB. Each stream can raise or lower it with <code>stream.bodyLimit</code> before reading the body. A negative value throws.</td></tr>
+        <tr><td><code>maxHeaderListSize</code></td><td>both</td><td>Largest header block accepted, decoded, default 65536 bytes. The peer learns it from SETTINGS. A larger head fails its request with "Message too long".</td></tr>
+        <tr><td><code>maxConcurrentStreams</code></td><td>both</td><td>Requests the peer may have open at once, default 100. A client's requests over the server's limit wait until earlier ones finish.</td></tr>
+        <tr><td><code>streamWindow</code></td><td>both</td><td>Bytes of a body the peer may send before it is read, default 1 MiB; 1 to 2147483647.</td></tr>
+        <tr><td><code>connectionWindow</code></td><td>both</td><td>Unread body bytes of all requests together, default 16 MiB; 1 to 2147483647.</td></tr>
+        <tr><td><code>maxFrameSize</code></td><td>both</td><td>Largest frame the peer may send, default 16384; 16384 to 16777215.</td></tr>
+        <tr><td><code>headerTableSize</code></td><td>both</td><td>HPACK dynamic table the peer may use, default 4096 bytes.</td></tr>
+    </tbody>
+</table>
+<p>A value out of its range throws when the server or client is made.</p>
+
+<h3>server and client</h3>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new server(options)</code></td><td>A listener. <code>voda:net:h2</code> needs <code>cert</code> (<a href="#tls">TLS options</a>). <code>listen(port, host)</code>, <code>start(handler, port, host)</code> (with a function, task or thread, see <a href="#start">serving</a>), <code>port</code>, <code>address</code>, <code>listening</code> and <code>close()</code> work as for TCP.</td></tr>
+        <tr><td><code>await server.accept()</code></td><td>The next connection whose handshake and HTTP/2 setup completed; a connection that fails either never appears. Returns <code>null</code> once the server is closed.</td></tr>
+        <tr><td><code>new client(options)</code></td><td>A client; it keeps a TLS context per host.</td></tr>
+        <tr><td><code>await client.connect(host[, port])</code><br><code>await client.connect("https://host:port/")</code></td><td>A connection ready for requests. The default port is 443 for <code>h2</code> and 80 for <code>h2c</code>. The scheme of a URL is not checked (<code>https://</code>, <code>h2://</code>, <code>http://</code>, <code>h2c://</code>); the module decides. The authority of requests defaults to the host and port connected to. A TLS peer that does not offer <code>"h2"</code> rejects with "the peer does not speak HTTP/2".</td></tr>
+    </tbody>
+</table>
+
+<h3>connection</h3>
+<p>A connection has the common properties, <code>noDelay</code> and <code>keepAlive</code>
+of TCP, and the TLS properties (empty for <code>h2c</code>). Its <code>protocol</code> is
+<code>"h2"</code> or <code>"h2c"</code>. Its bytes belong to HTTP/2, so it has no
+<code>read()</code> or <code>write()</code>:</p>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>await conn.request(options)</code></td><td>Client only: send one request and resolve with the whole response <code>message</code>. The options are those of <a href="#h3">HTTP/3</a>: <code>method</code>, <code>path</code> or <code>target</code>, <code>authority</code>, <code>scheme</code>, <code>headers</code> (<code>user-agent</code> is <code>voda</code> unless given) and <code>body</code>. Rejects with "the peer rejected the request" (REFUSED_STREAM), "the peer cancelled the request" (CANCEL), "the peer reset the stream" (another code), or "the peer is going away" when the server's GOAWAY came first.</td></tr>
+        <tr><td><code>await conn.open()</code></td><td>Client only: a new request <code>stream</code>, to write the request yourself. Its <code>streamId</code> is <code>-1</code> until its head is written. Rejects with "the peer is going away" after a GOAWAY, and with "not supported" on a server.</td></tr>
+        <tr><td><code>await conn.accept()</code></td><td>Server only: the next request <code>stream</code>, once its head has arrived. Returns <code>null</code> once the connection has ended or after <code>shutdown()</code>. Rejects with "not supported" on a client.</td></tr>
+        <tr><td><code>conn.requests</code></td><td>Requests opened or accepted on this connection.</td></tr>
+        <tr><td><code>await conn.shutdown()</code></td><td>Graceful stop: send GOAWAY, so the peer opens no new requests; requests not accepted yet are refused. Requests already under way finish. Resolves once they are done and the connection is closed.</td></tr>
+        <tr><td><code>await conn.close()</code></td><td>Close now: GOAWAY with NO_ERROR, then the TCP or TLS close. Requests still under way end. <code>abort()</code> closes the socket at once.</td></tr>
+        <tr><td><code>conn.peerMaxConcurrentStreams</code>, <code>conn.peerMaxHeaderListSize</code></td><td>From the peer's SETTINGS: how many requests it allows at once, and the largest header block it takes (<code>0</code>: no limit given).</td></tr>
+    </tbody>
+</table>
+
+<h3>stream</h3>
+<p>A request and its response, used as on <a href="#h3">HTTP/3</a>: <code>readHead()</code>,
+<code>read()</code>, <code>readLine()</code>, <code>readUntil()</code>, <code>readMessage()</code>,
+<code>bodyDone</code>, <code>trailers</code>, <code>bodyLimit</code>, <code>writeHead()</code>,
+<code>write()</code>, <code>end()</code>, <code>writeTrailers()</code>, <code>respond()</code> and
+<code>sendFile()</code> behave the same. Fields of HTTP/1 connections (<code>connection</code>,
+<code>transfer-encoding</code>, <code>upgrade</code>, <code>keep-alive</code>, <code>host</code>)
+are not sent: a <code>host</code> field becomes the authority. These differ:</p>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>streamId</code>, <code>localInitiated</code></td><td>The HTTP/2 stream id (odd, from 1; <code>-1</code> for a client's request before its head), and whether this side opened it.</td></tr>
+        <tr><td><code>reset([code])</code></td><td>Abandon the request with RST_STREAM and an HTTP/2 error code, default CANCEL (<code>0x8</code>); a code over <code>0xffffffff</code> throws. <code>abort()</code> is <code>reset()</code>. The peer's calls reject with "the peer cancelled the request" (CANCEL), "the peer rejected the request" (REFUSED_STREAM, <code>0x7</code>) or "the peer reset the stream".</td></tr>
+        <tr><td><code>peerError</code></td><td>The code of the peer's RST_STREAM, <code>null</code> when it sent none.</td></tr>
+        <tr><td><code>close()</code></td><td>Finish the message once everything before it is written; without a head, abandon the request. A server stream let go after its response while the request body is still arriving stops the rest of the upload with RST_STREAM NO_ERROR (RFC 9113 8.1); one let go before its message is complete is reset with CANCEL.</td></tr>
+    </tbody>
+</table>
+<p>A <code>message</code> has <code>version</code> <code>"2.0"</code>. A connection and its
+request streams stay in their script; for a task per connection use
+<a href="#start"><code>server.start(task)</code></a>.</p>
+
+<h2 id="webtransport">WebTransport</h2>
+<p class="spec">import {client, server, connection, stream} from <code>"voda:net:webtransport"</code></p>
+<p>WebTransport over <a href="#h3">HTTP/3</a>: what browsers open with <code>new WebTransport(url)</code>.
+A session starts with an extended CONNECT request on a URL, then carries
+bidirectional and unidirectional streams and unreliable datagrams, like a
+<a href="#quic">QUIC</a> connection, but across an origin check and through
+HTTP/3 servers and proxies. Two versions are spoken: <code>"draft-07"</code>
+(draft-ietf-webtrans-http3-07) and <code>"draft-02"</code>, the one older browsers
+use. A client offers what it speaks, the server answers with one of them, and the
+client prefers draft-07 when the server announces it.</p>
+<p>A QUIC connection carries one session. A second CONNECT on the same
+connection is answered with 429. Browsers open a connection per session unless
+they pool, which they do only when asked to.</p>
+
+<h3>Options</h3>
+<p>All <a href="#quic">QUIC</a> and <a href="#h3">HTTP/3 options</a> apply, with
+<code>alpn</code> <code>"h3"</code> and extended CONNECT always on. These are added:</p>
+<table>
+    <thead><tr><th>Option</th><th>Side</th><th>Meaning</th></tr></thead>
+    <tbody>
+        <tr><td><code>versions</code></td><td>both</td><td>The versions spoken, an array of <code>"draft-07"</code> and <code>"draft-02"</code>. Default both. Another name throws.</td></tr>
+        <tr><td><code>path</code></td><td>server</td><td>The path sessions are accepted on, without the query: default <code>"/"</code>. A CONNECT to another path gets 404. <code>""</code> accepts any path.</td></tr>
+        <tr><td><code>origins</code></td><td>server</td><td>The <code>Origin</code> values allowed, for example <code>["https://app.example"]</code>. A CONNECT with another origin gets 403. A request without <code>Origin</code> (not from a browser) passes. Default: any.</td></tr>
+        <tr><td><code>origin</code></td><td>client</td><td>The <code>Origin</code> header to send. Default none.</td></tr>
+        <tr><td><code>bufferedStreams</code></td><td>both</td><td>Streams of the peer kept while the session is still being set up, default 16. Streams past it are refused with WEBTRANSPORT_BUFFERED_STREAM_REJECTED.</td></tr>
+        <tr><td><code>timeout</code></td><td>both</td><td>Milliseconds <code>acceptStream()</code> waits before it rejects with "timed out"; the session stays open. On a server it is also how long a connection may take to send its CONNECT; <code>0</code> (default) uses <code>handshakeTimeout</code> for that.</td></tr>
+    </tbody>
+</table>
+<p>A server answers a CONNECT that is not WebTransport (no <code>:protocol</code>
+<code>webtransport</code>, not <code>https</code>, no authority) with 400, and plain
+HTTP/3 requests with 404. None of these reach <code>accept()</code>.</p>
+
+<h3>server and client</h3>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new server(options)</code></td><td>A listener; needs <code>cert</code> (<a href="#tls">TLS options</a>). <code>listen(port, host)</code>, <code>port</code>, <code>address</code>, <code>listening</code>, <code>close()</code> and <a href="#start"><code>start()</code></a> work as for QUIC.</td></tr>
+        <tr><td><code>await server.accept()</code></td><td>The next established session: QUIC handshake, HTTP/3 SETTINGS and the CONNECT all done and answered with 200. Connections that fail or are rejected never appear, and a slow one does not hold up the others. Returns <code>null</code> once the server is closed.</td></tr>
+        <tr><td><code>new client(options)</code></td><td>Resumes TLS sessions per host, like the QUIC client.</td></tr>
+        <tr><td><code>await client.connect("https://host:port/path?query")</code></td><td>An established session. Default port 443. Rejects with "the session was rejected" when the server answers the CONNECT with a status other than 200, and with "the peer speaks no WebTransport version in common" when the server's SETTINGS allow no version of <code>versions</code>.</td></tr>
+    </tbody>
+</table>
+
+<h3>connection</h3>
+<p>A session has what a <a href="#quic">QUIC connection</a> has:
+<code>openStream()</code>, <code>acceptStream()</code>, <code>streamsLeft()</code>,
+<code>openStreams</code>, <code>send()</code>, <code>receive()</code>,
+<code>maxDatagram</code>, <code>datagrams</code>, <code>dropped</code>, the TLS
+properties, <code>version</code>, <code>idleTimeout</code>, <code>keepAlive</code>,
+<code>stats</code>, <code>closeError</code> and <code>migrate()</code>. Its
+<code>protocol</code> is <code>"webtransport"</code>; <code>maxDatagram</code> leaves
+room for the session's id in each datagram. Also:</p>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>conn.protocolVersion</code></td><td><code>"draft-07"</code> or <code>"draft-02"</code>.</td></tr>
+        <tr><td><code>conn.path</code>, <code>conn.authority</code>, <code>conn.origin</code></td><td>The CONNECT's path with its query, its authority, and its <code>Origin</code> (<code>""</code> when none was sent).</td></tr>
+        <tr><td><code>await conn.close([code[, reason]])</code></td><td>Close the session with a 32 bit application code (default 0) and a reason of up to 1024 bytes (longer ones are cut at a character boundary). Sends CLOSE_WEBTRANSPORT_SESSION, waits up to 2 seconds for the peer to end the CONNECT stream, then closes the QUIC connection. A code above <code>0xffffffff</code> or negative rejects.</td></tr>
+        <tr><td><code>conn.closeCode</code>, <code>conn.closeReason</code></td><td>After the end, the code and reason of the close sent or received. <code>closeCode</code> is <code>0</code> when the peer ended the CONNECT stream without them, and <code>null</code> while open or when the connection was lost (<code>abort()</code>, idle timeout).</td></tr>
+        <tr><td><code>await conn.drain()</code></td><td>Ask the peer to finish up (DRAIN_WEBTRANSPORT_SESSION), keeping the session open. draft-07 only: on draft-02 it rejects with "not supported".</td></tr>
+        <tr><td><code>conn.draining</code></td><td>Whether the peer asked this side to drain, or sent GOAWAY.</td></tr>
+    </tbody>
+</table>
+<p>When the session ends, <code>acceptStream()</code> and <code>receive()</code>
+return <code>null</code>, and <code>openStream()</code> and <code>send()</code> reject
+with "the session is closed".</p>
+
+<h3>stream</h3>
+<p>A WebTransport stream works like a <a href="#quic">QUIC stream</a>:
+<code>read()</code>, <code>readLine()</code>, <code>readUntil()</code>,
+<code>write()</code>, <code>end()</code>, <code>close()</code>, <code>abort()</code>,
+<code>streamId</code>, <code>type</code> and <code>localInitiated</code>. Its error codes
+are WebTransport application codes, 32 bits:</p>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>reset([code])</code>, <code>stopSending([code])</code></td><td>Abandon sending or reading with a code of 0 to <code>0xffffffff</code> (default 0). It goes out mapped into the HTTP/3 range reserved for WebTransport. A larger or negative code throws.</td></tr>
+        <tr><td><code>peerError</code></td><td>The code of the peer's RESET_STREAM or STOP_SENDING, mapped back; <code>null</code> if none came or it was not a WebTransport code.</td></tr>
+    </tbody>
+</table>
+<p>A read on a stream whose session the peer has closed rejects with "the session of
+the stream is gone". A session and its streams stay in their script; for a task per
+session use <a href="#start"><code>server.start(task)</code></a>.</p>
+
+<h2 id="grpc">gRPC</h2>
+<p class="spec">import {channel, service, schema, serviceAccount, status, GrpcError} from <code>"voda:net:grpc"</code></p>
+<p>gRPC calls on the connections of <a href="#h2">HTTP/2</a>: a <code>channel</code> makes calls on a
+client connection, a <code>service</code> takes them on a server connection. Connecting, TLS, listening,
+<a href="#start"><code>server.start(task)</code></a> and shutting down stay with
+<code>voda:net:h2</code> (TLS) and <code>voda:net:h2c</code> (cleartext). Messages are plain objects when
+there is a <a href="#grpc-schema">schema</a>, and bytes otherwise. The calls that wait have a bare and an
+<code>Async</code> name (<a href="#styles">both styles</a>).</p>
+<pre><code>import {client} from "voda:net:h2";
+import {file} from "voda:fs";
+import {channel, schema} from "voda:net:grpc";
+
+const conn = await new client().connectAsync("greeter.example.com", 443);
+const greeter = new channel(conn, {schema: new schema(new file("grpc.pb").read()), timeout: 5000});
+const reply = await greeter.unaryAsync("/demo.Greeter/Hello", {name: "Ada"});</code></pre>
+
+<h3>channel</h3>
+<table>
+    <thead><tr><th>Member</th><th>Description</th></tr></thead>
+    <tbody>
+        <tr><td><code>new channel(conn, options)</code></td><td>For calls on <code>conn</code>, a client connection of <code>voda:net:h2</code> or <code>voda:net:h2c</code>. Options:
+            <code>schema</code>;
+            <code>metadata</code>, sent with every call;
+            <code>timeout</code>, the deadline of every call in milliseconds, none by default;
+            <code>credentials</code>, a function without arguments that returns metadata, called for each call, only over TLS;
+            <code>maxMessageSize</code>, the largest message to receive, 4 MiB by default.</td></tr>
+        <tr><td><code>await ch.unary(path, message[, options])</code></td><td>One request, one response: resolves with the response message. <code>path</code> is <code>"/package.Service/Method"</code>. <code>options</code> are <code>metadata</code> and <code>timeout</code> for this call.</td></tr>
+        <tr><td><code>await ch.open(path[, options])</code></td><td>Starts a call and resolves with it: for the streaming kinds, and for the metadata of a unary call. The same <code>options</code>.</td></tr>
+        <tr><td><code>ch.connection</code></td><td>The connection.</td></tr>
+    </tbody>
+</table>
+<p>Many calls run at once on one channel; those over the peer's limit of concurrent streams wait for
+earlier ones. A channel does not connect again: when its connection is gone, calls fail with
+<code>UNAVAILABLE</code>, and the script makes a new connection and channel.</p>
+
+<h3>The client's call</h3>
+<table>
+    <thead><tr><th>Member</th><th>Description</th></tr></thead>
+    <tbody>
+        <tr><td><code>await call.write(message)</code></td><td>Send a message. Resolves once it is written, so a slow server slows the sender down. Rejects once the call has ended; <code>read()</code> then tells the status.</td></tr>
+        <tr><td><code>await call.end([message])</code></td><td>No more messages, after a last one when it is given.</td></tr>
+        <tr><td><code>await call.read()</code></td><td>The next message, or <code>null</code> once the call has ended with OK. Throws a <code>GrpcError</code> for any other status. One read at a time. Read to the end to learn the status.</td></tr>
+        <tr><td><code>call.cancel()</code></td><td>Give up the call: both sides see <code>CANCELLED</code>. A server closes a connection that cancels too often, as a protection against floods: with voda, after a burst of 1000 and then more than 33 each second. Expired deadlines count too.</td></tr>
+        <tr><td><code>call.metadata</code>, <code>call.trailers</code></td><td>The metadata at the start of the response, there after the first <code>read()</code>, and at its end, there once the call has ended.</td></tr>
+        <tr><td><code>call.status</code>, <code>call.method</code></td><td>The status code, <code>undefined</code> while the call runs; the path of the method.</td></tr>
+    </tbody>
+</table>
+
+<h3>service and the server's call</h3>
+<pre><code>listener.start(async conn =&gt; {
+    const calls = new service(conn, {schema: types});
+    for (let call; (call = await calls.acceptAsync()) !== null; ) {
+        answer(call).catch(ex =&gt; console.log(ex.message));     // many at once
+    }
+}, 8443);
+
+async function answer(call) {
+    const {name} = await call.readAsync();
+    await call.writeAsync({text: `Hello, ${name}`});
+    await call.finishAsync();
+}</code></pre>
+<table>
+    <thead><tr><th>Member</th><th>Description</th></tr></thead>
+    <tbody>
+        <tr><td><code>new service(conn, options)</code></td><td>For calls from <code>conn</code>, a server connection. Options: <code>schema</code> and <code>maxMessageSize</code>, as for a channel.</td></tr>
+        <tr><td><code>await srv.accept()</code></td><td>The next call, or <code>null</code> once the connection has ended. Requests that are not gRPC are answered with 405 or 415, methods the schema does not have with <code>UNIMPLEMENTED</code>.</td></tr>
+        <tr><td><code>call.method</code>, <code>call.metadata</code></td><td>The path of the method and the metadata of the client.</td></tr>
+        <tr><td><code>call.deadline</code></td><td>When the client gives up, comparable with <code>Date.now()</code>; <code>undefined</code> without a deadline. The call is cancelled shortly after, and <code>read()</code> throws <code>DEADLINE_EXCEEDED</code>.</td></tr>
+        <tr><td><code>await call.read()</code></td><td>The next message, or <code>null</code> once the client has sent its last. Throws a <code>GrpcError</code> when the client cancelled, the deadline is over, or the message is broken or too large; in the last two cases <code>finish()</code> can still answer.</td></tr>
+        <tr><td><code>await call.start([metadata])</code></td><td>Send the start of the response, with metadata. The first <code>write()</code> or <code>finish()</code> does it otherwise.</td></tr>
+        <tr><td><code>await call.write(message)</code></td><td>Send a message.</td></tr>
+        <tr><td><code>await call.finish([code, message, metadata])</code></td><td>End the call with a status, OK by default. Every call needs it: without it the client waits until its deadline.</td></tr>
+        <tr><td><code>call.cancel()</code>, <code>call.status</code></td><td>As on the client.</td></tr>
+    </tbody>
+</table>
+
+<h3 id="grpc-schema">schema and messages</h3>
+<p>A <code>schema</code> has the message types and services of a descriptor file, which
+<a href="https://protobuf.dev/downloads/">protoc</a> makes from <code>.proto</code> files, once:</p>
+<pre><code>protoc --include_imports --descriptor_set_out=grpc.pb grpc.proto</code></pre>
+<table>
+    <thead><tr><th>Member</th><th>Description</th></tr></thead>
+    <tbody>
+        <tr><td><code>new schema(bytes)</code></td><td>Load a descriptor file. Throws a <code>SyntaxError</code> when it is broken or lacks an import. Make one per script and share it between channels and services.</td></tr>
+        <tr><td><code>types.encode(type, message)</code></td><td>The bytes of a message, as a <code>Uint8Array</code>. <code>type</code> is the full name, like <code>"demo.HelloRequest"</code>.</td></tr>
+        <tr><td><code>types.decode(type, bytes)</code></td><td>The message in the bytes. Throws a <code>SyntaxError</code> when they are broken. Use both for the <code>value</code> of a <code>google.protobuf.Any</code> and for <code>grpc-status-details-bin</code>.</td></tr>
+        <tr><td><code>types.method(path)</code></td><td><code>{request, response, clientStream, serverStream}</code>, or <code>null</code>.</td></tr>
+        <tr><td><code>types.frame(type, message)</code></td><td><code>encode()</code> behind the 5-byte prefix of a gRPC message.</td></tr>
+    </tbody>
+</table>
+<table>
+    <thead><tr><th>Protobuf</th><th>Read as</th><th>Written from</th></tr></thead>
+    <tbody>
+        <tr><td>field name</td><td><code>sampleRateHertz</code></td><td>that, or <code>sample_rate_hertz</code>; an unknown name throws</td></tr>
+        <tr><td>32-bit integers, <code>float</code>, <code>double</code></td><td>number</td><td>number; an integer must be whole and in range</td></tr>
+        <tr><td>64-bit integers</td><td>BigInt</td><td>BigInt, or a safe integer</td></tr>
+        <tr><td><code>bool</code>, <code>string</code></td><td>boolean, string</td><td>the same type only</td></tr>
+        <tr><td><code>bytes</code></td><td><code>Uint8Array</code></td><td><code>ArrayBuffer</code>, typed array or <code>DataView</code></td></tr>
+        <tr><td>enum</td><td>number</td><td>number, or the name of the value</td></tr>
+        <tr><td>message</td><td>object</td><td>object</td></tr>
+        <tr><td><code>repeated</code></td><td>array</td><td>array, or a typed array</td></tr>
+        <tr><td><code>map</code></td><td>object</td><td>object</td></tr>
+    </tbody>
+</table>
+<p><code>null</code> and <code>undefined</code> leave a field out. A message that was read has every field with
+its default, but for those that know whether they were set (messages, <code>optional</code> and
+<code>oneof</code> fields): they are missing when they were not. A wrong value throws a
+<code>TypeError</code> that names the field. The well-known types are plain messages: a
+<code>Timestamp</code> is <code>{seconds: 1700000000n, nanos: 0}</code>.</p>
+
+<h3>Metadata, status and errors</h3>
+<p>Metadata is an object: names in lower case, values as text in printable ASCII, or as bytes when the name
+ends with <code>-bin</code>. An array sends several values; received text values are joined with
+<code>", "</code>. Names of the protocol (<code>grpc-...</code>, <code>te</code>,
+<code>content-type</code>) throw a <code>TypeError</code>.</p>
+<p><code>status</code> has the codes: <code>OK</code> 0, <code>CANCELLED</code> 1, <code>UNKNOWN</code> 2,
+<code>INVALID_ARGUMENT</code> 3, <code>DEADLINE_EXCEEDED</code> 4, <code>NOT_FOUND</code> 5,
+<code>ALREADY_EXISTS</code> 6, <code>PERMISSION_DENIED</code> 7, <code>RESOURCE_EXHAUSTED</code> 8,
+<code>FAILED_PRECONDITION</code> 9, <code>ABORTED</code> 10, <code>OUT_OF_RANGE</code> 11,
+<code>UNIMPLEMENTED</code> 12, <code>INTERNAL</code> 13, <code>UNAVAILABLE</code> 14,
+<code>DATA_LOSS</code> 15, <code>UNAUTHENTICATED</code> 16. A <code>GrpcError</code> has the
+<code>code</code>, the <code>message</code> of the peer and the <code>metadata</code> at the end of the
+call. Failures of the connection and of HTTP/2 become the status gRPC defines for them. Wrong
+arguments throw a <code>TypeError</code> before anything is sent.</p>
+<p>Compressed messages are not supported: they fail with <code>UNIMPLEMENTED</code>. A
+<code>timeout</code> of the HTTP/2 connection also ends calls that are only waiting for the peer; leave
+it out for long streams.</p>
+
+<h3>Google services</h3>
+<pre><code>const conn = await new client().connectAsync("speech.googleapis.com", 443);
+const speech = new channel(conn, {
+    schema: new schema(new file("speech.pb").read()),
+    credentials: serviceAccount(key, "https://speech.googleapis.com/"),
+});</code></pre>
+<p><code>serviceAccount(key, audience)</code> makes the <code>credentials</code> of a service account:
+<code>key</code> is its JSON key file, as text or parsed, <code>audience</code> the service,
+<code>"https://"</code> its host and <code>"/"</code>. It signs a token itself
+(<a href="https://google.aip.dev/auth/4111">AIP-4111</a>), without a request to Google, and renews it before
+its hour is over. The schemas are in
+<a href="https://github.com/googleapis/googleapis">googleapis</a>; <a href="grpc_speech.voda.html">grpc_speech.voda</a>
+has the commands.</p>
+
+<footer>voda &mdash; networking module documentation.</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

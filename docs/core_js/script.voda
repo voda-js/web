@@ -1,0 +1,29 @@
+#!/usr/bin/env voda
+//
+//  (c) 2025 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  script - information about the running script and the runtime.
+//
+//      voda examples/core_js/script.voda
+//
+
+console.log(`name: ${script.name}`);
+console.log(`version: ${script.version}`);
+console.log(`build: ${script.is_debug ? "debug" : "release"}`);
+console.log(`os: ${script.os}`);
+console.log(`allocator: ${script.allocator}`);
+
+console.log(`revision: ${script.revision.revision}`);
+console.log(`branch: ${script.revision.branch}`);
+console.log(`built: ${script.revision.date} ${script.revision.time}`);
+console.log(`compiler: ${script.compilers.cpp} ${script.compilers.cpp_version}`);
+
+console.log(`running as a coroutine: ${script.coroutine}`);
+
+//  the compiler options this script was loaded with
+console.log(`options: ${JSON.stringify(script.options)}`);
+
+//  give the thread to the other scripts on it, then continue
+script.yield();
+console.log("after script.yield()");

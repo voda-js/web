@@ -1,0 +1,30 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  benchmark plugin - register JavaScript cases and run them.
+//
+import {benchmark} from "bench.plugin";
+
+benchmark.add("noop", () => 0, 0);
+
+benchmark.add("sum 1..n", (n) => {
+    let sum = 0;
+    for (let i = 1; i <= n; i++)
+        sum += i;
+    return sum;
+}, 100);
+
+benchmark.add("string join", () => {
+    const parts = [];
+    for (let i = 0; i < 20; i++)
+        parts.push(String(i));
+    return parts.length;
+});
+
+benchmark.run();
+
+//  sleepAsync: a pool thread sleeps, this script keeps running
+const took = await benchmark.sleepAsync(20);
+console.log("sleepAsync(20) took:", took.toFixed(1), "ms");

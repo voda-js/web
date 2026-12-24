@@ -1,0 +1,110 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  cpp_demo.voda - exercises the minimal C++ plugin
+//
+//  run from the build folder, where cpp_demo.plugin is:
+//      <prefix>/bin/voda ../cpp_demo.voda
+//
+import {cpp_demo, greeting} from "cpp_demo.plugin";
+
+function check(condition, message) {
+    if (!condition) {
+        throw new Error(message);
+    }
+}
+
+const demo = new cpp_demo();
+
+console.log(`_info_: ${JSON.stringify(demo._info_)}`);
+console.log(`add(2, 3): ${demo.add(2, 3)}`);
+console.log(`counter: ${demo.counter}`);
+
+demo.counter = 10;
+console.log(`counter after set: ${demo.counter}`);
+console.log(`add(10, 20): ${demo.add(10, 20)}`);
+console.log(`counter after add: ${demo.counter}`);
+
+//  JavaScript values and views used on the calling script's thread
+const marker = {id: 1};
+check(demo.call(value => value, marker) === marker, "call preserves object identity");
+check(demo.matches_utf8("vøda", new TextEncoder().encode("vøda")), "matches_utf8");
+
+//
+//  calls that wait - two names each: name() suspends only this script and
+//  returns the value, nameAsync() returns a Promise
+//
+check(demo.slow_add(2, 3) === 5, "slow_add");
+check(await demo.slow_addAsync(2, 3) === 5, "slow_addAsync");
+check(demo.boxed(42) === 42 && await demo.boxedAsync(41) === 41, "plugin-defined result");
+check(demo.counter_later() === 11, "counter_later");
+check(demo.sleep(10) === undefined, "sleep (voda::promise<void>)");
+check(demo.hello("voda") === "hello, voda", "hello (make_promise)");
+check(demo.file_size(script.options.path + "/cpp_demo.voda") > 0, "file_size (checks the folder limits)");
+
+const info = demo.describe(7);
+check(info.n === 7 && info.even === false && info.square === 49, "describe (json)");
+
+const bytes = new Uint8Array(await demo.bytesAsync(4));
+let badLength = false;
+try {
+    await demo.bytesAsync(-1);
+} catch (e) {
+    badLength = e.message.includes("non-negative");
+}
+check(badLength, "bytesAsync rejects a negative length");
+check(bytes.join(",") === "0,1,2,3", "bytesAsync (buffer)");
+
+const failed_call = (fn) => { try { fn(); return "no error"; } catch (e) { return `${e.name}: ${e.message}`; } };
+
+//  failures throw in the sync form and reject in the Async form
+const reason = (p) => p.then(() => "resolved", (e) => `${e.name}: ${e.message}`);
+console.log(`fail: ${failed_call(() => demo.fail("boom"))}`);
+console.log(`failAsync: ${await reason(demo.failAsync("boom"))}`);
+console.log(`fail_nowAsync: ${await reason(demo.fail_nowAsync("early"))}`);
+console.log(`forgetAsync: ${await reason(demo.forgetAsync())}`);
+
+//  many at once: they settle in the order they get ready, Promise.all keeps
+//  the call order
+const order = [];
+const values = await Promise.all([30, 0, 15].map((ms) => demo.delayAsync(ms, ms).then((v) => (order.push(v), v))));
+check(values.join(",") === "30,0,15", "Promise.all keeps the call order");
+check(order.join(",") === "0,15,30", "settled as they got ready");
+
+//  a thousand calls on voda's pool threads
+const many = [];
+for (let i = 0; i < 1000; ++i) {
+    many.push(i % 2 ? demo.slow_addAsync(i, 0) : demo.delayAsync(0, i));
+}
+check((await Promise.all(many)).every((v, i) => v === i), "1000 calls");
+
+//  voda::payload - structured values in C++, and back from a pool thread
+const seen = demo.inspect({port: 8080, bytes: new Uint8Array(16), when: new Date(0)});
+check(seen.entries === 3 && seen.objects === 0 && seen.bytes === 16 && seen.port === 8080, "inspect (payload)");
+const sent = {tags: new Set(["a"]), when: new Date(5)};
+sent.self = sent;
+const back = await demo.echoAsync(sent);
+check(back.self === back && back.tags.has("a") && back.when.getTime() === 5, "echoAsync (voda::promise<payload>)");
+console.log(`inspect: ${failed_call(() => demo.inspect({f() {}}))}`);
+
+//  a voda object the plugin made with make_object(): it keeps the plugin
+//  loaded while it lives, even after every script that imported it ended
+const n = demo.note("hello");
+check(n.implements("voda.buffer") && n.name === "cpp_demo.note" && n.size === 5 && !n.writable, "note (make_object)");
+
+console.log("async: ok");
+
+//
+//  a Web IDL class: Web standard argument and receiver checks
+//
+const hi = new greeting("voda");
+console.log(hi.greet("you"), String(hi), greeting.length, greeting.anonymous().name);
+hi.name = "plugin";
+check(hi.greet("me") === "hello me from plugin", "greeting setter");
+const failed = (fn) => { try { fn(); return "no error"; } catch (e) { return `${e.name}: ${e.message}`; } };
+console.log(failed(() => new greeting()));
+console.log(failed(() => new greeting("")));
+console.log(failed(() => greeting.prototype.greet.call({}, "x")));
+console.log("web idl: ok");

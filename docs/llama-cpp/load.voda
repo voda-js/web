@@ -1,0 +1,39 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  load llama.cpp and look at a model:
+//
+//    VODA_LLAMA_DIR=/path/to/llama.cpp/lib voda load.voda --json '{"model": "model.gguf"}'
+//
+import {llama, model} from "llama-cpp.plugin";
+
+//  the small model of the tests, when none is given
+const tests = script.options.path + "/../../tests/llama-cpp/models";
+
+export default async function (args)
+{
+    //  nothing named: VODA_LLAMA_DIR, <plugin folder>/llama-cpp, the system path
+    const libraries = llama.load();
+    console.log(`llama.cpp ${llama.version}`);
+    for (const [name, file] of Object.entries(libraries)) {
+        console.log(`  ${name.padEnd(10)} ${file ?? "not loaded"}`);
+    }
+    for (const d of llama.devices()) {
+        const free = d.memory_free / 2 ** 30;
+        console.log(`${d.type} ${d.name}: ${d.description}, ${free.toFixed(1)} GB free`);
+    }
+
+    //  openAsync() lets the script do other things while a large file loads
+    const m = new model();
+    const info = await m.openAsync(args?.model ?? tests + "/stories260K.gguf", {gpu_layers: 0});
+    console.log(`${info.description}: ${info.parameters} parameters, context ${info.context}, chat ${info.chat}`);
+
+    const tokens = m.tokenize("Once upon a time");
+    const pieces = [...tokens].map(t => {
+        const text = m.detokenize(new Int32Array([t]));
+        return JSON.stringify(text);
+    });
+    console.log(`${tokens.length} tokens: ${pieces.join(" ")}`);
+}

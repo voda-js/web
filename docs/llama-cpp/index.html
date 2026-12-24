@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; llama-cpp</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap">
+<header>
+    <h1>llama-cpp</h1>
+    <p class="spec">plugin &mdash; import &hellip; from <code>"llama-cpp.plugin"</code> &mdash; built with <code>VODA_BUILD_LLAMA_PLUGIN</code> (on by default)</p>
+    <p class="lead">Language models in GGUF files with llama.cpp, loaded at run time. Prompts take text, images,
+    audio and video; the samples of the other plugins can be used as they are.</p>
+</header>
+
+<pre><code class="language-js">import {model, session} from "llama-cpp.plugin";
+
+const m = new model("model.gguf", {mmproj: "mmproj.gguf"});
+const s = new session(m, {temperature: 0.2});
+s.prompt({messages: [{role: "user", content: ["What is in this picture?", frame]}]});
+for (let text; null !== (text = s.next());) {
+    console.log(text);
+}</code></pre>
+
+<h2>Loading</h2>
+<p>The plugin links no llama.cpp library. It loads the installed one, once per process, by
+<code>llama.load()</code> or by the first use of anything that needs it.</p>
+<table>
+    <thead><tr><th>Where</th><th>Looked for</th></tr></thead>
+    <tbody>
+        <tr><td><code>load({dir})</code></td><td>that folder only</td></tr>
+        <tr><td>nothing named</td><td><code>VODA_LLAMA_DIR</code>, then <code>&lt;plugin folder&gt;/llama-cpp</code>, then the system library path</td></tr>
+    </tbody>
+</table>
+<p>All libraries come from one folder: <code>libggml-base</code>, <code>libggml</code> and <code>libllama</code> are required,
+and llama.cpp must be of version 1.2 or a later 1.x. <code>libmtmd</code> is optional: it reads images, audio and
+video, has no stable API, and is used only from llama.cpp 1.2. Without it models work with text, and
+<code>mmproj</code> throws with the reason.</p>
+<p>File names: <code>libllama.so.1</code> or <code>libllama.so</code> (Linux), <code>libllama.1.dylib</code> or
+<code>libllama.dylib</code> (Apple), <code>llama.dll</code> or <code>libllama.dll</code> (Windows). Keep the folder as it was
+installed: the libraries look for each other in it.</p>
+<p class="note">When nothing fits it throws with every place it tried, for example
+<code>llama.cpp 1.2 is not found - give the folder of its libraries with llama.load({dir}) or VODA_LLAMA_DIR. Tried: &hellip;</code>.
+The libraries stay in the process once they are opened. A folder whose libraries open but do not work can therefore
+not be replaced by another one: fix it and start the process again.</p>
+
+<h2>llama</h2>
+<table>
+    <thead><tr><th>Member</th><th>Type</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>load([{dir}])</code></td><td>function</td><td>loads llama.cpp and returns <code>libraries</code>. Once loaded, it returns again; another folder throws (<code>llama.cpp is loaded already &hellip;</code>)</td></tr>
+        <tr><td><code>loaded</code></td><td>boolean</td><td>whether llama.cpp is loaded; never loads it</td></tr>
+        <tr><td><code>version</code></td><td>string</td><td>the version of llama.cpp, e.g. <code>"1.2.0"</code></td></tr>
+        <tr><td><code>libraries</code></td><td>object</td><td>the files: <code>ggml_base</code>, <code>ggml</code>, <code>llama</code>, and <code>mtmd</code>, <code>null</code> when it is not usable</td></tr>
+        <tr><td><code>devices()</code></td><td>function</td><td>what can compute: <code>[{name, description, type, memory_free, memory_total}]</code>; <code>type</code> is <code>"cpu"</code>, <code>"gpu"</code>, <code>"igpu"</code> or <code>"accelerator"</code>, memory in bytes</td></tr>
+    </tbody>
+</table>
+
+<h2>model</h2>
+<p>The weights of a model. Scripts and tasks of the process that open the same files with the same options share one
+copy in memory. It is freed when the last model object and session that use it are gone.</p>
+<table>
+    <thead><tr><th>Member</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new model(path[, options])</code></td><td>loads the file before it returns, and blocks the script's thread meanwhile. Without arguments: an object to open later</td></tr>
+        <tr><td><code>open(path[, options])</code> / <code>openAsync()</code></td><td>loads a file on the pool and returns <code>info</code>. It replaces an open model; if it fails, that one stays</td></tr>
+        <tr><td><code>close()</code></td><td>lets go of the model. Sessions that use it go on</td></tr>
+        <tr><td><code>tokenize(text[, special])</code></td><td>the tokens of a text, an <code>Int32Array</code>. <code>special</code>: <code>true</code> adds those the model wants around a text. Names of special tokens, like <code>&lt;|im_end|&gt;</code>, become those tokens</td></tr>
+        <tr><td><code>detokenize(tokens)</code></td><td>the text of an <code>Int32Array</code> of tokens</td></tr>
+        <tr><td><code>is_open</code>, <code>path</code></td><td>whether a model is open, and its file</td></tr>
+        <tr><td><code>info</code></td><td><code>description</code>, <code>parameters</code>, <code>size</code> (bytes), <code>context</code> (the tokens it was trained for), <code>embedding</code>, <code>layers</code>, <code>vocabulary</code>,
+            <code>chat</code> (it has a chat template), <code>vision</code>, <code>audio</code> (what the projector adds), <code>audio_rate</code> (Hz, 0 without audio)</td></tr>
+        <tr><td><code>metadata</code></td><td>the key and value pairs of the file, as strings</td></tr>
+    </tbody>
+</table>
+<table>
+    <thead><tr><th>Option</th><th>Meaning</th></tr></thead>
+    <tbody>
+        <tr><td><code>mmproj</code></td><td>the projector file that comes with a multimodal model; needed for images, audio and video</td></tr>
+        <tr><td><code>gpu_layers</code></td><td>how many layers the GPU computes: <code>-1</code> all (default), <code>0</code> does not use a GPU at all</td></tr>
+    </tbody>
+</table>
+<p class="note">Embedding, encoder-decoder and diffusion models are refused. A file that can not be loaded throws with
+the reason llama.cpp gives.</p>
+
+<p id="limits">For a script with <a href="../async/index.html#folder-limits">folder limits</a> the model and <code>mmproj</code> must be in <code>data</code> or <code>shared</code>, also when
+another script has loaded the same file, and <code>llama.load({dir})</code> takes only a folder in <code>libs</code> or
+<code>exec</code>.</p>
+
+<h2>session</h2>
+<p>One conversation with a model. It remembers what it has read and written, so a second prompt needs only the new
+text. Sessions of one model can run at the same time, also in different tasks. The calls of one session run in the order
+they were made.</p>
+<table>
+    <thead><tr><th>Member</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new session(model[, options])</code></td><td>the first prompt allocates its memory</td></tr>
+        <tr><td><code>prompt(input)</code> / <code>promptAsync()</code></td><td>reads a prompt and returns the number of tokens it took. If it fails the session is as before</td></tr>
+        <tr><td><code>next()</code> / <code>nextAsync()</code></td><td>writes the next piece of the answer, always whole characters; <code>null</code> at its end or when the context is full</td></tr>
+        <tr><td><code>generate([input[, options]])</code> / <code>generateAsync()</code></td><td><code>prompt()</code>, if there is an input, and the whole answer: <code>{text, tokens, reason}</code>.
+            <code>reason</code>: <code>"end"</code> the model ended it, <code>"length"</code> <code>max_tokens</code> was reached, <code>"stop"</code> a stop text came, <code>"context"</code> the context is full.
+            Options: <code>max_tokens</code>, and <code>stop</code>, a text or an array of texts; the answer ends before it</td></tr>
+        <tr><td><code>reset()</code> / <code>resetAsync()</code></td><td>forgets everything</td></tr>
+        <tr><td><code>close()</code> / <code>closeAsync()</code></td><td>stops a call that computes, frees its memory, lets go of the model and ends the session; later calls throw <code>session: closed</code></td></tr>
+        <tr><td><code>used</code>, <code>context</code></td><td>the tokens in the context, and how many fit</td></tr>
+    </tbody>
+</table>
+<table>
+    <thead><tr><th>Option</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+        <tr><td><code>context</code></td><td>the model's, at most 4096</td><td>how many tokens fit, prompts and answers together</td></tr>
+        <tr><td><code>batch</code></td><td>2048</td><td>tokens read in one step. Some vision models need an image to fit; the error says how many tokens that is</td></tr>
+        <tr><td><code>threads</code></td><td>half the CPU threads</td><td>CPU threads for the text, 1..512; images, audio and video always use the default</td></tr>
+        <tr><td><code>temperature</code></td><td>0.8</td><td>how random the answer is; 0 always takes the most likely token</td></tr>
+        <tr><td><code>top_k</code>, <code>top_p</code>, <code>min_p</code></td><td>40, 0.95, 0.05</td><td>leave out unlikely tokens: keep the <code>top_k</code> best (0: all), those that make up <code>top_p</code> of the probability, those with <code>min_p</code> of the best one's</td></tr>
+        <tr><td><code>repeat_penalty</code>, <code>repeat_last</code></td><td>1, 64</td><td>above 1, tokens of the last <code>repeat_last</code> are less likely</td></tr>
+        <tr><td><code>seed</code></td><td>random</td><td>the same seed gives the same answer</td></tr>
+        <tr><td><code>grammar</code></td><td>none</td><td>a GBNF grammar with a rule named <code>root</code> that each answer must follow, e.g. for JSON</td></tr>
+    </tbody>
+</table>
+
+<h2>Prompts</h2>
+<p><code>prompt()</code> and <code>generate()</code> take one part, an array of parts, or a chat.</p>
+<table>
+    <thead><tr><th>Part</th><th>Is</th></tr></thead>
+    <tbody>
+        <tr><td>a string</td><td>text</td></tr>
+        <tr><td>a video sample</td><td>an image, of any pixel format; its rotation, color space and range are applied</td></tr>
+        <tr><td>an audio sample</td><td>a sound, of any format, rate and number of channels; it is mixed to mono</td></tr>
+        <tr><td>an array of video samples</td><td>a video. The samples need increasing <code>time</code>s</td></tr>
+        <tr><td>an array of audio samples</td><td>the chunks of one recording, all of one rate</td></tr>
+        <tr><td>an ArrayBuffer, typed array or voda buffer</td><td>the bytes of a JPEG, PNG, GIF, BMP, WAV, MP3 or FLAC file</td></tr>
+    </tbody>
+</table>
+<p>Inside an array of parts a video or recording is an array of its own: <code>[[frame1, frame2], "What happens?"]</code>.
+The sound of a video is not part of it; pass it as a separate part. Samples are read later, on the pool: do not change them
+after the call.</p>
+<p>A chat is <code>{messages: [{role, content}, &hellip;], template?}</code>, where <code>content</code> is a part or an array of
+parts. It is written as the model was trained to read it, with the template in its file. llama.cpp recognizes the
+templates of common models and does not run others: for those pass the name of a similar one as <code>template</code>,
+like <code>"chatml"</code> or <code>"llama3"</code>, or write the prompt as text.</p>
+<pre><code class="language-js">const s = new session(m, {context: 16384});
+const answer = await s.generateAsync({messages: [
+    {role: "system", content: "Answer in one sentence."},
+    {role: "user", content: [frames, "What happens in this video?"]},
+]}, {max_tokens: 200});</code></pre>
+<p class="note">A prompt that does not fit throws before anything is read, e.g.
+<code>session: the prompt has 5200 tokens, but only 4096 of 4096 are free - use a larger "context", fewer frames, or reset()</code>.
+Some models can not take back a prompt that failed halfway; the next call then asks for <code>reset()</code>.</p>
+
+<h2>Live feeds</h2>
+<p>A camera, a microphone, a stream or a file that is being decoded gives samples one after the other. Give the session
+what belongs together, for example a frame and the sound of one second, with <code>promptAsync()</code> or
+<code>generateAsync()</code>: the script can go on reading meanwhile.</p>
+<ul>
+    <li>A session remembers everything, so a feed fills its context. <code>reset()</code> before each prompt when they stand
+        for themselves; otherwise compare <code>used</code> with <code>context</code>.</li>
+    <li>Every frame costs tokens and time. Pick a few per second; models are not trained for more.</li>
+    <li>Speech is understood best in pieces of some seconds. A word cut in two is lost.</li>
+</ul>
+
+<h2>GPU and memory</h2>
+<p>By default all layers are computed on the GPU, if llama.cpp was built for one. Images, audio and video are then encoded
+there as well. With <code>gpu_layers: 0</code> the GPU is left alone; numbers between put a part of a model on it that does
+not fit as a whole. <code>llama.devices()</code> says how much memory is free.</p>
+<p>The weights are the largest part of the memory. They are freed when the model and its sessions are closed. Without
+<code>close()</code> that happens when the objects are collected, which can be late: close what uses a GPU.</p>
+<p class="note">Answers on a GPU can differ in a word from those on a CPU, also with <code>temperature: 0</code>: the numbers
+are rounded differently.</p>
+
+<h2>Logging</h2>
+<p>llama.cpp's log goes to the voda logger with a <code>llama.cpp: </code> prefix. Errors that a call reports are in its
+exception, and in the log as debug like the warnings; the rest is trace.</p>
+
+<h2>Examples</h2>
+<table>
+    <thead><tr><th>Example</th><th>Shows</th></tr></thead>
+    <tbody>
+        <tr><td class="file"><a href="load.voda.html">load.voda</a></td><td>loading llama.cpp, its devices, the facts about a model and its tokens</td></tr>
+        <tr><td class="file"><a href="text.voda.html">text.voda</a></td><td>an answer piece by piece, as a whole, and one that follows a grammar</td></tr>
+        <tr><td class="file"><a href="media.voda.html">media.voda</a></td><td>an image, a video, a recording and a media file in a prompt</td></tr>
+        <tr><td class="file"><a href="film.voda.html">film.voda</a></td><td>a live feed: questions about each second of a film while it is decoded</td></tr>
+    </tbody>
+</table>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  server.start(): an HTTP server that gives every connection to a task on
+//  the thread pool, written with bare calls, next to a callback server
+//  written with the Async forms. A client task asks both.
+//
+//  voda serving.voda
+//
+import {server} from "voda:net:http";
+import {task} from "voda:async";
+
+//  --json gives the args: voda --json '{"host":"::1"}' serving.voda
+export default async function (args) {
+    const host = args?.host ?? "127.0.0.1";
+
+    //  serving_worker.js reads and answers one connection, top to bottom
+    const workers = new task("./serving_worker.js");
+    const pooled = new server({timeout: 5000, maxConnections: 1024});
+    const pool_port = pooled.start(workers, 0, host);
+
+    //  a callback runs in this script, many connections at once: Async forms
+    const inline = new server({timeout: 5000});
+    const inline_port = inline.start(async peer => {
+        for (let request; (request = await peer.readAsync()) !== null; ) {
+            await peer.respondAsync(200, {callback: request.path});
+        }
+    }, 0, host);
+
+    //  the client is a task instance of its own: its bare calls suspend only
+    //  it, while this script runs the callback server's handlers
+    const answers = await new task("./serving_client.js").runAsync({host, ports: [pool_port, inline_port]});
+
+    pooled.close();
+    inline.close();
+    console.log(answers.join("\n"));
+    return answers;
+}

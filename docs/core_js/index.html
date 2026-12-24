@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; core_js</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap">
+<header>
+    <h1>core_js</h1>
+    <p class="spec">library &mdash; the JavaScript engine and module loader</p>
+    <p class="lead">
+        QuickJS with the voda module system. The examples show the engine itself
+        and the always-present <code>script</code> global.
+    </p>
+<!-- native-docs:begin -->
+<!-- native-docs:end -->
+</header>
+
+<h2>Language</h2>
+<p>
+    Modern JavaScript: <code>let</code>/<code>const</code>, arrow functions,
+    destructuring, spread, optional chaining, classes with private fields,
+    <code>Map</code>/<code>Set</code>, promises, and top-level
+    <code>await</code> in modules.
+</p>
+
+<h2>Modules</h2>
+<table>
+    <thead><tr><th>Form</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>import {name} from "greet.voda"</code></td><td>named exports of a local file, searched in the script, libraries and executable folders</td></tr>
+        <tr><td><code>import {name} from "./lib/greet.voda"</code></td><td>a name starting with <code>./</code> or <code>../</code> is relative to the folder of the importing module</td></tr>
+        <tr><td><code>import * as helpers from "greet.voda"</code></td><td>namespace import</td></tr>
+        <tr><td><code>export const</code>, <code>export function</code></td><td>named exports</td></tr>
+        <tr><td><code>export default value</code></td><td>default export; a spawned script resolves to it</td></tr>
+        <tr><td><code>import {image} from "media.plugin"</code></td><td>a native plugin; every import of the same name in a script &mdash; static, dynamic, from another module &mdash; gets the same module and the same classes. Each script and task has a module of its own; a failed import is tried again on the next one</td></tr>
+    </tbody>
+</table>
+<p>Relative module names without <code>./</code> or <code>../</code> are searched in the script, libraries and
+executable folders, in that order. An absolute path selects just that file.
+A script module is named by the absolute path of the file it resolves to, so a file is one
+module however it is imported &mdash; bare, relative, absolute or by <code>file://</code> URL &mdash;
+and is evaluated once. A name that matches no file keeps its spelling in the error. Sources,
+bytecode and native plugins use the same precedence on a warm or cold cache.
+A missing text module raises a <code>ReferenceError</code> with its path.
+A <code>file://</code> URL names a file by its absolute path, percent-encoded
+(<code>import.meta.url</code> is one); any other name is a path as written, spaces included.
+<code>script.flush(true)</code> clears the process-wide caches (sources, bytecode, native
+plugins and the small files <code>sendFile</code> serves); a runtime retains
+the native libraries needed by its QuickJS finalizers until teardown is complete.</p>
+<p>A <code>.plugin</code> library stays loaded while anything holds it: a runtime that imported
+it, a call of it that is still waiting, or an object it made (a sample, packet or buffer sent to
+another task or kept by another plugin). A runtime that ends unloads nothing. The pool watchdog
+unloads a library nothing has held at two of its ticks in a row (every 5&nbsp;s, so 5&ndash;10&nbsp;s
+after its last use); a later <code>import</code> loads it again. When the process ends every library
+is released. In C++ a plugin makes the objects it hands out with
+<code>voda::js::make_object&lt;T&gt;(&hellip;)</code> (<code>core_js.hpp</code>), which ties them to its
+library &mdash; see <code>docs/cpp_demo</code>.</p>
+<h2 id="import-meta">import.meta</h2>
+<p>Every <code>.voda</code>, <code>.js</code> and <code>.mjs</code> module, and every
+<code>.plugin</code> module, gets <code>import.meta</code> from the loader:</p>
+<table>
+    <thead><tr><th>Property</th><th>Value</th></tr></thead>
+    <tbody>
+        <tr><td><code>import.meta.url</code></td><td>the <code>file://</code> URL of the file the module was loaded from: absolute, normalized, percent-encoded. For a <code>.plugin</code> module, the library file. A main script with no file (source passed to <code>voda_eval()</code> or <code>voda_create()</code> under a name that is not a file in its folder) gets its name instead</td></tr>
+        <tr><td><code>import.meta.main</code></td><td><code>true</code> in the module a script starts with: the main script, and the file of each <code>task</code> instance. <code>false</code> in every imported module</td></tr>
+    </tbody>
+</table>
+<p>A module loads files next to itself, wherever the importer is, by resolving
+against its own URL:</p>
+<pre><code>// lib/finder.voda
+export async function loadSibling() {
+    return await import(new URL("./deep/leaf.voda", import.meta.url).href);
+}
+
+if (import.meta.main) {
+    console.log("run directly, not imported");
+}</code></pre>
+<p>A relative name in a static <code>import</code> (<code>"./deep/leaf.voda"</code>) is already
+resolved against the importing module. The <code>file://</code> URL of a module, its path and a relative
+name for it all load the same module. The main script itself is compiled under its name, so a
+module that imports the main script back gets a second instance of it.
+<code>import.meta</code> is set again on each load, so modules read from the bytecode
+cache have it too.</p>
+<p>From C++ (<code>core_js.hpp</code>):</p>
+<table>
+    <thead><tr><th>Function</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>char* module_normalize(JSContext*, char const* base, char const* name, void*) noexcept</code></td><td>the runtime's QuickJS module normalizer: the name <code>name</code> imported from module <code>base</code> loads as. A script is its absolute file path; other names are joined to <code>base</code>'s folder when they start with <code>.</code>; an invalid <code>file:</code> URL throws <code>TypeError</code></td></tr>
+        <tr><td><code>voda::string file_url(voda::path const&amp; file)</code></td><td>the <code>file://</code> URL of <code>file</code>, made absolute and percent-encoded</td></tr>
+        <tr><td><code>bool set_import_meta(JSContext*, JSModuleDef*, std::string_view url, bool is_main) noexcept</code></td><td>sets <code>url</code> and <code>main</code> on any module; <code>false</code> with the exception pending in the context on failure</td></tr>
+        <tr><td><code>std::optional&lt;voda::string&gt; import_meta_url(JSContext*, JSModuleDef*)</code></td><td>the module's <code>import.meta.url</code>; <code>nullopt</code> when it has none (built-in C++ modules). A binary plugin reads its library's location with it from its module init function or any code that holds its <code>JSModuleDef</code> (<code>plugin::get_module()</code>): the loader sets the URL before the module is initialized</td></tr>
+        <tr><td><code>options::file</code></td><td>the main script's file: its <code>import.meta.url</code>. <code>voda_eval()</code> and <code>voda_create()</code> set it to <code>path/name</code> when that file exists, and <code>task</code> to the started file. When it is empty, the url is <code>options::name</code></td></tr>
+    </tbody>
+</table>
+
+<p class="note">
+    A default export whose value is a function is not supported when the script is
+    run directly; use named exports instead. Default values and objects work.
+</p>
+
+<h2 id="file-names">C++ calls that take a file name</h2>
+<p>A script can have <a href="../async/index.html#folder-limits">folder limits</a>. The runtime cannot see what a plugin
+opens, so every function that takes a file name checks it, on the script's thread while it reads its arguments, and
+then uses the name it got back:</p>
+<pre><code class="language-cpp">//  as an argument type
+static voda::promise&lt;int64_t&gt; file_size(file_name&lt;file_access::read&gt; const&amp; name);
+
+//  anywhere else on the script's thread
+auto const file = allowed_name(ctx, name, file_access::write);     // UTF-8 text
+auto const path = allowed_path(ctx, path, file_access::write);     // voda::path</code></pre>
+<table>
+    <thead><tr><th><code>file_access</code></th><th>For</th><th>With limits allowed in</th></tr></thead>
+    <tbody>
+        <tr><td><code>read</code>, <code>write</code></td><td>the contents of a file</td><td><code>data</code>; <code>read</code> also in <code>shared</code></td></tr>
+        <tr><td><code>read_entry</code>, <code>write_entry</code></td><td>a directory entry: a link itself, not its target</td><td>the same, but not <code>data</code> itself for writing</td></tr>
+        <tr><td><code>write_tree</code></td><td>removing a folder that is a database</td><td>below <code>data</code></td></tr>
+        <tr><td><code>library</code></td><td>native code; a relative name starts in <code>libs</code></td><td><code>libs</code>, <code>exec</code></td></tr>
+        <tr><td><code>link</code></td><td>creating a link</td><td>nowhere</td></tr>
+    </tbody>
+</table>
+<p>They throw when the limits do not allow the name; without limits it comes back unchanged.
+<code>calling_options(ctx).limited</code> tells whether the calling script has limits, for a library that opens files by
+itself. Check before looking into a cache that scripts share.</p>
+
+<h2>C++ calls that wait</h2>
+<p>
+    A bound C++ function that returns <code>voda::promise&lt;T&gt;</code>
+    (<code>&lt;voda/promise.hpp&gt;</code>) waits. <code>VODA_JS_WAITING(name, fn)</code> binds it under two
+    names from the one native implementation: <code>name()</code> suspends only the calling script until the
+    promise settles and returns its value (or throws its error) &mdash; the other scripts of its thread keep
+    running &mdash; and <code>nameAsync()</code> returns a <code>Promise</code>. <code>T</code> is any type with
+    an <code>arg_t&lt;T&gt;</code> conversion, or <code>void</code> (<code>undefined</code>). Binding such a
+    function with plain <code>function&lt;&gt;()</code> does not compile: a call that waits always has both
+    forms. <code>function&lt;"nameAsync", &amp;fn, form::async&gt;()</code> binds the Promise form alone.
+</p>
+<p>The plugin SDK's <code>&lt;voda/promise.hpp&gt;</code> is independent of Boost and liburing.
+    Adapt a library's callback with <code>make_promise&lt;T&gt;()</code> and its resolver; Asio completion
+    tokens are internal to the runtime. Use <code>make_resolved&lt;T&gt;(value)</code> for a ready result
+    (<code>make_resolved&lt;void&gt;()</code> for no value), or <code>make_rejected&lt;T&gt;(code, what)</code>
+    for a ready failure.</p>
+<pre><code>//  a blocking library call: runs on one of voda's pool threads for blocking work
+static voda::promise&lt;int32_t&gt; slow_add(int32_t a, int32_t b) {
+  return voda::blocking([a, b] { return a + b; });
+}
+
+//  a callback API: the callback settles the resolver, from any thread
+voda::promise&lt;voda::string&gt; fetch(voda::string url) {
+  auto [p, r] = voda::make_promise&lt;voda::string&gt;();
+  http_.get(url, [r = std::move(r)](std::error_code ec, std::string body) mutable {
+    ec ? r.reject(ec, "fetch") : r.resolve(voda::string{body});
+  });
+  return std::move(p);
+}
+
+VODA_JS_WAITING("slow_add", &amp;cpp_demo::slow_add),   //  demo.slow_add(2, 3) === 5
+                                                       //  await demo.slow_addAsync(2, 3) === 5</code></pre>
+<table>
+    <thead><tr><th>Case</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td>the promise settles on any thread</td><td>the result is converted with <code>arg_t&lt;T&gt;::set()</code> on the script's own thread</td></tr>
+        <tr><td><code>voda::blocking(fn)</code></td><td><code>fn</code> runs on a pool thread that runs no scripts. What it throws fails the call: a <code>std::system_error</code> keeps its code, anything else becomes an I/O error with its <code>what()</code>. What <code>fn</code> captured is destroyed before the promise settles. A job still queued when its caller gives up never starts</td></tr>
+        <tr><td>the function throws before returning, an argument does not convert</td><td><code>name()</code> throws; <code>nameAsync()</code> rejects &mdash; it never throws at the call</td></tr>
+        <tr><td>the resolver is dropped unsettled</td><td>fails with <code>ended without a result</code></td></tr>
+        <tr><td>the script is stopped while it waits</td><td>if cancellation wins, the wait ends at once and <code>cancelled()</code> turns true. Register one move-only hook with <code>on_cancel(voda::handler&lt;void()&gt;)</code>; it runs once, including if registered after cancellation. A late result is discarded. A running <code>blocking()</code> job keeps its plugin loaded until its captures are destroyed</td></tr>
+        <tr><td>a pending <code>nameAsync()</code></td><td>keeps the script running until it is settled, like a pending timer</td></tr>
+    </tbody>
+</table>
+<p class="note">
+    Capture copies, not <code>this</code>: the JS object may be collected before the job runs.
+    A plugin starts no threads of its own; <code>voda::blocking()</code> and the resolver cover
+    blocking and callback work. See <a href="../cpp_demo/index.html">cpp_demo</a> for every shape.
+</p>
+<h3>Producers with a completion callback</h3>
+<p>Use <code>new_async_promise(ctx, start)</code> when your producer already
+signals completion. <code>start</code> runs immediately. Give the resulting
+<code>js_complete_fn</code> to the producer; it can call it from any thread.
+Only the first completion settles the promise. The supplied conversion runs on
+the script thread, or is discarded if the script has ended.</p>
+<pre><code>return new_async_promise(ctx, [&amp;reader](js_complete_fn complete) {
+    reader.read_async([complete = std::move(complete)](voda::string text) {
+        complete([text = std::move(text)](JSContext *js) {
+            return value::from_string(js, text).release();
+        });
+    });
+});</code></pre>
+<p>The reader owns its operation through completion. Carry native data across
+threads; create JS values inside the conversion. A plugin that starts independent
+native threads must also manage their lifetime through their return from plugin code.</p>
+
+<h3>Ownership at a native binding</h3>
+<ul>
+    <li>A <code>value</code> owns one reference on its context's thread.
+    <code>create()</code> duplicates a borrowed argument, <code>attach()</code>
+    adopts an owned reference, and <code>release()</code> transfers it to the
+    engine or caller. A default-constructed <code>value</code> owns nothing.
+    Destroy context-owned values before freeing the context.</li>
+    <li><code>get()</code>, <code>get_property()</code>, <code>prototype()</code>,
+    <code>stringify()</code>, <code>call()</code> and <code>call_constructor()</code>
+    return owned values.
+    Check <code>is_exception()</code> before converting the result. Use
+    <code>get_checked&lt;T&gt;()</code> to translate a throwing property read
+    into a C++ error at a binding boundary. <code>array_status()</code>
+    distinguishes a thrown proxy trap (negative) from a false result (zero).
+    <code>set&lt;T&gt;()</code> and <code>define()</code> return a negative result
+    with a JS exception pending on failure. <code>define()</code> takes
+    ownership of its <code>value</code> argument.</li>
+    <li><code>property_names</code> owns the enumeration table and its atoms.
+    Its <code>entries()</code> view is valid while the table lives. Use
+    <code>key()</code> to turn an atom into a JS string, <code>key_value()</code>
+    into a string or symbol,
+    <code>get_own_property()</code> to inspect an owned descriptor without
+    calling its getter, and <code>has_own_property()</code> for a presence check.
+    A descriptor's status is positive for present, zero for missing, or
+    negative with a JS exception pending.</li>
+    <li><code>try_nonshared_buffer_bytes(value)</code> borrows a read-only byte span from an
+    ArrayBuffer or a typed-array view, including the view's offset and length. It returns
+    <code>std::nullopt</code> for shared, detached or invalid memory. Consume the span
+    before calling into JavaScript again, while the value is alive.</li>
+    <li><code>structured_clone(ctx, value[, options])</code> returns an owned
+    graph copy, or a value with a pending exception: cycles, shared references,
+    the structured-clone built-ins and voda objects by reference (a new JS
+    object for the same <code>object_ptr</code>). <code>options.transfer</code>
+    lists <code>ArrayBuffer</code>s to detach and voda objects to take
+    (<code>take_object</code>) once the clone succeeded; a writable buffer or
+    sample clones only so, a connection never. Unsupported values raise a JS
+    <code>Error</code> named <code>DataCloneError</code>. Check
+    <code>is_exception()</code> before publishing the result.</li>
+    <li><code>voda::payload</code> (<code>&lt;voda/payload.hpp&gt;</code>, no QuickJS) is a
+    structured value that belongs to no script &mdash; the form of task args and messages.
+    The nodes are one flat vector, the strings one pool; voda objects and bytes are shared,
+    never copied, and never change once in a payload, so a payload may be read on many
+    threads at once. Read it with <code>root()</code> and its <code>item</code>s
+    (<code>type()</code>, <code>size()</code>, <code>operator[](key)</code>, <code>at(i)</code>,
+    <code>key(i)</code>, <code>value(i)</code>, <code>boolean()</code>, <code>integer()</code>,
+    <code>number()</code>, <code>text()</code>, <code>date()</code>, <code>object&lt;I&gt;()</code>,
+    <code>bytes()</code>, <code>buffer()</code>, <code>element_type()</code>,
+    <code>error_code()</code>; a missing key or index is undefined, never a throw;
+    <code>index()</code> tells shared and cyclic nodes apart). Make one with
+    <code>payload::record({{"conn", conn}, {"port", 8080}})</code>,
+    <code>payload{var}</code>, <code>payload::from_json()</code>, or node by node with
+    <code>payload::builder</code> (<code>add_*()</code>, <code>begin()</code> /
+    <code>end()</code>, <code>add_ref()</code> for a node seen before; a broken rule throws
+    <code>std::system_error</code> and leaves the builder as it was). <code>to_json()</code>
+    is for the C API and logs.</li>
+    <li><code>pack(ctx, value[, pack_objects::move | lend[, transfer]])</code> returns a payload, or
+    <code>std::nullopt</code> with the exception pending: a <code>DataCloneError</code> for a
+    function, symbol, promise, proxy, <code>SharedArrayBuffer</code>, writable voda buffer or
+    sample, BigInt outside 64 bits or a very sparse array; a getter's own error stays itself.
+    Voda objects move (a connection's owner changes) only when the whole value packed.
+    <code>unpack(ctx, payload)</code> returns the JS value or a pending exception; moved in,
+    the bytes it holds alone become ArrayBuffers without a copy. <code>arg_t&lt;payload&gt;</code>
+    lets a bound function take or return one; its <code>get()</code> throws
+    <code>DataCloneError: &hellip;</code> as a <code>std::system_error</code>.</li>
+    <li><code>transfer</code> is undefined or an iterable of ArrayBuffers and voda objects the
+    sender gives up, read from a call's options with <code>transfer_option(ctx, options, who)</code>
+    (undefined without options, a pending <code>TypeError</code> when they are not an object).
+    Once the value packed, the ArrayBuffers are detached and the voda objects taken out of their
+    JS objects with <code>take_object(ctx, value)</code> &mdash; a writable buffer or sample may be
+    sent only this way. Only with <code>pack_objects::move</code>; a failed pack changes nothing.</li>
+    <li><code>make_promise_capability()</code> returns an owned Promise and
+    its resolving functions. Check <code>promise.is_exception()</code> before
+    use. <code>resolvers.settle()</code> consumes a result, translating a pending
+    JS exception into a rejection. <code>enqueue_job()</code> and
+    <code>new_callback_data()</code> borrow inputs and let the engine take
+    its own copies. Workers should queue native data, then settle on the
+    script thread while its context is alive.</li>
+    <li>A <code>js_class</code> factory returns <code>voda::unique_ptr&lt;T&gt;</code>, made with
+    <code>voda::make_unique&lt;T&gt;()</code>, as in <a href="../cpp_demo/index.html">cpp_demo</a>. It is
+    as large as a plain pointer, and its memory comes from the voda allocator. Another return
+    type does not compile. An instance owns
+    its payload after successful construction. For a callback kept in a
+    JS-owned payload, <code>traced_callback</code> owns its references through
+    the runtime. The payload's <code>mark(JS_MarkFunc*) const noexcept</code>
+    must visit the callback and arguments so QuickJS can collect cycles.</li>
+</ul>
+
+<h2 id="voda-objects">voda objects</h2>
+<p>An object of <code>&lt;voda/objects.hpp&gt;</code> enters a script through <code>arg_t&lt;std::shared_ptr&lt;I&gt;&gt;</code>
+(a bound function's argument or result, task args, messages) as a JS object of its most derived kind. Every kind has
+the <code>object</code> members; a getter of one kind called on another throws a <code>TypeError</code>. The members are
+written once over the interface, so an object works the same in every script whichever plugin made it; plugins
+make them with factory functions (<code>ffmpeg.video_sample()</code>, <code>libyuv.frame()</code> &hellip;).</p>
+<table>
+    <thead><tr><th>Kind (<code>toString</code> tag)</th><th>Interface</th><th>Members</th></tr></thead>
+    <tbody>
+        <tr><td><code>object</code></td><td><code>iobject</code></td><td><code>name</code>, <code>version</code>, <code>iid</code> (16 hex digits), <code>implements(name[, version = 1])</code></td></tr>
+        <tr><td><code>buffer</code></td><td><code>ibuffer</code></td><td><code>size</code>, <code>writable</code>, <code>buffer()</code> (a copy as ArrayBuffer)</td></tr>
+        <tr><td><code>packet</code></td><td><code>ipacket</code></td><td>a buffer, and <code>media</code>, <code>codec</code>, <code>time</code>, <code>decode_time</code>, <code>duration</code>, <code>keyframe</code></td></tr>
+        <tr><td><code>sample</code></td><td><code>isample</code></td><td><code>time</code>, <code>duration</code> (settable while writable), <code>planes</code>, <code>writable</code>, <code>plane(no)</code></td></tr>
+        <tr><td><code>video_sample</code></td><td><code>ivideo_sample</code></td><td>a sample, and <code>format</code>, <code>width</code>, <code>height</code>, <code>rotation</code>, <code>color_space</code>, <code>color_range</code></td></tr>
+        <tr><td><code>audio_sample</code></td><td><code>iaudio_sample</code></td><td>a sample, and <code>format</code>, <code>rate</code>, <code>channels</code>, <code>layout</code> (BigInt), <code>planar</code>, <code>frames</code></td></tr>
+        <tr><td><code>connection</code></td><td><code>iconnection</code></td><td><code>protocol</code>, <code>is_open</code>, <code>is_secure</code>, <code>local_address</code>, <code>local_port</code>, <code>remote_address</code>, <code>remote_port</code>, <code>close()</code></td></tr>
+        <tr><td><code>video_encoder</code>, <code>video_decoder</code>, <code>audio_encoder</code>, <code>audio_decoder</code></td><td><code>ivideo_encoder</code> &hellip;</td><td><code>codec</code> (<code>"h264"</code> &hellip;), <code>implementation</code> (<code>"libx264"</code> &hellip;), <code>hardware</code>,
+            <code>config</code> (the options of the factory, see below), <code>info</code> (<code>{implementation, formats, sample_formats, alignment, hardware, dynamic_rates}</code>), <code>flush()</code> / <code>flushAsync()</code>
+            (an array of everything pending; the codec is ready for a new stream after it, also when it fails), <code>reset()</code> (drops what is pending)</td></tr>
+        <tr><td><code>video_encoder</code></td><td><code>ivideo_encoder</code></td><td><code>encode(frame[, {keyframe}])</code> / <code>encodeAsync()</code>: an array of the
+            packets that frame gave (0..n - B-frames delay them); <code>extradata</code> (a buffer or null);
+            <code>set_rates({bitrate?, max_bitrate?, fps?})</code> while encoding, when <code>info.dynamic_rates</code></td></tr>
+        <tr><td><code>audio_encoder</code></td><td><code>iaudio_encoder</code></td><td><code>encode(sample)</code> / <code>encodeAsync()</code>: an array of packets
+            (input is cut into <code>frame_size</code> samples, so a packet can span inputs); <code>extradata</code>, <code>frame_size</code> (0: any);
+            <code>set_bitrate(bits)</code>, <code>set_packet_loss(0..1)</code></td></tr>
+        <tr><td><code>video_decoder</code>, <code>audio_decoder</code></td><td><code>ivideo_decoder</code>, <code>iaudio_decoder</code></td><td><code>decode(packet)</code> /
+            <code>decodeAsync()</code>: an array of samples; audio: <code>conceal(frames)</code> / <code>concealAsync()</code> - samples in place of lost packets</td></tr>
+        <tr><td><code>video_converter</code></td><td><code>ivideo_converter</code></td><td><code>convert(frame[, to])</code> / <code>convertAsync(frame[, to])</code>: a new
+            <code>video_sample</code>; <code>to</code> is <code>{format?, width?, height?, space?, range?}</code> (1..65535 a side), what is not given comes
+            from <code>frame</code>; time, duration and rotation are kept</td></tr>
+        <tr><td><code>audio_resampler</code></td><td><code>iaudio_resampler</code></td><td><code>format</code>, <code>rate</code>, <code>channels</code> of its output;
+            <code>resample(sample)</code> / <code>resampleAsync(sample)</code> and <code>flush()</code> / <code>flushAsync()</code> return arrays of
+            <code>audio_sample</code> (0..n each); after <code>flush()</code> the next input starts a new stream</td></tr>
+        <tr><td><code>codec_factory</code></td><td><code>icodec_factory</code></td><td>no JS members: native code asks it for codecs
+            (<code>codecs(type, encoder)</code>, <code>video_encoder(config)</code>, <code>video_decoder</code>, <code>audio_encoder</code>, <code>audio_decoder</code>);
+            the stream's own settings come from the caller's config. JS passes it on, for example to WebRtc.plugin's <code>peer</code></td></tr>
+    </tbody>
+</table>
+<p>A codec object works the same in every script and task, whichever plugin made it. The JS object sets the
+codec's handler on its first call and collects what it gets: each call returns the outputs of its own input,
+also when scripts share the codec (their calls take turns). A codec fed by native code (another plugin) is
+not fed from JS too. A call the implementation can not do (say <code>set_bitrate()</code> on an encoder that does
+not reconfigure) throws <code>Operation not supported</code>.</p>
+<p><b>Codec options</b> - the same object for every plugin's factory (<code>ffmpeg.video_encoder({...})</code>), and what
+<code>config</code> returns; unknown keys and wrong values throw naming the key. C++:
+<code>video_encoder_config_of(json)</code> &hellip; and <code>to_json(config)</code> in <code>core_js.hpp</code>.</p>
+<table>
+    <thead><tr><th>Codec</th><th>Options</th></tr></thead>
+    <tbody>
+        <tr><td>video encoder</td><td><code>codec</code> (required: <code>h264 hevc vp8 vp9 av1 mjpeg</code> &hellip;), <code>implementation</code>, <code>width</code>, <code>height</code> (required, 1..65535),
+            <code>format</code> (the input; default: the implementation's first), <code>bitrate</code>, <code>max_bitrate</code>, <code>fps</code> (<code>30</code> or <code>[30000, 1001]</code>),
+            <code>keyframe_interval</code>, <code>threads</code> (0..64), <code>max_b_frames</code> (0..16, default 0), <code>qp_min</code>, <code>qp_max</code>,
+            <code>control</code> (<code>cbr vbr crf cqp</code>), <code>realtime</code> (no B-frames, no lookahead), <code>profile</code>, <code>level</code>, <code>options</code></td></tr>
+        <tr><td>video decoder</td><td><code>codec</code>, <code>implementation</code>, <code>width</code>, <code>height</code>, <code>format</code> (the output, default: as decoded), <code>threads</code>, <code>options</code></td></tr>
+        <tr><td>audio encoder</td><td><code>codec</code> (<code>aac opus mp3 flac pcm_s16le pcm_f32le g711_alaw g711_ulaw</code>), <code>implementation</code>, <code>format</code>, <code>rate</code>,
+            <code>channels</code> (the input, required), <code>layout</code>, <code>bitrate</code>, <code>frame_duration</code> (microseconds), <code>complexity</code> (0..10),
+            <code>application</code> (<code>voip audio low_delay</code>), <code>fec</code>, <code>dtx</code>, <code>options</code></td></tr>
+        <tr><td>audio decoder</td><td><code>codec</code>, <code>implementation</code>, <code>format</code>, <code>rate</code>, <code>channels</code>, <code>layout</code> (the output; what raw formats need), <code>options</code></td></tr>
+    </tbody>
+</table>
+<p><code>options</code> is <code>{name: string | number | boolean}</code>, passed to the implementation as text (FFmpeg AVOptions:
+<code>{preset: "veryfast", crf: 23}</code>).</p>
+<p>The codec interfaces deliver their outputs to a <code>voda::handler</code> set once with <code>set_handler()</code>,
+before the first <code>encode()</code> / <code>decode()</code>: 0..n outputs per input, during the call or later from
+another thread (hardware); <code>flush()</code> returns after every pending output reached the handler. One caller at
+a time for the calls that change the codec; the <code>const</code> ones are thread safe. Errors are
+<code>std::error_code</code>s, never exceptions. Configs (<code>video_encoder_config</code> &hellip;) name an
+<code>implementation</code> or leave it empty to let the codec of <code>id</code> choose.</p>
+
+<h2 id="web-idl">Web IDL bindings</h2>
+<p>Web-standard classes (<code>URL</code>, <code>URLSearchParams</code>) need
+Web IDL behavior that the bindings above do not give: a thrown
+<code>toString()</code> must reach the caller unchanged, a missing argument or a
+foreign receiver is a <code>TypeError</code>, and prototypes carry
+<code>Symbol.toStringTag</code> and <code>Symbol.iterator</code>. These entries take
+the raw call as <code>js_args</code> and return a <code>value</code>:</p>
+<pre><code>value get(js_args const&amp; args) const;      //  method or getter
+value set(js_args const&amp; args);            //  setter: args[0] is the new value
+static value parse(js_args const&amp; args);   //  free or static function</code></pre>
+<table>
+    <thead><tr><th>Entry</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>web_function&lt;"name", &amp;fn, required&gt;()</code></td><td>Writable, enumerable, configurable method or free function; <code>length</code> is <code>required</code>. Fewer arguments throw <code>TypeError</code> ("N arguments required, but only M present") before the call.</td></tr>
+        <tr><td><code>web_property&lt;"name", &amp;get[, &amp;set]&gt;()</code></td><td>Enumerable, configurable accessor; read-only without a setter.</td></tr>
+        <tr><td><code>alias&lt;"key", "target"&gt;()</code></td><td>Another key for an entry earlier in the list, the same function object: <code>alias&lt;"[Symbol.iterator]", "entries"&gt;()</code>.</td></tr>
+        <tr><td><code>to_string_tag&lt;"Name"&gt;()</code></td><td>Non-enumerable, non-writable, configurable <code>[Symbol.toStringTag]</code>.</td></tr>
+    </tbody>
+</table>
+<p>A member is called only with a receiver of its own class, otherwise it throws
+<code>TypeError</code> ("Class.name: illegal invocation"). The returned
+<code>value</code> is handed to JS as it is: return <code>value::exception()</code>
+after a conversion left its exception pending, or the result of
+<code>js_throw_type_error()</code>; a default <code>value{}</code> is
+<code>undefined</code>. A C++ exception becomes an <code>InternalError</code> naming
+the call (<code>std::bad_alloc</code> an out-of-memory error).</p>
+<p><code>js_args</code> views the arguments: <code>size()</code>, <code>at(i)</code>,
+<code>self()</code> (the receiver, or <code>new.target</code> in a constructor),
+<code>as&lt;T...&gt;()</code>, <code>string(i)</code> and <code>usv(i)</code>.
+<code>usv()</code> and <code>to_usv_string(ctx, val)</code> convert to a USVString:
+UTF-8 with lone surrogates replaced by U+FFFD, or <code>std::nullopt</code> with the
+conversion's exception pending.</p>
+<p>A <code>js_class</code> payload with <code>static voda::unique_ptr&lt;T&gt;
+create(js_args const&amp;)</code> is a Web IDL class: <code>static constexpr int
+required_arguments</code> (default 0) is checked first and is the constructor's
+<code>length</code>; <code>create()</code> returns <code>nullptr</code> with its
+exception pending to fail (without one the constructor throws
+<code>ReferenceError</code>); the prototype has no <code>_info_</code> record.
+Any <code>js_class</code> may add <code>static entries_t get_static_entries()</code>
+for functions on the constructor. Subclasses work through <code>new.target</code>.</p>
+<p>A native iterator is a handle class whose prototype inherits
+<code>%IteratorPrototype%</code>:
+<code>detail::register_handle_class&lt;T&gt;(ctx, T::get_entries(), iterator_prototype(ctx))</code>,
+with a <code>next</code> entry that returns <code>iterator_result(ctx, item, done)</code>.
+<code>iterator_method(object)</code> reads <code>object[Symbol.iterator]</code>
+(<code>undefined</code> when absent); <code>iterator()</code>,
+<code>iterator_next()</code> and <code>iterator_close(exception_pending)</code> walk
+it. A payload that keeps JS values holds them in <code>detail::traced_value</code>
+and visits them from <code>mark(JS_MarkFunc*) const noexcept</code>, so references
+between payloads, such as a URL and its <code>searchParams</code>, are collected as
+a cycle. For records, <code>property_names{object, true}</code> lists string and
+symbol keys, <code>key_value()</code> returns a key as a string or symbol, and
+<code>get_own_property()</code> reports <code>enumerable()</code>.</p>
+
+<h2>script global</h2>
+<p>The always-present <code>script</code> object describes the running script.</p>
+<table>
+    <thead><tr><th>Member</th><th>Value</th></tr></thead>
+    <tbody>
+        <tr><td><code>.name</code>, <code>.version</code>, <code>.id</code>, <code>.ver</code></td><td>identity of the script</td></tr>
+        <tr><td><code>.revision</code>, <code>.compilers</code></td><td>build and compiler metadata</td></tr>
+        <tr><td><code>.is_release</code>, <code>.is_debug</code></td><td>build type flags</td></tr>
+        <tr><td><code>.os</code></td><td>the operating system the runtime was built for: <code>"windows"</code>, <code>"macos"</code>, <code>"ios"</code>, <code>"android"</code>, <code>"linux"</code>, <code>"freebsd"</code> or <code>"unknown"</code>; use it instead of inspecting paths</td></tr>
+        <tr><td><code>.allocator</code></td><td>the allocator of QuickJS and the voda containers: <code>"mimalloc"</code>, or <code>"system"</code> (the platform <code>malloc</code>) in a build configured with <code>-DVODA_BUILD_MIMALLOC=OFF</code></td></tr>
+        <tr><td><code>.options</code></td><td>options the script was started with: <code>name</code>, <code>path</code>, <code>file</code> (the script's file, empty when it has none), <code>libs</code>, <code>exec</code>, <code>data</code>, <code>shared</code>, <code>limited</code>, <code>allow_plugins</code>, <code>ban_plugins</code> (<code>shared</code> and the lists only when they are set; see <a href="../async/index.html#folder-limits">folder limits</a>), <code>is_cached</code>, <code>stackSize</code></td></tr>
+        <tr><td><code>.args</code>, <code>.instance</code>, <code>.stopping</code></td><td>task/spawn state; <code>args</code> is built on the first read and is the same value after it</td></tr>
+        <tr><td><code>.coroutine</code></td><td>true when running as a coroutine</td></tr>
+        <tr><td><code>.leaks</code></td><td>process-wide counters: <code>runtimes</code>, <code>leaking</code>, <code>objects</code>, <code>functions</code> (counted only in Debug builds, for scripts run with <code>is_cached</code> false; otherwise only <code>runtimes</code> counts and the others stay 0), live pool <code>threads</code> (shared and dedicated), and the <code>dedicated</code> workers among them. Native helper threads such as io_uring's are not counted</td></tr>
+        <tr><td><code>.compile()</code>, <code>.flush()</code>, <code>.yield()</code>, <code>.post()</code></td><td>script utilities</td></tr>
+    </tbody>
+</table>
+
+<h2>Examples</h2>
+<table>
+    <thead><tr><th>Script</th><th>Shows</th></tr></thead>
+    <tbody>
+        <tr><td><a href="hello.voda.html">hello.voda</a></td><td>values, destructuring, classes, promises, top-level await, Map/Set</td></tr>
+        <tr><td><a href="modules.voda.html">modules.voda</a></td><td>named exports and namespace imports of a local <code>.voda</code> file</td></tr>
+        <tr><td><a href="greet.voda.html">greet.voda</a></td><td>helper module imported by <code>modules.voda</code></td></tr>
+        <tr><td><a href="import_meta.voda.html">import_meta.voda</a></td><td><code>import.meta.url</code> and <code>import.meta.main</code>, and a module loading a file relative to itself</td></tr>
+        <tr><td><a href="locate.voda.html">locate.voda</a></td><td>helper module imported by <code>import_meta.voda</code></td></tr>
+        <tr><td><a href="script.voda.html">script.voda</a></td><td>the <code>script</code> global: identity, build, options, leaks, yield</td></tr>
+    </tbody>
+</table>
+
+<footer>voda &mdash; core_js library documentation.</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

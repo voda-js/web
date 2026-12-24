@@ -1,0 +1,38 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+import {client, server} from "voda:net:ws";
+
+//  --json gives the args: voda --json '{"host":"::1"}' ws.voda
+export default async function (args) {
+    const host = args?.host ?? "127.0.0.1";
+    const listener = new server({timeout: 5000, protocols: ["echo"]});
+    const port = listener.listen(0, host);
+    const authority = host.includes(":") ? `[${host}]` : host;
+
+    async function serve() {
+        const peer = await listener.acceptAsync();
+        for (let message; (message = await peer.receiveAsync()) !== null; ) {
+            await peer.sendAsync(message);
+        }
+        await peer.closeAsync();
+    }
+
+    async function call() {
+        const cli = new client({timeout: 5000, protocol: "echo"});
+        const conn = await cli.connectAsync(`ws://${authority}:${port}/echo`);
+        await conn.sendAsync("hello over WebSocket");
+        console.log(`${conn.subprotocol}: ${await conn.receiveAsync()}`);
+        await conn.sendAsync(new Uint8Array([1, 2, 3]));
+        console.log("binary echo:", [...new Uint8Array(await conn.receiveAsync())]);
+        await conn.closeAsync(1000, "done");
+    }
+
+    try {
+        await Promise.all([serve(), call()]);
+    } finally {
+        listener.close();
+    }
+}

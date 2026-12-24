@@ -1,0 +1,39 @@
+#!/usr/bin/env voda
+//
+//  (c) 2025 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  logger - an spdlog logger as a JS class.
+//
+//      voda examples/utils/logger.voda
+//
+import {logger} from "voda:utils";
+
+//  the default logger is named after the script
+const log = new logger();
+
+log.level = log.levels.info; //  trace=0, debug=1, info=2, warn=3, err=4, critical=5, off=6
+log.info("the default logger", "joins", "its", "arguments", 42);
+log.warn("warn is shown");
+log.error("error is shown");
+log.trace("trace is below the level, so it is dropped");
+
+//  a named logger, with every level enabled
+const named = new logger("example");
+named.level = named.levels.trace;
+named.trace("trace message");
+named.debug("debug message");
+named.info("info message");
+
+//  aliases: log=info, dbg=debug, warning=warn, err/fail=error, panic/critical=fatal
+//  (fatal also dumps a C++ stack, so it is not called here)
+named.log("log is info");
+named.dbg("dbg is debug");
+named.warning("warning is warn");
+named.err("err is error");
+
+//  the output format is an spdlog pattern
+console.log("pattern:", named.pattern);
+named.pattern = "[%n] [%l] %v";
+named.info("with a custom pattern");
+named.flush();

@@ -1,0 +1,123 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  signaling - a WebRTC call set up over a WebSocket. The server side
+//  answers and echoes every data channel message back; the client side
+//  offers, sends video and talks over the data channel. Offer, answer and
+//  candidates travel as JSON messages: {offer}, {answer}, {candidate}.
+//  Both sides run in this script; split them to run on two machines (and
+//  give the peers ice_servers when there is NAT between them).
+//
+//      voda signaling.voda
+//
+import {client, server} from "voda:net:ws";
+import {peer} from "WebRtc.plugin";
+import {libyuv} from "media.plugin";
+import {setTimeout as sleep} from "timers/promises";
+
+//  sends the peer's candidates over the socket; hands everything else to 'on'.
+//  {done, send}: send() queues a message of its own (the offer)
+function signal (pc, ws, on)
+{
+    //  one send at a time on a WebSocket: candidates and the answer queue up
+    let sending = Promise.resolve();
+    const send = (msg) => {
+        sending = sending.then(() => ws.sendAsync(JSON.stringify(msg)));
+        return sending;
+    };
+    const out = (async () => {
+        for (let ev; null !== (ev = await pc.eventAsync());) {
+            if ("candidate" === ev.type) {
+                await send({candidate: ev.candidate});
+            } else {
+                await on(ev);
+            }
+        }
+    })();
+    const inbound = (async () => {
+        for (let text; null !== (text = await ws.receiveAsync());) {
+            const msg = JSON.parse(text);
+            if (msg.offer) {
+                await pc.set_remoteAsync(msg.offer);
+                await send({answer: await pc.answerAsync()});
+            } else if (msg.answer) {
+                await pc.set_remoteAsync(msg.answer);
+            } else if ("candidate" in msg) {
+                await pc.add_candidateAsync(msg.candidate);
+            }
+        }
+        pc.close();         //  the other side hung up
+    })();
+    return {done: Promise.all([out, inbound]).then(() => sending), send};
+}
+
+//  waits for an offer on a WebSocket and answers it
+async function answering_side (listener)
+{
+    const ws = await listener.acceptAsync();
+    const pc = new peer();
+
+    const echo = async (chat) => {
+        await chat.readyAsync();
+        for (let m; null !== (m = await chat.readAsync());) {
+            chat.send(`echo: ${m}`);
+        }
+    };
+    const count = async (track) => {
+        let frames = 0;
+        while (null !== await track.readAsync()) {
+            ++frames;
+        }
+        console.log(`server: the call ended after ${frames} video frames`);
+    };
+
+    const signals = signal(pc, ws, async (ev) => {
+        if ("data_channel" === ev.type) {
+            await echo(ev.channel);
+        } else if ("track" === ev.type) {
+            count(ev.track);        //  not awaited: the next events must come through
+        } else if ("state" === ev.type) {
+            console.log(`server: ${ev.state}`);
+        }
+    });
+    await signals.done;
+}
+
+//  connects to the WebSocket and sends the offer
+async function offering_side (url)
+{
+    const ws = await new client({timeout: 5000}).connectAsync(url);
+    const pc = new peer();
+    const video = pc.add_video();
+    const chat = pc.data_channel("chat");
+    const signals = signal(pc, ws, async (ev) => {
+        if ("state" === ev.type) {
+            console.log(`client: ${ev.state}`);
+        }
+    });
+    signals.send({offer: await pc.offerAsync()});
+
+    await chat.readyAsync();
+    for (const text of ["hello", "how are you?"]) {
+        chat.send(text);
+        console.log(`client got "${await chat.readAsync()}"`);
+    }
+    for (let i = 0; i < 30; ++i) {
+        const pixels = new Uint8Array(160 * 120 * 3 / 2).fill(i * 8);
+        video.write(libyuv.frame({format: "i420", width: 160, height: 120}, pixels));
+        await sleep(33);
+    }
+    pc.close();
+    await ws.closeAsync(1000, "bye");
+    await signals.done;
+}
+
+const listener = new server({timeout: 5000});
+const port = listener.listen(0, "127.0.0.1");
+try {
+    await Promise.all([answering_side(listener), offering_side(`ws://127.0.0.1:${port}/call`)]);
+} finally {
+    listener.close();
+}

@@ -1,0 +1,33 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  load FFmpeg 9 and see what the build can do:
+//
+//    VODA_FFMPEG_DIR=/path/to/ffmpeg/lib voda load.voda
+//
+import {ffmpeg} from "FFmpeg.plugin";
+
+//  nothing named: VODA_FFMPEG_DIR, <plugin folder>/ffmpeg, the system path
+const libraries = ffmpeg.load();
+console.log(`FFmpeg ${ffmpeg.versions.ffmpeg} (${ffmpeg.license})`);
+for (const [name, file] of Object.entries(libraries)) {
+    console.log(`  ${name.padEnd(10)} ${file ?? "not loaded"}`);
+}
+
+//  which encoders this build has for the codecs voda names
+const encoders = ffmpeg.codecs({encoder: true}).filter(c => "unknown" !== c.codec);
+for (const type of ["video", "audio"]) {
+    console.log(`${type} encoders:`);
+    for (const c of encoders.filter(c => type === c.type)) {
+        const formats = c.formats ? c.formats.join(" ") : "any";
+        console.log(`  ${c.codec.padEnd(10)} ${c.name.padEnd(16)} ${c.hardware ? "hw " : ""}${formats}`);
+    }
+}
+
+if (libraries.avformat) {
+    const muxers = ffmpeg.formats({muxer: true}).map(f => f.name);
+    const usual = ["mp4", "matroska", "webm", "ogg", "wav"].filter(n => muxers.includes(n));
+    console.log(`${muxers.length} muxers, e.g. ${usual.join(" ")}`);
+}

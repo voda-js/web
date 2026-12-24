@@ -1,0 +1,49 @@
+#!/usr/bin/env voda
+//
+//  (c) 2025 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  console - the node.js / bun / deno compatible global.
+//
+//      voda examples/global/console.voda
+//
+console.log("hello from voda");
+
+//  every level is there; warn and error go to stderr
+console.info("info goes to stdout");
+console.warn("warn goes to stderr");
+console.error("error goes to stderr");
+
+//  printf-style placeholders: %s string, %d/%i integer, %f float, %j JSON, %% percent
+console.log("%s costs %d %s", "coffee", 3, "euro");
+console.log("progress: %d%%", 42);
+console.log("json: %j", {ready: true});
+
+//  assert only prints when the condition is false
+console.assert(1 + 1 === 2, "not printed");
+console.assert(1 + 1 === 3, "printed: 1 + 1 is not 3");
+
+//  count the same label
+console.count("tick");
+console.count("tick");
+console.countReset("tick");
+
+//  indented group
+console.group("group");
+console.log("indented line");
+console.groupEnd();
+
+//  a table is easier to read than a list of objects
+console.table([{name: "apple", count: 3}, {name: "pear", count: 5}]);
+
+//  measure a block
+console.time("loop");
+let sum = 0;
+for (let i = 0; i < 1_000_000; ++i) {
+    sum += i;
+}
+console.timeEnd("loop");
+
+//  objects, arrays, maps and sets are formatted, not just stringified
+console.dir({nested: {value: 1}}, {depth: null});
+console.log(new Map([["key", 1]]), new Set([1, 2, 3]));

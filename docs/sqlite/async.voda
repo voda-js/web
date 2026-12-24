@@ -1,0 +1,43 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  sqlite - the ...Async forms. Each returns a Promise; await is the
+//  coroutine-style way to use them.
+//
+import {sqlite, destroy} from "sqlite.plugin";
+import * as fs from "voda:fs";
+
+const path = fs.tempDirectoryPath().toString() + "/voda-sqlite-async-" + Date.now();
+fs.removeAll(path);
+
+const db = new sqlite(path, {createIfMissing: true, journalMode: "wal"});
+
+await db.putAsync("one", 1);
+await db.putAsync("two", 2);
+console.log("getAsync:", await db.getAsync("one"));
+console.log("hasAsync:", await db.hasAsync("two"));
+
+//  many at once - each call is a job on voda's pool threads for blocking work
+const writes = [];
+for (let i = 0; i < 100; ++i) {
+    writes.push(db.putAsync(`flood/${i}`, i));
+}
+await Promise.all(writes);
+
+const reads = await Promise.all(Array.from({length: 100}, (_, i) => db.getAsync(`flood/${i}`)));
+console.log("flood:", reads.length, "values, last:", reads[99]);
+
+console.log("entriesAsync:", (await db.entriesAsync("flood/", "flood/z", {limit: 5})).length);
+
+const result = await db.execAsync("CREATE TABLE t(x); INSERT INTO t VALUES(1); INSERT INTO t VALUES(2)");
+console.log("execAsync changes:", result.changes);
+console.log("queryAsync:", await db.queryAsync("SELECT COUNT(*) AS n FROM t"));
+
+await db.closeAsync();
+destroy(path);
+fs.removeAll(path);
+
+//  let the runtime's Promise waiter threads finish before the script ends
+await new Promise(resolve => setTimeout(resolve, 20));

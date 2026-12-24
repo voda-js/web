@@ -1,0 +1,36 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  sqlite - open, read, write, delete, close.
+//
+import {sqlite, destroy} from "sqlite.plugin";
+import * as fs from "voda:fs";
+
+const path = fs.tempDirectoryPath().toString() + "/voda-sqlite-example-" + Date.now();
+fs.removeAll(path);
+
+const db = new sqlite(path, {createIfMissing: true, journalMode: "wal"});
+console.log("open:", db.isOpen, db.path);
+
+db.put("hello", "world");
+db.put("answer", 42);
+db.put("object", {a: 1, list: [true, "two"]});
+db.put("bytes", new Uint8Array([0, 1, 2, 255]).buffer);
+
+console.log("hello:", db.get("hello"));
+console.log("answer:", db.get("answer"));
+console.log("object:", JSON.stringify(db.get("object")));
+console.log("bytes:", new Uint8Array(db.get("bytes")).join(","));
+console.log("missing:", db.get("missing"));
+console.log("has hello:", db.has("hello"));
+
+db.del("hello");
+console.log("after del:", db.get("hello"));
+
+db.close();
+console.log("closed:", db.isOpen);
+
+destroy(path);
+fs.removeAll(path);

@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; async</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap">
+<header>
+    <h1>async</h1>
+    <p class="spec">import &hellip; from <code>"voda:async"</code></p>
+    <p class="lead">
+        Child processes with line-oriented output, scripts on shared or dedicated
+        workers that talk to their parent with messages, scripts that run inside
+        the calling one, named in-process sources and sinks, and a precise timer.
+    </p>
+</header>
+
+<h2>process</h2>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new process(file[, args[, options]])</code></td><td>prepare a child process</td></tr>
+        <tr><td><code>options.cwd</code>, <code>options.env</code></td><td>working directory and environment</td></tr>
+        <tr><td><code>options.input</code></td><td>initial stdin data</td></tr>
+        <tr><td><code>options.stdin</code></td><td><code>"close"</code> or <code>"pipe"</code></td></tr>
+        <tr><td><code>options.lines</code></td><td>deliver complete lines instead of chunks</td></tr>
+        <tr><td><code>options.timeout</code></td><td>kill the child after this many milliseconds</td></tr>
+        <tr><td><code>onmessage(text, stream)</code></td><td>output; <code>stream</code> is <code>"stdout"</code> or <code>"stderr"</code></td></tr>
+        <tr><td><code>oninput(output)</code></td><td>new stdout text. Return a string or buffer to write, <code>null</code> to close stdin, or <code>undefined</code> for no reply.</td></tr>
+        <tr><td><code>onerror(error)</code></td><td>process error</td></tr>
+        <tr><td><code>onexit(code, signal)</code></td><td>child exited</td></tr>
+        <tr><td><code>wait()</code></td><td>start the child if it is not running yet and suspend only this script until it exits; returns the exit code</td></tr>
+        <tr><td><code>waitAsync()</code></td><td>the same as a Promise of the exit code; the script goes on meanwhile. Every call waits for the same child; after the exit it resolves with the exit code at once</td></tr>
+        <tr><td><code>write(data)</code>, <code>end()</code></td><td>write or close stdin</td></tr>
+        <tr><td><code>interrupt()</code>, <code>request_exit()</code>, <code>terminate()</code></td><td>send a signal</td></tr>
+        <tr><td><code>pid</code>, <code>running</code>, <code>exit_code</code>, <code>signal</code>, <code>timed_out</code>, <code>file</code></td><td>state</td></tr>
+    </tbody>
+</table>
+<p class="note">A child killed by signal N reports exit code <code>128 + N</code> on POSIX systems.
+On Windows <code>interrupt()</code> sends <code>CTRL_C_EVENT</code> to the child's console group and
+<code>request_exit()</code> posts <code>WM_CLOSE</code> to its windows; a headless console child need not
+react to either. <code>terminate()</code> is the portable forced stop and reports exit code <code>260</code>
+there.</p>
+<p>Both streams deliver UTF-8 text. With <code>lines:false</code>, chunk boundaries
+are unspecified, but a valid character is never split. In line mode, CRLF is
+normalized and a final unterminated line is delivered at EOF. <code>oninput</code>
+receives stdout chunks even in line mode. <code>end()</code> drains queued writes
+before closing stdin; a child that has already exited need not consume them.</p>
+<p><code>wait()</code> suspends only the calling script. If its parent task requests
+a stop during that wait, the runtime terminates and reaps the subprocess and
+the instance rejects with <code>Script stopped</code>.</p>
+<p>A call to <code>wait()</code> from the process's own callback or a property
+getter during startup throws, because the child cannot be waited on
+reentrantly. A throwing argument or environment value also rejects process
+construction, before starting a child. A child that cannot start calls <code>onerror</code> and
+rejects every <code>waitAsync()</code> with the error. <code>waitAsync()</code> rejects and
+<code>wait()</code> throws with the original JS value if a running child's
+callback fails.</p>
+
+<h2 id="task">task and thread</h2>
+<p><code>import {task, thread} from "voda:async"</code></p>
+<p>Each run is an <em>instance</em>: it has its own runtime, globals, modules and
+coroutine. A <code>task</code> runs its instances on shared pool workers. A
+<code>thread</code> reserves a dedicated OS worker per active instance, including
+simultaneous runs of the same <code>thread</code> object. Neither constructor starts
+an instance. Scripts wait for each other
+only with <code>await</code>: every call that waits for another script &mdash; a result or a
+reply &mdash; has only its Async form. A script parked in a sync wait could not answer the script
+it waits for, and the two would wait for each other forever.</p>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new task(file[, {concurrency, options}])</code></td><td>prepare a script for the shared pool. <code>concurrency</code> is a positive safe integer; additional instances wait in order. Omit it for no per-task limit. <code>options</code> overrides the <a href="#startup-options">startup settings</a></td></tr>
+        <tr><td><code>new thread(file[, {options}])</code></td><td>prepare a script for dedicated workers. <code>concurrency</code> is an error; each run starts without queuing. See <a href="#pool">worker lifetime</a></td></tr>
+        <tr><td><code>start([args[, {transfer}]])</code></td><td>start an instance; returns its <code>instance</code> object at once. <code>args</code> are sent as a message (see <a href="#carry">What a message carries</a>); args that cannot be sent throw a <code>DataCloneError</code> and nothing starts</td></tr>
+        <tr><td><code>runAsync([args[, {transfer}]])</code></td><td><code>start()</code> then <code>waitAsync()</code>: a Promise of the instance's result</td></tr>
+        <tr><td><code>onmessage = (message, from) =&gt; reply</code></td><td>an instance's <code>parent.post()</code> or <code>parent.sendAsync()</code>; <code>from</code> is its <code>instance</code> object. What it returns (a promise is awaited) is the reply to a send, what it throws rejects that send. Messages wait until it is set</td></tr>
+        <tr><td><code>stop()</code> / <code>stopAsync()</code></td><td>stop every running and queued instance; returns once they have ended and are freed. <code>stop()</code> suspends only this script</td></tr>
+        <tr><td><code>[Symbol.dispose]</code> / <code>[Symbol.asyncDispose]</code></td><td><code>stop()</code> / <code>stopAsync()</code>: <code>using t = new task(f)</code> stops its instances at the end of the block</td></tr>
+        <tr><td><code>instances</code></td><td>the running and queued <code>instance</code> objects</td></tr>
+        <tr><td><code>running</code>, <code>queued</code>, <code>file</code></td><td>instance counts and the resolved script path. <code>thread.queued</code> is always <code>0</code>. <code>running</code> includes server handler instances; <code>instances</code> lists direct starts</td></tr>
+    </tbody>
+</table>
+<p><code>file</code> is a string or a <code>voda:fs</code> path. A relative file is
+resolved in the launching script's folder. When an extension is missing, the
+runtime checks the name as given, then <code>.voda</code>, <code>.js</code> and
+<code>.mjs</code>. Construction throws for a missing file or invalid options.
+A load or script error rejects the instance's result. If the OS will not
+start a dedicated worker, <code>start()</code> throws and <code>runAsync()</code> rejects.</p>
+
+<h3 id="startup-options">Startup options</h3>
+<p>Instances inherit the settings of the script that creates their launcher.
+Pass an <code>options</code> object to override individual settings for every run of
+that launcher. Options are read at construction and shown in the child as
+<code>script.options</code>. <code>start()</code>'s argument still goes to the default function.</p>
+<pre><code>const dev = new task("worker.js", {concurrency: 2, options: {is_cached: false}});
+const service = new thread("worker.js", {options: {...script.options, is_cached: false}});
+await service.runAsync({n: 10});</code></pre>
+<table>
+    <thead><tr><th>Field</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>is_cached</code></td><td>Boolean. <code>false</code> reads and compiles the entry script and its JS imports again on each run, without changing the shared caches. Native plugins keep their usual lifetime</td></tr>
+        <tr><td><code>stackSize</code></td><td>Coroutine stack in bytes. Use a safe integer of at least 64 KiB, or <code>0</code> for the build default. A <code>task</code> instance inherits the stack of the script that creates the launcher; a <code>thread</code> instance gets at least twice the default (16 MiB, 32 MiB in Debug builds), and <code>0</code> asks a <code>thread</code> for that. Stack pages are committed only when used: a larger stack does not slow a start down, it only lets JS recurse deeper</td></tr>
+        <tr><td><code>data</code></td><td>The folder for the script's files. An existing directory; it turns the <a href="#folder-limits">folder limits</a> on. Without limits it is the system's temp folder</td></tr>
+        <tr><td><code>shared</code></td><td>A folder the script can only read; it turns the folder limits on as well</td></tr>
+        <tr><td><code>limited</code></td><td>Boolean. <code>true</code> turns the folder limits on without a folder: no files at all. A limited script cannot use <code>false</code> for its children, and <code>false</code> with <code>data</code> or <code>shared</code> throws</td></tr>
+        <tr><td><code>allow_plugins</code>, <code>ban_plugins</code></td><td>Arrays of plugin names, see <a href="#plugin-lists">allowed and banned plugins</a></td></tr>
+        <tr><td><code>libs</code>, <code>exec</code></td><td>Existing directories with libraries and binaries, as UTF-8 strings. A relative folder starts in the current folder of the process; with limits it starts in the same folder of the parent and must be in its <code>libs</code> or <code>exec</code></td></tr>
+        <tr><td><code>name</code>, <code>file</code>, <code>path</code></td><td>Accepted as strings in a copied options object. The instance gets these values from its actual entry file</td></tr>
+    </tbody>
+</table>
+<p>Unknown own enumerable option keys and invalid field values throw. Omit a field
+or use <code>undefined</code> to inherit it. Host events, signal handling and the host's
+default-function arguments belong to the root script.</p>
+
+<h3 id="folder-limits">Folder limits</h3>
+<p>A script with a <code>data</code> or <code>shared</code> option reaches only its own folders. So one
+server can run the same scripts for many users, and a bad file name &mdash; <code>../..</code>, an absolute
+path, a link &mdash; cannot lead to another user's files.</p>
+<pre><code>const page = new coro("page.js", {options: {data: `/srv/users/${user}`, shared: "/srv/public"}});</code></pre>
+<table>
+    <thead><tr><th>Folder</th><th>With limits</th></tr></thead>
+    <tbody>
+        <tr><td><code>data</code></td><td>read and write. Relative file names start here. The folder itself cannot be removed or renamed</td></tr>
+        <tr><td><code>shared</code></td><td>read only: templates, static files, fonts, models</td></tr>
+        <tr><td>code</td><td>the folder of the main script, <code>libs</code> and <code>exec</code>: scripts are imported and started from here, plugins only from <code>libs</code> and <code>exec</code>. They cannot be read or written as files</td></tr>
+        <tr><td>everything else</td><td>refused: <code>"&hellip;" is outside the folders of this script</code></td></tr>
+    </tbody>
+</table>
+<ul>
+    <li><b>Children</b> (<code>coro</code>, <code>task</code>, <code>thread</code>, <code>script.compile()</code>) inherit
+        the limits. Their <code>data</code> and <code>shared</code> start in the parent's folder and must stay in it,
+        at every level.</li>
+    <li><b>Folders must be apart:</b> <code>data</code> may not contain, or be in, <code>shared</code> or a code
+        folder, and <code>shared</code> may not contain a code folder. The constructor throws.</li>
+    <li><b>The caller counts.</b> The limits are those of the script that makes the call. A connection that a server
+        passes to a <code>coro</code> sends only files the <code>coro</code> may read. A bound function called directly
+        by the engine, as in <code>promise.then(fs.exists)</code>, has no calling script and is refused; use
+        <code>promise.then(name =&gt; fs.exists(name))</code>.</li>
+    <li><b>Links</b> are followed when their target is inside. A limited script cannot create links.</li>
+    <li><b>Not available:</b> <code>process</code>. Another program does not know the limits.</li>
+    <li><b>Plugins</b> check their file names too, see their own pages.</li>
+</ul>
+<p>The command line has <code>voda --confine &lt;data&gt; [--shared &lt;folder&gt;] script.voda</code>. In a host program
+limits are on unless it sets <a href="../voda_js/index.html#c-api"><code>voda_options.unlimited</code></a>.</p>
+<p class="note">The limits protect trusted scripts from bad names. They are not a sandbox for hostile code: a
+<code>coro</code> shares its engine with the caller, a plugin is native code, and memory, disk space, CPU and network
+are not limited. Take the user's name from the login: voda cannot tell that a valid folder is the wrong user's.
+On Linux a file that <code>voda:fs</code> or <code>sendFile()</code> opens is safe from a link that another program
+swaps in after the check. Other calls and systems, and the plugins, have a short gap there.</p>
+
+<h3 id="plugin-lists">Allowed and banned plugins</h3>
+<pre><code>const page = new coro("page.js", {options: {allow_plugins: ["sqlite", "media"]}});
+const other = new task("work.js", {options: {ban_plugins: ["FFmpeg"]}});</code></pre>
+<p><code>allow_plugins</code> names the only plugins a script may import; an empty array allows none.
+<code>ban_plugins</code> names plugins it may not import, and wins over <code>allow_plugins</code>.
+<code>"sqlite"</code> and <code>"sqlite.plugin"</code> are the same name, and case does not matter. An import that is not
+allowed throws <code>this script may not import &hellip;</code>, also when another script has loaded the plugin already.</p>
+<p>Children inherit both lists. A child can allow only what its parent may import, and its bans are added to those of
+the parent. The lists work with and without folder limits; without limits a script that can copy files could load a
+plugin under another name. The command line has <code>--allow-plugins sqlite,media</code> and
+<code>--ban-plugins FFmpeg</code>.</p>
+
+<h3>instance - one run</h3>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>post(message[, {transfer}])</code></td><td>to the instance's <code>parent.onmessage</code>, in order; does not wait</td></tr>
+        <tr><td><code>sendAsync(message[, {transfer}])</code></td><td>the same; a Promise of the reply &mdash; what <code>parent.onmessage</code> returns &mdash; rejected with what it throws, or when the instance ends before it replied</td></tr>
+        <tr><td><code>waitAsync()</code></td><td>a Promise of the instance's result (below), rejected with its error; it can be awaited again after the end</td></tr>
+        <tr><td><code>stop()</code> / <code>stopAsync()</code></td><td>interrupt its JS at once, also in an endless loop (uncatchable: <code>finally</code> blocks do not run), and return once it has ended; its <code>waitAsync()</code> rejects with <code>"stopped"</code>. Stopping an ended instance does nothing</td></tr>
+        <tr><td><code>close()</code></td><td>no more messages from this side: a listening instance (<code>parent.onmessage</code> set) ends once it is idle. Does not wait &mdash; <code>close()</code> then <code>await waitAsync()</code></td></tr>
+        <tr><td><code>[Symbol.dispose]</code> / <code>[Symbol.asyncDispose]</code></td><td><code>stop()</code> / <code>stopAsync()</code>: <code>using one = t.start(a)</code></td></tr>
+        <tr><td><code>id</code>, <code>state</code></td><td><code>state</code>: <code>"queued"</code>, <code>"running"</code>, <code>"ended"</code>, <code>"failed"</code>, <code>"stopped"</code>; <code>id</code> is for logs</td></tr>
+    </tbody>
+</table>
+
+<h3>Inside an instance</h3>
+<pre><code>export default async function (args) {        // start()'s args
+    parent.post({progress: 50});
+    const digits = await parent.sendAsync({precision: true});
+    parent.onmessage = (msg) =&gt; reply;         // the instance's post() / sendAsync()
+    return compute(args, digits);               // the result
+}</code></pre>
+<table>
+    <thead><tr><th>Global</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>parent.post(message[, {transfer}])</code></td><td>to the task's <code>onmessage</code>; does not wait</td></tr>
+        <tr><td><code>parent.sendAsync(message[, {transfer}])</code></td><td>the same; a Promise of the reply of the task's <code>onmessage</code>, rejected with what it throws or when it has none</td></tr>
+        <tr><td><code>parent.onmessage = (message) =&gt; reply</code></td><td>the instance's <code>post()</code> and <code>sendAsync()</code>. While it is a function the instance keeps listening until its parent calls <code>close()</code>; set it to <code>null</code> to stop listening</td></tr>
+        <tr><td><code>parent</code></td><td>the message link to the script that started this instance. In a main script it is the host
+            program when the script was started with <code>voda_create()</code> (see <a href="../voda_js/index.html#c-api">the C API</a>), and <code>null</code> otherwise (<code>voda_eval()</code>, the <code>voda</code> command line). A server's handler instance (<a href="../net/index.html#start"><code>server.start(taskOrThread)</code></a>) reaches its launcher's <code>onmessage</code> without an instance object as the second argument</td></tr>
+    </tbody>
+</table>
+
+<h3>The result</h3>
+<table>
+    <thead><tr><th>The instance has</th><th>Result</th></tr></thead>
+    <tbody>
+        <tr><td><code>export default function (args)</code></td><td>what it returns (a promise is awaited), called with <code>start()</code>'s <code>args</code>. It is sent once the instance has ended, so an object it returned shows what the instance changed in it afterwards</td></tr>
+        <tr><td><code>export default value</code></td><td>the value, once the top level (with top-level <code>await</code>) has finished</td></tr>
+        <tr><td>no default export</td><td><code>undefined</code></td></tr>
+        <tr><td>an uncaught error or rejection, or a stop</td><td><code>waitAsync()</code> / <code>runAsync()</code> reject with it; <code>state</code> is <code>"failed"</code> or <code>"stopped"</code></td></tr>
+    </tbody>
+</table>
+<p>An instance ends once its result is settled, nothing it started is pending (timers, I/O,
+sends, its own tasks) and it can receive nothing more: it has no <code>parent.onmessage</code>,
+or its parent called <code>close()</code>, or its parent's own work is done. Ending, it stops
+and joins its own tasks' instances: ownership is a tree, and every owner joins what it owns.
+The result crosses back as a message.</p>
+
+<h2 id="coro">coro</h2>
+<p><code>import {coro, coroutine} from "voda:async"</code> &mdash; two names of one class</p>
+<p>A <code>coro</code> runs a script file inside the calling script: on the same thread,
+coroutine and engine, but with globals, modules and options of its own. It is loaded once and
+can run many times, for a small part of the price of a new task. Its script can be the one of a
+task: the default function and <code>parent</code> work the same way.</p>
+<pre><code>using page = new coro("page.js", {options: {data: "users/ada"}});
+await page.loadAsync();                         // optional
+const res = await page.runAsync(conn, request); // the default function
+page.onmessage = (msg, from) =&gt; reply;          // parent.post() / parent.sendAsync()
+page.post(msg);                                 // to parent.onmessage
+const answer = await page.sendAsync(msg);</code></pre>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new coro(file[, {options}])</code></td><td>checks the arguments and finds the file as <code>new task()</code> does; nothing is loaded. <code>options</code> overrides the <a href="#startup-options">startup settings</a>, except <code>stackSize</code>: it has no stack of its own</td></tr>
+        <tr><td><code>loadAsync()</code></td><td>loads the script and runs its top level, with top-level <code>await</code>; a Promise of <code>undefined</code>, rejected when it does not load. The first run or message does the same</td></tr>
+        <tr><td><code>runAsync(...args)</code></td><td>calls the default function with all arguments; a Promise of what it returns, rejected with what it throws. A default export that is not a function is the result itself. Runs can overlap; those before the script is loaded wait for it</td></tr>
+        <tr><td><code>post(message)</code></td><td>to the script's <code>parent.onmessage</code>, in order; does not wait. An error it throws there is an uncaught error of the calling script</td></tr>
+        <tr><td><code>sendAsync(message)</code></td><td>the same; a Promise of the reply. A message waits until the script sets <code>parent.onmessage</code>; at most 1024 can wait, then the call throws</td></tr>
+        <tr><td><code>onmessage = (message, from) =&gt; reply</code></td><td>the script's <code>parent.post()</code> and <code>parent.sendAsync()</code>; <code>from</code> is the coro. <code>null</code> when it is not set</td></tr>
+        <tr><td><code>close()</code>, <code>[Symbol.dispose]</code></td><td>ends the coro without waiting. New calls fail. Runs and messages already on their way finish first, then its timers, tasks and other work stop and its memory is freed. A message that nobody listens for is rejected. Coros that it opened are closed too</td></tr>
+        <tr><td><code>file</code></td><td>the resolved script path</td></tr>
+    </tbody>
+</table>
+<table>
+    <thead><tr><th></th><th>task, thread</th><th>coro</th></tr></thead>
+    <tbody>
+        <tr><td>Runs on</td><td>a thread of the pool, or its own</td><td>the caller's thread and coroutine: a loop or a sync call in it stops the caller too</td></tr>
+        <tr><td>Globals and modules</td><td>new for every run</td><td>stay from run to run</td></tr>
+        <tr><td>Arguments, results, messages</td><td>copied or moved</td><td>passed as they are: functions, connections and class instances too. <code>transfer</code> is ignored</td></tr>
+        <tr><td>Errors</td><td>as a copy</td><td>the thrown value itself. An uncaught error ends the calling script</td></tr>
+        <tr><td>Stopping it</td><td><code>stop()</code></td><td>only with the calling script</td></tr>
+    </tbody>
+</table>
+<ul>
+    <li>Close a coro that is no longer needed. Until then it stays in memory with everything it
+        started, also when no variable refers to it. The end of the script closes the rest, but a timer
+        or server of an open coro keeps the script running, like its own.</li>
+    <li>A class of a coro is not the caller's: <code>[] instanceof Array</code> is <code>false</code>
+        for an array of the other side. Use <code>Array.isArray()</code> and the like.</li>
+    <li>A function kept from a closed coro still runs, but calls of the voda API in it throw. Work
+        the script left unfinished outside of a run does not go on.</li>
+    <li>A coro separates scripts of one application. It is no sandbox for hostile code: an object
+        passed in leads back to the globals of the caller.</li>
+</ul>
+
+<h2>source and sink</h2>
+<p><code>import {source, sink} from "voda:async"</code></p>
+<p>A <code>source</code> publishes one value to every started <code>sink</code> with the same name in
+this process. It is the generic form of a media source: there are no audio, video or event
+channels, only <code>post(value)</code>, so a message can carry an <code>id</code>, a sample, a
+buffer, or anything else in one structured clone.</p>
+<pre><code>const out = new source("frames");
+out.post({id: "camera-1", sample: frame});   // fire and forget
+
+const input = new sink("frames");
+input.onmessage = (message) =&gt; {
+    if (message.id === "camera-1") use(message.sample);
+};
+input.start();                               // keeps this script alive
+// ...
+input.stop();                                // lets it end</code></pre>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new source(name)</code></td><td>A named source. <code>name</code> is a non-empty string; the same name reaches every sink in this process.</td></tr>
+        <tr><td><code>source.post(value)</code></td><td>Pack <code>value</code> once and enqueue it for every started sink with the name. Returns <code>undefined</code>; does not wait for any callback. A value that cannot be sent throws a <code>DataCloneError</code> before anything is enqueued. With no sink it still validates the value and keeps no history.</td></tr>
+        <tr><td><code>new sink(name)</code></td><td>A receiver for the name. Requires a script running on a voda instance.</td></tr>
+        <tr><td><code>sink.onmessage = (value) =&gt; {}</code></td><td>The callback, on this sink's script and thread. It receives the unpacked value; assigning a non-function clears it. A sink with no callback accepts messages and drops them, counted in <code>dropped</code>.</td></tr>
+        <tr><td><code>sink.start()</code></td><td>Subscribe and keep this script alive. Idempotent. A started sink keeps the script alive until <code>stop()</code> or until the instance is stopped; a parent's <code>close()</code> does not stop it.</td></tr>
+        <tr><td><code>sink.stop()</code></td><td>Unsubscribe, discard the queued messages and release the script. Idempotent. A callback already running finishes.</td></tr>
+        <tr><td><code>sink[Symbol.dispose]()</code></td><td><code>stop()</code>, for <code>using input = new sink(name)</code>.</td></tr>
+        <tr><td><code>sink.started</code></td><td><code>true</code> between <code>start()</code> and <code>stop()</code>.</td></tr>
+        <tr><td><code>sink.dropped</code></td><td>Messages this sink did not deliver: no callback, a full queue, or queued messages discarded by <code>stop()</code>.</td></tr>
+    </tbody>
+</table>
+<p>Delivery is asynchronous and happens on the receiving script's coroutine, so a sink in the
+same script still runs its callback after the current JS turn yields. Each sink has its own
+FIFO queue of at most 16 messages and 64 MiB of accounted binary data; when either is full the
+newest message is dropped and counted. A slow or <code>await</code>-ing <code>onmessage</code>
+therefore cannot grow memory without bound. Messages from one <code>post()</code> reach a sink in
+call order; concurrent sources may interleave differently at different sinks. A callback that
+throws is an uncaught error of its script, like a task <code>onmessage</code>; a returned promise
+is ignored.</p>
+<p>The value is a structured clone, as in <a href="#carry">What a message carries</a>: plain
+objects, arrays, typed arrays and <code>ArrayBuffer</code>s arrive as independent copies per
+sink; read-only voda buffers, packets and samples arrive by reference. A broadcast has many
+receivers, so there is no <code>{transfer}</code> list and a writable voda buffer or sample is a
+<code>DataCloneError</code>. A source and its sinks are in one process: names are process-global,
+including main scripts that run at the same time (<code>voda_run()</code> on several threads), and do not cross a child process. A sink
+receives only what is posted while it is started.</p>
+
+<h2 id="timer">timer</h2>
+<p><code>import {timer} from "voda:async"</code></p>
+<p>Calls a function at a fixed period.</p>
+<pre><code>const t = new timer(({count, time}) =&gt; {
+    draw(count);
+    return count &lt; 600;                      // false ends the timer
+});
+t.start(1000 / 60);</code></pre>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new timer(callback)</code></td><td>A timer that is not started. A <code>callback</code> that is not a function throws a <code>TypeError</code>. Requires a script running on a voda instance.</td></tr>
+        <tr><td><code>callback(event)</code></td><td>One tick. It ends the timer when it returns <code>false</code>; any other value, also a promise, goes on. <code>event</code> is <code>{type: "timer", id, time, count}</code>: <code>time</code> is the microseconds since <code>start()</code>, <code>count</code> the number of the tick, from 1.</td></tr>
+        <tr><td><code>start(ms)</code></td><td>Tick every <code>ms</code> milliseconds, the first time after <code>ms</code>. Fractions are exact: <code>1000 / 60</code>. Starts over with <code>count</code> 0 when the timer is started already; works again after <code>stop()</code>. Not a number: <code>TypeError</code>. Outside 0 to 2147483647: <code>RangeError</code>. With 0 it ticks as often as the script's event loop turns.</td></tr>
+        <tr><td><code>stop()</code>, <code>[Symbol.dispose]()</code></td><td>No more ticks, also when one is already due. Idempotent.</td></tr>
+        <tr><td><code>id</code></td><td>The number of the timer, unique in the process.</td></tr>
+        <tr><td><code>count</code></td><td>The ticks since <code>start()</code>.</td></tr>
+        <tr><td><code>started</code></td><td><code>true</code> from <code>start()</code> until <code>stop()</code> or <code>false</code> from the callback.</td></tr>
+    </tbody>
+</table>
+<p>Tick <em>n</em> is due at <code>start + n &times; ms</code> and never comes early. A late tick or a slow
+callback does not move the ones that follow, so the timer does not drift, which
+<code>setInterval()</code> does. Ticks that are late by up to 100 ms, or one period if that is longer,
+run one after another to catch up; a timer further behind skips the missed ticks and goes on at the
+next time that is due. Skipped ticks are not in <code>count</code>; compare <code>time</code> to find them.</p>
+<p>A CPU core that sleeps between ticks can need up to half a millisecond to wake up. To be on
+time, the timer ends its sleep shortly before a tick and polls the event loop for the rest, while
+other work of the thread goes on. Each timer learns how long it has to poll: about nothing when the
+core wakes fast (short periods, a busy machine), up to 0.6 ms (at most 1/8 of the period) when it
+sleeps deeply. That costs about 2% of one core, also at 60 ticks a second.
+<code>timer_benchmark.voda</code> in the tests measures how late ticks are on your machine.</p>
+<p>The callback runs on the script's coroutine, so a tick waits for JS that is running, and ticks
+never overlap. A started timer keeps the script alive, and itself even without a reference. A callback
+that throws is an uncaught error of its script; a promise it returns that rejects is an unhandled
+rejection, as anywhere else.</p>
+
+<h3 id="pool">Pool threads</h3>
+<p>Shared script workers are limited to one per CPU core by default
+(<code>VODA_POOL_THREADS</code> changes the limit). A watchdog checks them every five seconds
+and joins workers that were empty on the preceding check too. On each check every
+worker, and the root's thread, also gives the memory its allocator no longer uses back
+to the system, so a server's memory shrinks again after a load peak.</p>
+<p>Dedicated workers are outside that limit and don't run shared tasks or blocking jobs.
+After an instance ends, its worker is immediately available to another <code>thread</code>
+run; a server connection keeps its reservation until its native transport is gone.
+The watchdog joins dedicated workers at the first check after ten continuous idle seconds.
+An idle worker's JavaScript state is already gone: each run starts fresh.
+The last root to exit stops and joins the whole pool.</p>
+<h3 id="carry">What a message carries</h3>
+<p>Task arguments, <code>post()</code> and <code>sendAsync()</code> messages and their replies are
+structured clones, as <code>structuredClone()</code> makes them, that also carry voda objects. One message
+can hold any number of buffers and samples next to plain data:</p>
+<pre><code>workers.start({frames, request: {method, path}, body});
+export default function ({frames, request, body}) { &hellip; }</code></pre>
+<table>
+    <thead><tr><th>Value</th><th>Arrives as</th></tr></thead>
+    <tbody>
+        <tr><td><code>undefined</code>, <code>null</code>, booleans, numbers (<code>-0</code>, <code>NaN</code>), strings</td><td>the same</td></tr>
+        <tr><td>BigInt</td><td>the same, within the signed 64-bit range; a larger one is a <code>DataCloneError</code></td></tr>
+        <tr><td>arrays, plain objects</td><td>new ones with the same own enumerable properties, in order; holes arrive as <code>undefined</code>, class instances as plain objects. An array with more than 65536 holes is a <code>DataCloneError</code></td></tr>
+        <tr><td><code>Map</code>, <code>Set</code>, <code>Date</code>, <code>RegExp</code></td><td>new ones with the same contents</td></tr>
+        <tr><td><code>Error</code> and its native subclasses</td><td>the same class with <code>message</code> and <code>stack</code>; other names arrive as <code>Error</code></td></tr>
+        <tr><td><code>ArrayBuffer</code>, typed arrays, <code>DataView</code></td><td>copies; views of one buffer still share one buffer</td></tr>
+        <tr><td><code>new Number(1)</code>, <code>new String("s")</code> &hellip;</td><td>the primitive</td></tr>
+        <tr><td>voda buffers, packets, samples</td><td>the same object, by reference &mdash; it must be read-only, or transferred: a writable one that is not is a <code>DataCloneError</code></td></tr>
+        <tr><td>connections and streams (<code>voda:net</code>)</td><td>not sent: a <code>DataCloneError</code>. A connection lives on its script's thread for its whole life; for a task per connection, give the task to <a href="../net/index.html#start"><code>server.start(task)</code></a>, which makes each connection on its instance's thread</td></tr>
+        <tr><td>functions, symbols, promises, proxies, <code>WeakMap</code>, <code>SharedArrayBuffer</code>, <code>CryptoKey</code>, other native objects</td><td>not sent: a <code>DataCloneError</code></td></tr>
+    </tbody>
+</table>
+<p>A value that refers to itself, or to one object from several places, arrives with the same shape:
+cycles and shared references are kept within one message. Nothing changes when a message cannot be sent. A reply that cannot be sent rejects the sender's promise with the
+<code>DataCloneError</code>. An instance's result is sent the same way; one that cannot be sent
+fails the instance with the <code>DataCloneError</code>.</p>
+<h3 id="transfer">Transfer lists</h3>
+<p>The last argument <code>{transfer: [&hellip;]}</code> of <code>start()</code>, <code>runAsync()</code>,
+<code>post()</code>, <code>sendAsync()</code>, <code>parent.post()</code> and <code>parent.sendAsync()</code>
+names what the sender gives up:</p>
+<pre><code>const frame = new ArrayBuffer(1 &lt;&lt; 20);
+inst.post({frame}, {transfer: [frame]});
+//  now frame.detached === true and frame.byteLength === 0
+
+await parent.sendAsync({sample}, {transfer: [sample]});
+//  now sample.rate throws: this script let go of the sample</code></pre>
+<table>
+    <thead><tr><th>Listed</th><th>The sender</th><th>The receiver</th></tr></thead>
+    <tbody>
+        <tr><td><code>ArrayBuffer</code></td><td>is detached, also when the message does not hold it</td><td>gets the bytes in a new <code>ArrayBuffer</code>; views of it still share it</td></tr>
+        <tr><td>voda buffer, packet, sample</td><td>no longer holds it: its getters and methods throw a <code>TypeError</code></td><td>the same object &mdash; also a writable one, which only a transfer can send</td></tr>
+        <tr><td>connection</td><td colspan="2">refused: a <code>DataCloneError</code></td></tr>
+    </tbody>
+</table>
+<p>Typed arrays
+(list their <code>.buffer</code>), detached buffers, an object listed twice and anything else are a
+<code>DataCloneError</code>. A message that cannot be sent changes nothing: no buffer is detached, no
+object let go. The bytes are copied once when the message is made, so the sender's memory is free
+as soon as it is sent; the receiver takes them over without another copy.</p>
+<p>Once an argument has been packed successfully the transfer has taken place. If starting
+the instance fails afterwards (for example, the OS refuses a new thread), the sender still
+gave up the transferred values.</p>
+<p class="note">Messages are events: each one wakes the
+script it is for and runs its <code>onmessage</code> on that script's own thread, in the order they were sent.
+Nothing polls; a listening instance costs nothing while it waits. Messages sent to an instance before it has set
+<code>parent.onmessage</code> (it is still starting) wait for the handler. An exception thrown by an
+<code>onmessage</code> answering a <code>post</code> is uncaught and ends that script; for a <code>sendAsync</code>, it rejects
+the sender's promise. When an instance ends or is stopped, the sends it did not answer reject.</p>
+
+<h2>Examples</h2>
+<table>
+    <thead><tr><th>Script</th><th>Shows</th></tr></thead>
+    <tbody>
+        <tr><td><a href="process.voda.html">process.voda</a></td><td>stdout/stderr lines, stdin, exit codes, timeouts, onerror</td></tr>
+        <tr><td><a href="task.voda.html">task.voda</a></td><td><code>runAsync()</code>, <code>start()</code> and <code>waitAsync()</code>, concurrency, a failing instance, <code>stopAsync()</code></td></tr>
+        <tr><td><a href="thread.voda.html">thread.voda</a></td><td>simultaneous dedicated instances, a subsequent run on an idle worker, and uncached startup options</td></tr>
+        <tr><td><a href="worker.js.html">worker.js</a></td><td>helper: one task instance, run by <code>task.voda</code></td></tr>
+        <tr><td><a href="messages.voda.html">messages.voda</a></td><td>messages both ways: <code>post()</code>, <code>sendAsync()</code>, replies, rejections, <code>parent.onmessage</code>, asking back, <code>close()</code></td></tr>
+        <tr><td><a href="calculator.js.html">calculator.js</a></td><td>helper: a listening task instance, run by <code>messages.voda</code></td></tr>
+        <tr><td><a href="connections.voda.html">connections.voda</a></td><td>a pool task per connection with <code>server.start(task)</code>; each instance asks the server for its settings by message</td></tr>
+        <tr><td><a href="handler.js.html">handler.js</a></td><td>helper: the pool task of <code>connections.voda</code></td></tr>
+        <tr><td><a href="transfer.voda.html">transfer.voda</a></td><td>transfer lists: buffers handed to a worker and back, a detached sender, the refusals</td></tr>
+        <tr><td><a href="filter.js.html">filter.js</a></td><td>helper: the worker of <code>transfer.voda</code></td></tr>
+        <tr><td><a href="source.voda.html">source.voda</a></td><td>one named source and two task instances receiving the same values</td></tr>
+        <tr><td><a href="source_worker.js.html">source_worker.js</a></td><td>helper: a listening sink of <code>source.voda</code></td></tr>
+        <tr><td><a href="timer.voda.html">timer.voda</a></td><td>frames at an exact period, one tick, stop and restart</td></tr>
+    </tbody>
+</table>
+
+<footer>voda &mdash; async module documentation.</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

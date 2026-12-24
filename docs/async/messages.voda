@@ -1,0 +1,56 @@
+#!/usr/bin/env voda
+//
+//  (c) 2025 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  task messages - the parent and its instances talk both ways:
+//
+//      parent side                    instance side
+//      inst.post(msg)            ->   parent.onmessage = (msg) => reply
+//      inst.sendAsync(msg)       ->   (the reply resolves its Promise)
+//      t.onmessage = (msg, from) <-   parent.post(msg)
+//          => reply              <-   await parent.sendAsync(msg)
+//
+//  A send is always awaited: there is no sync form, because a script stuck
+//  in a sync wait could not answer the other one. Messages are structured clones
+//  (Date, Map, Set, typed arrays, cycles arrive intact) that can carry voda
+//  objects. Each one is an event: it wakes the script it is for and runs
+//  its onmessage there, in order.
+//
+//      voda examples/async/messages.voda
+//
+import {task} from "voda:async";
+
+const calc = new task("calculator.js");
+
+//  what the instances post or send - the returned value (or promise) is
+//  the reply to a send
+calc.onmessage = (msg, from) => {
+    console.log(`instance ${from.id}: ${msg.log}`);
+    return "noted";
+};
+
+const one = calc.start({digits: 4});
+const two = calc.start({digits: 2});
+
+//  sendAsync() - a Promise of the instance's reply
+console.log(`2 + 3 = ${await one.sendAsync({op: "add", a: 2, b: 3})}`);
+console.log(`pi / 3 = ${await two.sendAsync({op: "div", a: Math.PI, b: 3})}`);
+
+//  what the handler throws rejects the send
+try {
+    await one.sendAsync({op: "div", a: 1, b: 0});
+} catch (e) {
+    console.log(`1 / 0 failed: ${e.message}`);
+}
+
+//  the instance asks back while it answers: both sides await, nothing blocks
+console.log(`ask back: ${await one.sendAsync({op: "ask back"})}`);
+
+//  post() - no reply. close() tells an instance its parent says no more:
+//  it ends once it is done with what it has
+one.post({op: "add", a: 1, b: 1});
+one.close();
+two.close();
+const [a, b] = [await one.waitAsync(), await two.waitAsync()];
+console.log(`one answered ${a.answered}, refused ${a.refused}; two answered ${b.answered}`);

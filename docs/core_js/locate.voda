@@ -1,0 +1,17 @@
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  helper module of import_meta.voda
+//
+export const where = import.meta.url;
+export const isMain = import.meta.main;
+
+//  a file next to this module, whoever imports it
+export async function load(relative) {
+    return await import(new URL(relative, import.meta.url).href);
+}
+
+if (import.meta.main) {
+    console.log("locate.voda is a helper - run import_meta.voda");
+}

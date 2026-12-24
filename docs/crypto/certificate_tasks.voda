@@ -1,0 +1,35 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  a certificate shared with a task: it goes by reference, key included,
+//  and the task runs a TLS server with it while this script connects.
+//
+//      voda docs/crypto/certificate_tasks.voda
+//
+import {certificate} from "voda:crypto";
+import {client} from "voda:net:tls";
+import {task} from "voda:async";
+
+const cert = certificate.create({subject: {CN: "task server"}, altNames: ["127.0.0.1"]});
+
+//  the task gets the certificate as an argument and posts back its port
+const server = new task("certificate_task_server.js");
+let talked = null;
+server.onmessage = (port) => {
+    talked = (async () => {
+        const tls = new client({ca: cert, timeout: 5000});
+        const conn = await tls.connectAsync("127.0.0.1", port);
+        await conn.writeAsync("hello\n");
+        const answer = await conn.readLineAsync();
+        console.log(`${answer} - the server sent ${conn.peerCertificate.subject}`);
+        await conn.closeAsync();
+    })();
+};
+
+//  the task returns a certificate it made: the same object, usable here
+const issued = await server.runAsync({cert});
+await talked;
+const {valid} = issued.verify({ca: issued});
+console.log(`made in the task: ${issued.subject}, key: ${issued.hasPrivateKey}, valid: ${valid}`);

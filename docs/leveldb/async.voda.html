@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; async.voda</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap viewer">
+<header>
+    <h1>async.voda</h1>
+    <p class="spec">
+        <a href="index.html">&larr; API page</a> &middot;
+        <a href="async.voda">raw script</a> &middot;
+        drag the bottom-right corner of the listing to resize it
+    </p>
+</header>
+<pre class="source"><code class="language-voda">#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  leveldb - the ...Async forms. Each returns a Promise; await is the
+//  coroutine-style way to use them.
+//
+import {leveldb, destroy} from "leveldb.plugin";
+import * as fs from "voda:fs";
+
+const dir = fs.tempDirectoryPath().toString() + "/voda-leveldb-async-" + Date.now();
+fs.removeAll(dir);
+
+const db = new leveldb(dir, {createIfMissing: true});
+
+await db.putAsync("one", 1);
+await db.putAsync("two", 2);
+console.log("getAsync:", await db.getAsync("one"));
+console.log("hasAsync:", await db.hasAsync("two"));
+
+//  many at once - each call is a job on voda's pool threads for blocking work
+const writes = [];
+for (let i = 0; i &lt; 100; ++i) {
+    writes.push(db.putAsync(`flood/${i}`, i));
+}
+await Promise.all(writes);
+
+const reads = await Promise.all(Array.from({length: 100}, (_, i) =&gt; db.getAsync(`flood/${i}`)));
+console.log("flood:", reads.length, "values, last:", reads[99]);
+
+console.log("entriesAsync:", (await db.entriesAsync("flood/", "flood/z", {limit: 5})).length);
+console.log("stats:", typeof await db.getPropertyAsync("leveldb.stats"));
+
+await db.closeAsync();
+destroy(dir);
+fs.removeAll(dir);
+</code></pre>
+<footer>voda &mdash; async.voda</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  a test file for voda:test - run it with "voda test test.voda"
+//
+import {test, describe, beforeAll, afterAll, beforeEach, expect, mock, spyOn, args} from "voda:test";
+
+//  a small piece of code to test
+class Cart {
+    items = [];
+    add (name, price) { this.items.push({name, price}); }
+    get total () { return this.items.reduce((sum, item) => sum + item.price, 0); }
+}
+
+describe("Cart", () => {
+    let cart;
+    beforeEach(() => { cart = new Cart(); });
+
+    test("starts empty", () => {
+        expect(cart.items).toEqual([]);
+        expect(cart.total).toBe(0);
+    });
+
+    test("adds up the prices", () => {
+        cart.add("tea", 2.5);
+        cart.add("cake", 4.25);
+        expect(cart.items).toHaveLength(2);
+        expect(cart.items).toContainEqual({name: "tea", price: 2.5});
+        expect(cart.total).toBeCloseTo(6.75);
+    });
+
+    test.each([[1, 1, 2], [2, 3, 5], [0.1, 0.2, 0.3]])("%d + %d is %d", (a, b, sum) => {
+        cart.add("a", a);
+        cart.add("b", b);
+        expect(cart.total).toBeCloseTo(sum);
+    });
+});
+
+describe("async code", () => {
+    let started;
+    beforeAll(() => { started = Date.now(); });
+    afterAll(() => console.log(`async suite took ${Date.now() - started} ms`));
+
+    test("awaits a promise", async () => {
+        const value = await new Promise((resolve) => setTimeout(() => resolve(42), 10));
+        expect(value).toBe(42);
+    });
+
+    test("checks a rejection", async () => {
+        await expect(Promise.reject(new RangeError("too big"))).rejects.toThrow(RangeError);
+        await expect(Promise.resolve([1, 2])).resolves.toEqual([1, 2]);
+    }, {timeout: 1000});
+});
+
+describe("mocks and spies", () => {
+    test("a mock records its calls", () => {
+        const onSave = mock((x) => x * 2);
+        [1, 2, 3].forEach((n) => onSave(n));
+        expect(onSave).toHaveBeenCalledTimes(3);
+        expect(onSave).toHaveBeenLastCalledWith(3);
+        expect(onSave).toHaveReturnedWith(4);
+    });
+
+    test("a spy watches a method and is restored", () => {
+        const spy = spyOn(Math, "max");
+        expect(Math.max(1, 5)).toBe(5);
+        expect(spy).toHaveBeenCalledWith(1, 5);
+        spy.mockRestore();
+        expect(Math.max).not.toBe(spy);
+    });
+});
+
+test("errors", () => {
+    expect(() => JSON.parse("{")).toThrow(SyntaxError);
+    expect(() => { throw new Error("no such user"); }).toThrow(/no such/);
+    expect({id: 7, user: {name: "ann"}}).toMatchObject({user: {name: "ann"}});
+});
+
+//  only on a machine that has it; args is what --json gave:
+//  voda test test.voda --json '{"slow": true}'
+test.skipIf("windows" === script.os)("a POSIX path", () => {
+    expect(script.options.path).toMatch(/^\//);
+});
+test.skipIf(!args.slow)("a slow check, only when asked for", async () => {
+    await new Promise(resolve => setTimeout(resolve, 200));
+});
+
+test.todo("checkout with coupons");

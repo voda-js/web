@@ -1,0 +1,32 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  structuredClone with voda objects - shared by reference, handed over
+//  with {transfer}, and a connection refused.
+//
+import {audio_sample} from "media.plugin";
+
+const sample = audio_sample({format: "s16", rate: 8000, channels: 2}, new Int16Array(160).buffer);
+
+//  by reference: a new JS object for the same sample, one per sample
+const copy = structuredClone({sample, again: sample, meta: {codec: "pcm"}});
+console.log(copy.sample === sample, copy.sample === copy.again, copy.sample.rate, copy.meta.codec);
+
+//  transferred: the clone holds it, the original lets go
+const moved = structuredClone({sample}, {transfer: [sample]});
+console.log(moved.sample.channels);
+try {
+    sample.rate;
+} catch (error) {
+    console.log("the original let go:", error.name);
+}
+
+//  what cannot be cloned throws, and nothing is given up
+const other = audio_sample({format: "s16", rate: 16000, channels: 1}, new Int16Array(160).buffer);
+try {
+    structuredClone({other, fn: () => {}}, {transfer: [other]});
+} catch (error) {
+    console.log(error.name, other.rate);
+}

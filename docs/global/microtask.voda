@@ -1,0 +1,22 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  queueMicrotask - the promise job queue, in FIFO order with Promise.then.
+//
+console.log("1 - synchronous");
+
+queueMicrotask(() => console.log("2 - microtask"));
+Promise.resolve().then(() => console.log("3 - promise.then"));
+queueMicrotask(() => console.log("4 - second microtask"));
+
+setTimeout(() => {
+    console.log("5 - timer");
+    queueMicrotask(() => console.log("6 - microtask from the timer"));
+}, 0);
+
+queueMicrotask(() => {
+    console.log("7 - nested");
+    queueMicrotask(() => console.log("8 - nested microtask"));
+});

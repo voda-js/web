@@ -1,0 +1,55 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  codecs: one second of video to H.264 and back, a forced keyframe, a
+//  packet made from bytes, and audio to AAC and back
+//
+import {ffmpeg} from "FFmpeg.plugin";
+
+const width = 320, height = 180;
+const enc = ffmpeg.video_encoder({codec: "h264", width, height, bitrate: 500_000, realtime: true});
+const dec = ffmpeg.video_decoder({codec: "h264", threads: 1});
+console.log(`video: ${enc.implementation}, ${JSON.stringify(enc.config)}`);
+
+let bytes = 0, decoded = 0;
+for (let i = 0; i < 30; ++i) {
+    const pixels = new Uint8Array(width * height * 3 / 2).fill(16 + i * 6);
+    const frame = ffmpeg.video_sample({format: "i420", width, height, time: i * 33333}, pixels);
+    for (const packet of await enc.encodeAsync(frame, {keyframe: 15 === i})) {      //  0..n packets a frame
+        bytes += packet.size;
+        const pictures = await dec.decodeAsync(packet);
+        decoded += pictures.length;
+    }
+}
+for (const packet of await enc.flushAsync()) {
+    decoded += dec.decode(packet).length;
+}
+decoded += dec.flush().length;
+console.log(`video: 30 frames -> ${bytes} bytes -> ${decoded} frames`);
+
+//  encoded bytes from elsewhere become a packet
+const black = ffmpeg.video_sample({format: "i420", width, height});
+const [key] = enc.encode(black, {keyframe: true});
+const packet = ffmpeg.packet({codec: "h264", time: 0, keyframe: true}, key.buffer());
+console.log(`packet from bytes: ${packet.size} bytes -> ${dec.decode(packet).length} frame`);
+
+const aenc = ffmpeg.audio_encoder({codec: "aac", format: "s16", rate: 48000, channels: 2, bitrate: 96000});
+const adec = ffmpeg.audio_decoder({codec: "aac", format: "s16"}, aenc.extradata);
+//  adds up the length of decoded pieces
+const length_of = (pieces) => pieces.reduce((n, s) => n + s.frames, 0);
+let packets = 0, samples = 0;
+for (let i = 0; i < 100; ++i) {                                         //  1 s in 10 ms pieces
+    const silence = ffmpeg.audio_sample({format: "s16", rate: 48000, channels: 2, time: i * 10000}, 480);
+    for (const p of aenc.encode(silence)) {
+        ++packets;
+        samples += length_of(adec.decode(p));
+    }
+}
+for (const p of aenc.flush()) {
+    ++packets;
+    samples += length_of(adec.decode(p));
+}
+samples += length_of(adec.flush());
+console.log(`audio: 1 s -> ${packets} AAC packets of ${aenc.frame_size} samples -> ${samples} samples`);

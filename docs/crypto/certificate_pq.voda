@@ -1,0 +1,67 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  Post-quantum certificates - an ML-DSA CA and server certificate that an
+//  HTTPS server and client use, and an ML-KEM certificate that lets anyone who
+//  trusts the CA send its holder a key.
+//
+//      voda docs/crypto/certificate_pq.voda
+//
+import {certificate} from "voda:crypto";
+import {client, server} from "voda:net:https";
+
+const subtle = crypto.subtle;
+const signing = name => subtle.generateKey(name, false, ["sign", "verify"]);
+
+//  an ML-DSA-87 root and an ML-DSA-65 server certificate it signs
+const root = certificate.create({
+    subject: {CN: "Example PQ Root"},
+    ca: true,
+    days: 3650,
+    key: await signing("ML-DSA-87"),
+});
+const leaf = certificate.create({
+    subject: {CN: "localhost"},
+    altNames: ["localhost", "127.0.0.1"],
+    issuer: root,
+    key: await signing("ML-DSA-65"),
+    days: 30,
+});
+console.log(`root ${root.subject}: ${root.publicKey.type}`);
+const checked = leaf.verify({ca: root, hostname: "localhost"});
+console.log(`leaf ${leaf.subject}: ${leaf.publicKey.type}, valid: ${checked.valid}`);
+
+//  TLS 1.3 with an ML-DSA signature and X25519MLKEM768 key exchange
+const listener = new server({cert: leaf, timeout: 5000});
+const port = listener.listen(0, "127.0.0.1");
+const served = (async () => {
+    const peer = await listener.acceptAsync();
+    await peer.readAsync();
+    await peer.respondAsync(200, {hello: "authenticated with ML-DSA"});
+    await peer.closeAsync();
+})();
+const https = new client({ca: root, timeout: 5000});
+const response = await https.requestAsync(`https://localhost:${port}/`);
+console.log(`HTTPS ${response.status}: ${JSON.stringify(response.json)}`);
+await served;
+listener.close();
+
+//  an ML-KEM certificate: the CA vouches for the key, the holder keeps the private half
+const kem = await subtle.generateKey("ML-KEM-768", false, ["encapsulateKey", "decapsulateKey"]);
+const mailbox = certificate.create({subject: {CN: "mailbox.example"}, issuer: root, key: kem});
+console.log(`mailbox ${mailbox.publicKey.type}, keyUsage ${mailbox.keyUsage}`);
+
+//  a sender checks the certificate, then encapsulates a key to it
+if (!mailbox.verify({ca: root}).valid) throw Error("untrusted mailbox");
+const to = await subtle.importKey("spki", mailbox.publicKey.spki, "ML-KEM-768", false, ["encapsulateKey"]);
+const {sharedKey, ciphertext} = await subtle.encapsulateKey("ML-KEM-768", to, "AES-GCM", false, ["encrypt"]);
+const iv = crypto.getRandomValues(new Uint8Array(12));
+const message = new TextEncoder().encode("hello, post-quantum mailbox");
+const sealed = await subtle.encrypt({name: "AES-GCM", iv}, sharedKey, message);
+
+//  the holder decapsulates with the private key it made the certificate with
+const key = await subtle.decapsulateKey("ML-KEM-768", kem.privateKey, ciphertext, "AES-GCM", false, ["decrypt"]);
+const opened = await subtle.decrypt({name: "AES-GCM", iv}, key, sealed);
+console.log(`holder reads: "${new TextDecoder().decode(opened)}"`);

@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; sqlite</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap">
+<header>
+    <h1>sqlite</h1>
+    <p class="spec">plugin &mdash; import &hellip; from <code>"sqlite.plugin"</code></p>
+    <p class="lead">SQLite key/value storage and SQL. SQLite 3.55.0 is downloaded and built by the plugin's own CMakeLists; the plugin links it statically.</p>
+</header>
+
+<h2>Import</h2>
+<pre><code>import {sqlite, statement, snapshot, iterator, destroy, repair, version} from "sqlite.plugin";</code></pre>
+<p><code>version</code> is the SQLite version (<code>"3.55.0"</code>). <code>sqlite</code>, <code>statement</code>, <code>snapshot</code> and <code>iterator</code> are constructors; <code>destroy</code> and <code>repair</code> are module functions.</p>
+
+<h2>sqlite</h2>
+<p><code>new sqlite([path[, options]])</code> opens the database when a path is given. With no path it creates a closed wrapper; call <code>open()</code> or <code>openAsync()</code> later. <code>":memory:"</code> opens a private in-memory database. The diagnostic surface (<code>Buf</code>, <code>Bool</code>, <code>Int8</code>, <code>Info</code>, <code>echo()</code>) is shared with the other plugins.</p>
+
+<h3>Properties</h3>
+<table>
+    <thead><tr><th>Member</th><th>Type</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>isOpen</code></td><td>boolean</td><td>true while a database is open</td></tr>
+        <tr><td><code>inTransaction</code></td><td>boolean</td><td>true between <code>BEGIN</code> and <code>COMMIT</code>/<code>ROLLBACK</code></td></tr>
+        <tr><td><code>path</code></td><td>string</td><td>the open database path, or <code>""</code> when closed</td></tr>
+    </tbody>
+</table>
+
+<h3>Lifecycle</h3>
+<table>
+    <thead><tr><th>Member</th><th>Returns</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>open(path[, options])</code></td><td>boolean</td><td>open or replace the open database</td></tr>
+        <tr><td><code>openAsync(path[, options])</code></td><td>Promise&lt;boolean&gt;</td><td>open on a pool thread</td></tr>
+        <tr><td><code>close()</code></td><td>boolean</td><td>drop this wrapper's handle; pending async calls and live statements keep the database alive</td></tr>
+        <tr><td><code>closeAsync()</code></td><td>Promise&lt;boolean&gt;</td><td>close on a pool thread</td></tr>
+    </tbody>
+</table>
+<p class="note">One connection is opened per <code>sqlite</code> object and the plugin serializes calls on it. SQLite's own file locking still applies to other processes. Opening a different path replaces the handle after the new database opens.</p>
+
+<h3>Key/value operations</h3>
+<table>
+    <thead><tr><th>Member</th><th>Returns</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>put(key, value[, options])</code></td><td>boolean</td><td>write one value</td></tr>
+        <tr><td><code>putAsync(key, value[, options])</code></td><td>Promise&lt;boolean&gt;</td><td>write on a pool thread</td></tr>
+        <tr><td><code>get(key[, options])</code></td><td>any | undefined</td><td>read one value; a missing key reads as <code>undefined</code></td></tr>
+        <tr><td><code>getAsync(key[, options])</code></td><td>Promise&lt;any | undefined&gt;</td><td>read on a pool thread</td></tr>
+        <tr><td><code>del(key[, options])</code></td><td>boolean</td><td>delete one key (a missing key is not an error)</td></tr>
+        <tr><td><code>delAsync(key[, options])</code></td><td>Promise&lt;boolean&gt;</td><td>delete on a pool thread</td></tr>
+        <tr><td><code>has(key[, options])</code></td><td>boolean</td><td>true when the key exists</td></tr>
+        <tr><td><code>hasAsync(key[, options])</code></td><td>Promise&lt;boolean&gt;</td><td>existence check on a pool thread</td></tr>
+        <tr><td><code>batch(operations[, options])</code></td><td>boolean</td><td>one atomic transaction of puts/deletes</td></tr>
+        <tr><td><code>batchAsync(operations[, options])</code></td><td>Promise&lt;boolean&gt;</td><td>batch on a pool thread</td></tr>
+        <tr><td><code>entries([start[, end[, options]]])</code></td><td>Array&lt;{key, value}&gt;</td><td>ordered range; <code>end</code> is exclusive</td></tr>
+        <tr><td><code>entriesAsync([start[, end[, options]]])</code></td><td>Promise&lt;Array&lt;{key, value}&gt;&gt;</td><td>range on a pool thread</td></tr>
+    </tbody>
+</table>
+<p>The key/value layer stores its rows in a <code>_voda_kv(key BLOB PRIMARY KEY, value BLOB)</code> table. <code>operations</code> is an array of <code>{type: "put", key, value}</code> or <code>{type: "del", key}</code>. <code>entries</code> options are <code>{reverse: boolean, limit: number}</code>.</p>
+<p>Keys are strings or <code>ArrayBuffer</code>s and are ordered bytewise. Binary keys come back as <code>ArrayBuffer</code>; valid UTF-8 keys come back as strings. An omitted or <code>null</code> range bound means unbounded; an empty string is a real key.</p>
+<p>A value is a string, an <code>ArrayBuffer</code>, a JSON value (object, array, number, boolean or <code>null</code>), or <code>undefined</code>/<code>null</code> (stored as null). Values keep their type. <code>put</code>/<code>del</code>/<code>batch</code> accept an options object for leveldb compatibility; durability is controlled by the <code>synchronous</code> open option.</p>
+<p class="note">Values written by this plugin carry a small type marker. A <code>_voda_kv</code> table written by another SQLite tool can still be read: untagged values come back as strings when they are valid UTF-8, otherwise as <code>ArrayBuffer</code>s.</p>
+
+<h3>SQL</h3>
+<table>
+    <thead><tr><th>Member</th><th>Returns</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>exec(sql[, params])</code></td><td>{changes, lastInsertRowid}</td><td>run one or more statements</td></tr>
+        <tr><td><code>execAsync(sql[, params])</code></td><td>Promise&lt;{changes, lastInsertRowid}&gt;</td><td>run on a pool thread</td></tr>
+        <tr><td><code>query(sql[, params])</code></td><td>Array&lt;object&gt;</td><td>all rows of one statement</td></tr>
+        <tr><td><code>queryAsync(sql[, params])</code></td><td>Promise&lt;Array&lt;object&gt;&gt;</td><td>query on a pool thread</td></tr>
+        <tr><td><code>queryOne(sql[, params])</code></td><td>object | undefined</td><td>first row of one statement</td></tr>
+        <tr><td><code>queryOneAsync(sql[, params])</code></td><td>Promise&lt;object | undefined&gt;</td><td>first row on a pool thread</td></tr>
+    </tbody>
+</table>
+<p><code>exec</code> runs every statement in the text, in order. Parameters are only accepted when the text holds a single statement. <code>changes</code> is the total number of rows changed by the statements, <code>lastInsertRowid</code> the last inserted rowid. A transaction is ordinary SQL: <code>exec("BEGIN IMMEDIATE; ...; COMMIT")</code>.</p>
+<p class="note">A transaction is connection state: a <code>BEGIN</code> in one call stays open for later calls on the same object. Do not interleave async calls with a transaction unless you want them to join it.</p>
+<p>Parameters are either an array for <code>?</code>/<code>?1</code> placeholders, or an object for <code>:name</code>, <code>@name</code> and <code>$name</code> placeholders. Object keys may include or omit the prefix. A parameter is <code>null</code>, a boolean (stored as 0/1), a number, a string, an <code>ArrayBuffer</code> (BLOB), or a nested object/array (stored as JSON text). Every placeholder must be bound.</p>
+<p>A row is an object keyed by column name. SQLite types map to JS: INTEGER and FLOAT become numbers, TEXT becomes a string, BLOB becomes an <code>ArrayBuffer</code>, and NULL becomes <code>null</code>. Duplicate column names collapse to the last column, like any object property.</p>
+<p class="note">Use <code>exec</code> or <code>statement.run</code> for writes; <code>query</code> and <code>queryOne</code> are for statements that return rows. A <code>RETURNING</code> clause works with <code>query</code>.</p>
+
+<h3>Maintenance</h3>
+<table>
+    <thead><tr><th>Member</th><th>Returns</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>getProperty(name)</code></td><td>string</td><td>SQLite status such as <code>"sqlite.stats"</code>; <code>""</code> when unknown</td></tr>
+        <tr><td><code>getPropertyAsync(name)</code></td><td>Promise&lt;string&gt;</td><td>property on a pool thread</td></tr>
+        <tr><td><code>getApproximateSizes([start[, end]])</code></td><td>number</td><td>file bytes with no bounds; key/value payload bytes for a range</td></tr>
+        <tr><td><code>getApproximateSizesAsync([start[, end]])</code></td><td>Promise&lt;number&gt;</td><td>sizes on a pool thread</td></tr>
+        <tr><td><code>compactRange([start[, end]])</code></td><td>boolean</td><td><code>VACUUM</code> with no bounds; <code>PRAGMA optimize</code> with bounds</td></tr>
+        <tr><td><code>compactRangeAsync([start[, end]])</code></td><td>Promise&lt;boolean&gt;</td><td>compaction on a pool thread</td></tr>
+        <tr><td><code>vacuum()</code></td><td>boolean</td><td>rebuild the database file</td></tr>
+        <tr><td><code>vacuumAsync()</code></td><td>Promise&lt;boolean&gt;</td><td>vacuum on a pool thread</td></tr>
+        <tr><td><code>optimize()</code></td><td>boolean</td><td><code>PRAGMA optimize</code></td></tr>
+        <tr><td><code>optimizeAsync()</code></td><td>Promise&lt;boolean&gt;</td><td>optimize on a pool thread</td></tr>
+        <tr><td><code>checkpoint()</code></td><td>boolean</td><td><code>PRAGMA wal_checkpoint(TRUNCATE)</code></td></tr>
+        <tr><td><code>checkpointAsync()</code></td><td>Promise&lt;boolean&gt;</td><td>checkpoint on a pool thread</td></tr>
+    </tbody>
+</table>
+<p>Property names: <code>sqlite.version</code>, <code>sqlite.pageCount</code>, <code>sqlite.pageSize</code>, <code>sqlite.freelist</code>, <code>sqlite.journalMode</code>, <code>sqlite.synchronous</code>, <code>sqlite.cacheSize</code>, <code>sqlite.integrityCheck</code> and <code>sqlite.stats</code>.</p>
+
+<h3>Module functions</h3>
+<table>
+    <thead><tr><th>Member</th><th>Returns</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>destroy(path[, options])</code></td><td>boolean</td><td>delete a closed database's file and its <code>-wal</code>, <code>-shm</code> and <code>-journal</code> files</td></tr>
+        <tr><td><code>destroyAsync(path[, options])</code></td><td>Promise&lt;boolean&gt;</td><td>destroy on a pool thread</td></tr>
+        <tr><td><code>repair(path[, options])</code></td><td>boolean</td><td>open a closed database, run <code>PRAGMA integrity_check</code>, rebuild damaged indexes from their tables and run <code>VACUUM</code>. Damaged tables cannot be repaired: it throws and changes nothing</td></tr>
+        <tr><td><code>repairAsync(path[, options])</code></td><td>Promise&lt;boolean&gt;</td><td>repair on a pool thread</td></tr>
+    </tbody>
+</table>
+<p class="note">Maintenance calls that rebuild the file (<code>VACUUM</code>, <code>compactRange()</code> with no bounds, <code>repair</code>) must run outside a transaction.</p>
+
+<h2 id="limits">Folder limits</h2>
+<p>For a script with <a href="../async/index.html#folder-limits">folder limits</a> databases are in <code>data</code>, and relative names start there. With <code>readOnly</code> a
+database can be in <code>shared</code> too. SQLite writes nothing there, so a WAL database can be read from
+<code>shared</code> only while a script without limits has it open; use <code>journalMode: "delete"</code> for a file that
+is only read. <code>":memory:"</code> works as usual.</p>
+<p>SQL can open files as well, so these statements are refused: <code>ATTACH</code> of a file
+(<code>":memory:"</code> works), <code>VACUUM INTO</code> and <code>PRAGMA temp_store_directory</code>. <code>file:</code> names
+with <code>uri</code> are refused.</p>
+
+<h2>Options</h2>
+<p><code>new sqlite(path, options)</code>, <code>open()</code>, <code>destroy()</code> and <code>repair()</code> accept the same object.
+    Numeric options outside their integer range are rejected.</p>
+<table>
+    <thead><tr><th>Option</th><th>Default</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>createIfMissing</code></td><td><code>true</code></td><td>create the database file when it does not exist</td></tr>
+        <tr><td><code>readOnly</code></td><td><code>false</code></td><td>open with <code>SQLITE_OPEN_READONLY</code></td></tr>
+        <tr><td><code>errorIfExists</code></td><td><code>false</code></td><td>fail when the database file already exists</td></tr>
+        <tr><td><code>busyTimeout</code></td><td><code>5000</code></td><td>milliseconds to wait for a locked database</td></tr>
+        <tr><td><code>journalMode</code></td><td>SQLite default</td><td><code>"delete"</code>, <code>"truncate"</code>, <code>"persist"</code>, <code>"memory"</code>, <code>"wal"</code> or <code>"off"</code></td></tr>
+        <tr><td><code>synchronous</code></td><td>SQLite default</td><td><code>"off"</code>, <code>"normal"</code>, <code>"full"</code>, <code>"extra"</code> or 0..3</td></tr>
+        <tr><td><code>foreignKeys</code></td><td><code>false</code></td><td><code>PRAGMA foreign_keys</code></td></tr>
+        <tr><td><code>cacheSize</code></td><td>SQLite default</td><td>pages, or negative KiB, as <code>PRAGMA cache_size</code></td></tr>
+        <tr><td><code>pageSize</code></td><td>SQLite default</td><td>page size for a new database</td></tr>
+        <tr><td><code>mmapSize</code></td><td>SQLite default</td><td>memory-mapped I/O bytes</td></tr>
+        <tr><td><code>tempStore</code></td><td>SQLite default</td><td><code>"default"</code>, <code>"file"</code> or <code>"memory"</code></td></tr>
+        <tr><td><code>uri</code></td><td><code>false</code></td><td>pass <code>SQLITE_OPEN_URI</code>, so <code>file:</code> names work</td></tr>
+    </tbody>
+</table>
+
+<h2>statement</h2>
+<p><code>new statement(db, sql)</code> prepares one SQL statement. The statement holds the database alive, so it can outlive <code>close()</code> on the <code>sqlite</code> object. It is not thread safe; each call locks it, so two calls run one after the other.</p>
+<table>
+    <thead><tr><th>Member</th><th>Returns</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>isValid</code></td><td>boolean</td><td>false after <code>finalize()</code></td></tr>
+        <tr><td><code>sql</code></td><td>string</td><td>the prepared text</td></tr>
+        <tr><td><code>columns</code></td><td>Array&lt;string&gt;</td><td>result column names</td></tr>
+        <tr><td><code>parameterCount</code></td><td>number</td><td>number of placeholders</td></tr>
+        <tr><td><code>run([params])</code></td><td>{changes, lastInsertRowid}</td><td>execute to completion; rows are discarded</td></tr>
+        <tr><td><code>runAsync([params])</code></td><td>Promise&lt;{changes, lastInsertRowid}&gt;</td><td>the same, as a Promise</td></tr>
+        <tr><td><code>get([params])</code></td><td>object | undefined</td><td>first row</td></tr>
+        <tr><td><code>getAsync([params])</code></td><td>Promise&lt;object | undefined&gt;</td><td>the same, as a Promise</td></tr>
+        <tr><td><code>all([params])</code></td><td>Array&lt;object&gt;</td><td>all rows</td></tr>
+        <tr><td><code>allAsync([params])</code></td><td>Promise&lt;Array&lt;object&gt;&gt;</td><td>the same, as a Promise</td></tr>
+        <tr><td><code>reset()</code></td><td>boolean</td><td>reset and clear bindings</td></tr>
+        <tr><td><code>finalize()</code></td><td>boolean</td><td>release the SQLite statement</td></tr>
+    </tbody>
+</table>
+
+<h2>snapshot</h2>
+<p><code>new snapshot(db)</code> freezes the key/value table with SQLite's backup API into a private in-memory database. Reads keep seeing the state at creation while writers move the live database, and the snapshot stays readable after the <code>sqlite</code> object is closed. It copies the database, so creating one is proportional to the data size.</p>
+<table>
+    <thead><tr><th>Member</th><th>Returns</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>isValid</code></td><td>boolean</td><td>false after <code>release()</code></td></tr>
+        <tr><td><code>get(key)</code></td><td>any | undefined</td><td>read as of the snapshot</td></tr>
+        <tr><td><code>getAsync(key)</code></td><td>Promise&lt;any | undefined&gt;</td><td>snapshot read on a pool thread</td></tr>
+        <tr><td><code>entries([start[, end[, options]]])</code></td><td>Array&lt;{key, value}&gt;</td><td>ordered range as of the snapshot</td></tr>
+        <tr><td><code>entriesAsync([start[, end[, options]]])</code></td><td>Promise&lt;Array&lt;{key, value}&gt;&gt;</td><td>snapshot range on a pool thread</td></tr>
+        <tr><td><code>release()</code></td><td>boolean</td><td>release the copy</td></tr>
+    </tbody>
+</table>
+
+<h2>iterator</h2>
+<p><code>new iterator(db)</code> creates a forward/backward cursor over the key/value table. Each step runs one small indexed query, so it does not hold a read transaction open. It is not thread safe. <code>key</code> and <code>value</code> read as <code>undefined</code> when the iterator is not valid.</p>
+<table>
+    <thead><tr><th>Member</th><th>Returns</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>valid</code></td><td>boolean</td><td>true when the iterator points at a key</td></tr>
+        <tr><td><code>key</code></td><td>any | undefined</td><td>current key</td></tr>
+        <tr><td><code>value</code></td><td>any | undefined</td><td>current value</td></tr>
+        <tr><td><code>status</code></td><td>string</td><td>empty when ok; errors are exceptions</td></tr>
+        <tr><td><code>seek(key)</code></td><td>boolean</td><td>first key at or after <code>key</code></td></tr>
+        <tr><td><code>seekToFirst()</code></td><td>boolean</td><td>first key</td></tr>
+        <tr><td><code>seekToLast()</code></td><td>boolean</td><td>last key</td></tr>
+        <tr><td><code>next()</code></td><td>boolean</td><td>advance</td></tr>
+        <tr><td><code>prev()</code></td><td>boolean</td><td>go back</td></tr>
+        <tr><td><code>close()</code></td><td>boolean</td><td>release the iterator</td></tr>
+    </tbody>
+</table>
+
+<h2>Async</h2>
+<p>Every call that touches the database has two forms, and both run the SQLite work on one of
+voda's pool threads for blocking work, so the script's own thread never blocks. The plain form
+suspends only the calling script until the result is there and returns it, or throws its error; the
+other scripts of its thread keep running. The <code>&hellip;Async</code> form returns a Promise of the
+same result, rejected with the error. Both are the same native call; prepared statements'
+<code>run</code>, <code>get</code> and <code>all</code> have both forms too. A stop of the script while it
+waits ends the wait at once; the SQLite call that has started runs to its end.
+<code>new sqlite(path)</code> opens the database on the calling thread, because a constructor cannot
+wait; use <code>open()</code> to open it off the thread. The iterator's <code>seek</code>,
+<code>next</code> and <code>prev</code> move a cursor and run on the calling thread.</p>
+<p class="note">Await every async call you need the result of. A Promise dropped without being awaited is still safe: when the script ends first its result is discarded, and the plugin stays loaded until the pool thread is done with it.</p>
+
+<h2>Examples</h2>
+<table>
+    <thead><tr><th>Script</th><th>Shows</th></tr></thead>
+    <tbody>
+        <tr><td><a href="main.voda.html">main.voda</a></td><td>open, put/get/delete, close and destroy</td></tr>
+        <tr><td><a href="sql.voda.html">sql.voda</a></td><td><code>exec</code>, <code>query</code>, parameters, blobs and a transaction</td></tr>
+        <tr><td><a href="statements.voda.html">statements.voda</a></td><td>prepared statements, columns and reuse</td></tr>
+        <tr><td><a href="async.voda.html">async.voda</a></td><td>the <code>&hellip;Async</code> forms and a concurrent flood</td></tr>
+        <tr><td><a href="iterators.voda.html">iterators.voda</a></td><td><code>entries</code> ranges and the <code>iterator</code> class</td></tr>
+        <tr><td><a href="snapshots.voda.html">snapshots.voda</a></td><td>stable reads while writes continue</td></tr>
+        <tr><td><a href="batch.voda.html">batch.voda</a></td><td>atomic multi-key writes and deletes</td></tr>
+        <tr><td><a href="options.voda.html">options.voda</a></td><td>open options, properties, sizes and maintenance</td></tr>
+    </tbody>
+</table>
+
+<footer>voda &mdash; sqlite plugin documentation.</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

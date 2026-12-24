@@ -1,0 +1,23 @@
+#!/usr/bin/env voda
+//
+//  (c) 2025 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  ssl - verified TLS contexts for native transports
+//
+//      voda docs/crypto/main.voda
+//
+import {certificate, ssl} from "voda:crypto";
+
+//  a client checks the server's chain and name; no 'ca' means the system trust store
+const client = new ssl({hostname: "example.test"});
+console.log(client.mode, client.hostname);
+
+//  a server takes a certificate with its key (or PEM text, DER or PKCS#12)
+const cert = certificate.create({subject: {CN: "example.test"}, altNames: ["example.test"]});
+const server = new ssl({mode: "server", cert});
+console.log(server.mode);
+
+//  a client that trusts only that certificate
+const pinned = new ssl({hostname: "example.test", ca: cert});
+console.log(pinned.mode, pinned.hostname);

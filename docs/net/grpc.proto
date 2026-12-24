@@ -1,0 +1,16 @@
+// The service of grpc.voda. grpc.pb, which the script loads, is made from this file:
+//     protoc --include_imports --descriptor_set_out=grpc.pb grpc.proto
+syntax = "proto3";
+package demo;
+
+enum Mood { MOOD_UNSPECIFIED = 0; MOOD_HAPPY = 1; }
+
+message HelloRequest { string name = 1; Mood mood = 2; }
+message HelloReply { string text = 1; int64 visitor = 2; }
+
+service Greeter {
+    // one request, one reply
+    rpc Hello (HelloRequest) returns (HelloReply);
+    // both sides send while they like
+    rpc Party (stream HelloRequest) returns (stream HelloReply);
+}

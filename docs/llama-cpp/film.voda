@@ -1,0 +1,65 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  a live feed: a film is decoded while a session is asked about each second of
+//  it, with the frame and the sound of that second. A camera, a microphone or a
+//  network stream is read the same way.
+//
+//    voda film.voda --json '{"file": "film.mp4", "model": "model.gguf", "mmproj": "mmproj.gguf"}'
+//
+//  Without arguments it uses the film and the small model of the tests, which
+//  writes nonsense.
+//
+import {model, session} from "llama-cpp.plugin";
+import {input} from "FFmpeg.plugin";
+
+const tests = script.options.path + "/../../tests/llama-cpp/models";
+
+export default async function (args)
+{
+    const m = args?.model
+        ? new model(args.model, {mmproj: args.mmproj})
+        : new model(tests + "/tinyLFM3-Omni-for-testing-Q2_K.gguf",
+                    {mmproj: tests + "/mmproj-tinyLFM3-Omni-for-testing-Q2_K.gguf", gpu_layers: 0});
+    const {vision, audio} = m.info;
+    const s = new session(m, {temperature: 0, context: 2048});
+
+    //  each second stands for itself, so the session forgets the one before.
+    //  Without reset() it remembers, until its context is full
+    const ask = async (second, frame, sounds) => {
+        //  only what the model can take
+        const content = [];
+        if (vision && frame) {
+            content.push(frame);
+        }
+        if (audio && 0 < sounds.length) {
+            content.push(sounds);
+        }
+        content.push("What happens?");
+        s.reset();
+        const answer = await s.generateAsync({messages: [{role: "user", content}]}, {max_tokens: 40});
+        console.log(`${second} s: ${JSON.stringify(answer.text)}`);
+    };
+
+    const src = new input(args?.file ?? tests + "/test-3.mp4");
+    const decoders = src.streams.map(stream => src.decoder(stream.index));
+    let second = 0, frame = null, sounds = [];
+    for (let p; null !== (p = await src.readAsync());) {
+        for (const sample of await decoders[p.stream].decodeAsync(p.packet)) {
+            if (sample.time >= (second + 1) * 1_000_000) {
+                await ask(second++, frame, sounds);
+                frame = null;
+                sounds = [];
+            }
+            if (sample.implements("voda.video_sample")) {
+                frame ??= sample;       //  the first frame of the second
+            } else {
+                sounds.push(sample);
+            }
+        }
+    }
+    s.close();
+    m.close();
+}

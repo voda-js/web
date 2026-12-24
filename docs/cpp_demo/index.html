@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cpp_demo - minimal voda plugin</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap">
+<header>
+    <h1>cpp_demo</h1>
+    <p class="spec">C++ &mdash; <code>core_js.hpp</code> and the installed runtime</p>
+    <p class="lead">
+        A minimal plugin built outside the voda source tree. It uses only the
+        installed <code>include/</code> headers and runtime library
+        (<code>lib/voda.lib</code> on Windows),
+        with a small CMake project.
+    </p>
+<!-- native-docs:begin -->
+<!-- native-docs:end -->
+</header>
+
+<section class="card">
+    <h2>What it shows</h2>
+    <p>The class factory returns a <code>voda::unique_ptr</code> for the
+        payload, made with <code>voda::make_unique</code>. The binding transfers ownership to the JS instance at
+        construction and destroys the payload when the instance is collected.</p>
+    <ul>
+        <li>a payload class derived from <code>js_base</code>, with a static <code>create()</code></li>
+        <li>plain functions such as <code>add</code> and a read/write property (<code>counter</code>)</li>
+        <li>a JavaScript callback (<code>js_function</code>) with a <code>value</code> argument and result, plus <code>str_view</code> and <code>typed_array_view&lt;uint8_t&gt;</code> on the script thread</li>
+        <li>calls that wait: a function returning <code>voda::promise&lt;T&gt;</code>, bound with <code>VODA_JS_WAITING(name, fn)</code> under two names &mdash; <code>name()</code> suspends only the calling script and returns the value (throws the error), <code>nameAsync()</code> returns a Promise; both are the one native call</li>
+        <li>the two ways to make the promise: <code>voda::blocking(fn)</code> runs a blocking call on one of voda's pool threads (what it throws fails the call), <code>voda::make_promise&lt;T&gt;()</code> gives a resolver a callback API settles from any thread &mdash; the plugin starts no threads of its own</li>
+        <li>free and member functions, <code>void</code> results, a promise settled before it is returned, and the ways a call fails: the job throws, the function throws before the promise exists, the resolver is dropped unsettled</li>
+        <li>a plugin-defined result, <code>boxed_int32</code>, converted on the script thread by the plugin's own <code>arg_t&lt;boxed_int32&gt;::set</code></li>
+        <li>every <code>arg_t&lt;T&gt;</code> a promise can carry, each in three shapes (<code>blocking_X</code>, <code>ready_X</code>, <code>reject_X</code>), each in both forms &mdash; see the table below</li>
+        <li>the plugin ABI: <code>voda_plugin_create</code> / <code>voda_plugin_free</code>, both <code>noexcept</code> and implemented with <code>create_plugin&lt;T&gt;()</code> / <code>free_plugin()</code> from <code>core_js.hpp</code> &mdash; no C++ exception may leave a plugin; a constructor that throws makes the <code>import</code> fail with <code>InternalError: plugin initialization failed: &hellip;</code></li>
+        <li>a Web IDL class, <code>greeting</code>: <code>create(js_args const&amp;)</code> with <code>required_arguments</code>, <code>web_property</code> / <code>web_function</code> entries, a static function from <code>get_static_entries()</code> and <code>to_string_tag</code> &mdash; argument conversions that throw pass their exception through, missing arguments and a foreign <code>this</code> throw <code>TypeError</code> (see the core_js Web IDL bindings)</li>
+        <li>a voda object the plugin hands out (<code>&lt;voda/objects.hpp&gt;</code>): <code>note</code>, an <code>ibuffer</code>, made with <code>make_object&lt;T&gt;(&hellip;)</code> from <code>core_js.hpp</code>. Its code lives in the plugin and it can outlive every script that imported the plugin (sent to a task, kept by another plugin), so it keeps the plugin's library loaded until it is released &mdash; an object made with <code>std::make_shared</code> would not, and a Debug build refuses it when it enters JS. Objects that never leave the plugin need nothing of this. An unused library is unloaded by the pool watchdog once nothing has held it for two ticks (5&ndash;10&nbsp;s), and every library when the process ends The same header has the interfaces scripts hand to plugins &mdash; <code>ibuffer</code>, <code>ivideo_sample</code>, <code>iaudio_sample</code>, <code>icertificate</code> (a <code>voda:crypto</code> certificate: leaf, chain and PKCS#8 key as DER) &hellip; &mdash; read with <code>query_cast&lt;T&gt;()</code> from an <code>std::shared_ptr&lt;iobject&gt;</code> argument</li>
+        <li>a <code>.plugin</code> shared library named after the module (<code>cpp_demo.plugin</code>)</li>
+    </ul>
+</section>
+
+<section class="card">
+    <h2>Integer and storage helpers</h2>
+    <p><code>&lt;voda/utils.hpp&gt;</code> provides <code>try_narrow&lt;T&gt;(n)</code> for a checked integer
+        conversion and <code>integer_cast&lt;T&gt;(n)</code> for a conversion whose range the caller knows,
+        or where wrapping is intentional. The checked form returns an empty optional if the value
+        cannot be represented. See <code>bytes(n)</code> in <code>plugin.cpp</code> for both forms.
+        <code>parse_integer&lt;T&gt;(text)</code> reads a whole decimal string and returns an empty
+        optional for invalid or out-of-range input.</p>
+    <p><code>is_aligned_for&lt;T&gt;(p)</code> checks a non-null address. <code>as_aligned&lt;T&gt;(p)</code>
+        preserves constness and requires a live, aligned <code>T</code>. <code>as_elements&lt;T&gt;(bytes)</code>
+        requires aligned, writable storage containing whole elements; on standard libraries without
+        <code>start_lifetime_as_array</code> those elements must already be live.
+        An owning <code>typed_array&lt;T&gt;</code> can copy unaligned external JS storage;
+        <code>typed_array_view&lt;T&gt;</code> rejects it.</p>
+    <p><code>load_little_endian&lt;T&gt;(bytes)</code> reads an unsigned integer from a byte view that
+        holds at least <code>sizeof(T)</code> bytes. <code>append_little_endian(out, n)</code> appends
+        the same bytes to a string. Neither operation requires an aligned byte address.
+        <code>is_valid_utf8(text)</code> checks strict UTF-8 (no overlongs, surrogates or code points
+        above U+10FFFF). <code>utf8_tail_length(bytes)</code> returns how many trailing bytes form an
+        incomplete UTF-8 sequence (0&ndash;3), for splitting a stream at a read boundary.</p>
+</section>
+
+<section class="card">
+    <h2>Every type, every shape</h2>
+    <p>
+        Templates <code>blocking_of&lt;T&gt;</code>, <code>ready_of&lt;T&gt;</code> and <code>reject_of&lt;T&gt;</code>
+        give each type below three waiting calls of one argument <code>v</code>, each under two names
+        (<code>blocking_X</code> and <code>blocking_XAsync</code> &hellip;): the value goes JS &rarr; C++
+        (<code>arg_t&lt;T&gt;::get</code>), to a pool thread or straight into a resolver, and back
+        (<code>arg_t&lt;T&gt;::set</code>). <code>blocking_X</code> and <code>ready_X</code> give <code>v</code> back;
+        <code>reject_X</code> fails with <code>"rejected"</code>.
+    </p>
+    <table>
+        <thead><tr><th>X</th><th>T</th></tr></thead>
+        <tbody>
+            <tr><td><code>bool</code>, <code>int8</code>, <code>uint8</code>, <code>int16</code>, <code>uint16</code>, <code>int32</code>, <code>uint32</code>, <code>int64</code>, <code>float</code>, <code>double</code></td><td>the C++ scalar of that name</td></tr>
+            <tr><td><code>string</code>, <code>std_string</code></td><td><code>voda::string</code>, <code>std::string</code></td></tr>
+            <tr><td><code>buffer</code>, <code>jsbuf</code></td><td><code>voda::buffer</code> (ArrayBuffer), <code>jsbuf</code> (any value, serialized)</td></tr>
+            <tr><td><code>json</code>, <code>var</code>, <code>error</code>, <code>options</code></td><td><code>voda::json</code>, <code>var</code>, <code>std::error_code</code> (an Error), <code>options</code></td></tr>
+            <tr><td><code>int8_array</code> &hellip; <code>float64_array</code></td><td><code>typed_array&lt;T&gt;</code> for every element type: int8, uint8, <code>uint8_clamped</code>, int16, uint16, int32, uint32, int64, uint64, <code>float16_bits</code>, float, double</td></tr>
+            <tr><td><code>span</code></td><td><code>std::span&lt;int32_t const&gt;</code> &mdash; return-only, no argument: views a static array</td></tr>
+            <tr><td><code>void</code></td><td>no argument, resolves with <code>undefined</code></td></tr>
+        </tbody>
+    </table>
+    <p class="note">
+        Types that hold JS values &mdash; <code>value</code>, <code>js_function</code>, <code>str_view</code>,
+        <code>typed_array_view&lt;T&gt;</code> &mdash; belong to the script's thread and cannot be carried by a promise.
+        The in-tree build (<code>src/plugins/cpp_demo</code>) runs this matrix in the test run
+        (<code>tests/cpp_demo/cpp_demo.test.voda</code>) and under load (<code>tests/stress/futures.test.voda</code>).
+    </p>
+    <p>Native code consuming <code>media.plugin</code> images can bind a
+        <code>voda::video_sample_ptr</code> for <code>image.sample()</code> or a
+        <code>std::shared_ptr&lt;voda::ipacket&gt;</code> for <code>image.encode()</code>.
+        The read-only packet's <code>codec_id()</code> returns <code>voda::codec::mjpeg</code>,
+        <code>png</code>, <code>webp</code> or <code>bmp</code>; <code>data()</code> and
+        <code>size()</code> describe the complete file bytes while the packet is held.</p>
+    <p>A codec made by another plugin (FFmpeg.plugin's <code>video_encoder</code> &hellip;) is bound the same way:
+        <code>voda::video_encoder_ptr</code>, <code>video_decoder_ptr</code>, <code>audio_encoder_ptr</code>,
+        <code>audio_decoder_ptr</code>, <code>video_converter_ptr</code>, <code>audio_resampler_ptr</code>. Set its
+        output handler once, before the first input, then feed it:</p>
+    <pre><code class="language-cpp">void consume(voda::video_encoder_ptr const&amp; enc, voda::video_sample_ptr const&amp; frame)
+{
+    enc-&gt;set_handler([](voda::packet_ptr packet) {   //  0..n per frame, maybe from another thread
+        send(packet);
+    });
+    if (auto const ec = enc-&gt;encode(frame, voda::encode_flags::keyframe); ec) [[unlikely]] {
+        LOGE("encode: {0}", ec.message());
+    }
+}</code></pre>
+</section>
+
+<section class="card">
+    <h2>Build</h2>
+    <p>Point <code>VODA_ROOT</code> at the install prefix &mdash; the folder that has <code>include/</code> and <code>lib/</code> side by side.</p>
+    <pre><code>cmake -S docs/cpp_demo -B docs/cpp_demo/build \
+      -DVODA_ROOT=&lt;prefix&gt;
+cmake --build docs/cpp_demo/build</code></pre>
+    <p class="note">Waiting bindings use the installed SDK headers and link to <code>libvoda</code>.
+        They do not require Boost or liburing headers or build flags. Rebuild plugins against the matching SDK.
+        Match the SDK's C++ standard library and build settings. For a Linux Debug SDK built
+        against libstdc++, configure the demo with <code>-DCMAKE_CXX_FLAGS="-D_DEBUG -D_GLIBCXX_DEBUG=1"</code>.</p>
+    <h3>Windows</h3>
+    <p>Use the Visual Studio developer prompt for the SDK's target, with Clang and Ninja on
+        <code>PATH</code>. Use <code>clang-cl</code>, the MSVC standard library, and the same
+        Debug or Release configuration as <code>voda.dll</code>. For example, with the amd64 Release SDK:</p>
+    <pre><code>cmake -G Ninja -S "&lt;prefix&gt;\docs\cpp_demo" -B cpp_demo-build ^
+      -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-windows-msvc ^
+      -DCMAKE_BUILD_TYPE=Release -DVODA_ROOT="&lt;prefix&gt;"
+cmake --build cpp_demo-build</code></pre>
+    <p>For ARM64, select the ARM64 developer environment and SDK prefix and use
+        <code>aarch64-pc-windows-msvc</code> as the compiler target.</p>
+    <h3>Android</h3>
+    <p>Point <code>VODA_ROOT</code> at the install for the target ABI. Use the same NDK
+        and API level as Voda, for example:</p>
+    <pre><code>cmake -G Ninja -S docs/cpp_demo -B cpp_demo-android \
+      -DVODA_ROOT=&lt;prefix&gt; -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK/build/cmake/android.toolchain.cmake" \
+      -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-33 -DANDROID_STL=c++_shared
+cmake --build cpp_demo-android</code></pre>
+</section>
+
+<section class="card">
+    <h2>Run</h2>
+    <p>The plugin loader looks in the script folder, the library folder, the executable folder and the current folder. Run from the build folder, where <code>cpp_demo.plugin</code> is:</p>
+    <pre><code>cd docs/cpp_demo/build
+&lt;prefix&gt;/bin/voda ../cpp_demo.voda</code></pre>
+    <p>On Windows, run the installed <code>voda.exe</code> from the demo build folder:</p>
+    <pre><code>cd cpp_demo-build
+"&lt;prefix&gt;\bin\voda.exe" "&lt;prefix&gt;\docs\cpp_demo\cpp_demo.voda"</code></pre>
+    <p>Expected output (the two debug lines from the runtime are omitted):</p>
+    <pre><code>_info_: {"hash":...,"name":"cpp_demo","description":"minimal C++ plugin","version":1}
+add(2, 3): 5
+counter: 1
+counter after set: 10
+add(10, 20): 30
+counter after add: 11
+fail: InternalError: fail: boom
+failAsync: InternalError: failAsync: boom
+fail_nowAsync: InternalError: fail_nowAsync(string): early
+forgetAsync: InternalError: forgetAsync: ended without a result
+inspect: InternalError: inspect(object): DataCloneError: a function cannot be sent
+async: ok</code></pre>
+</section>
+
+<section class="card">
+    <h2>Host program</h2>
+    <p><code>cpp_demo_host</code> embeds voda through the C API instead of extending it. It runs
+        two scripts, each on a thread of its own: <code>ping</code> asks the host three times with
+        <code>parent.sendAsync(n)</code>, the host forwards each question to <code>pong</code> with
+        <code>voda_send()</code> and answers <code>ping</code> with <code>voda_reply_send()</code>.
+        When <code>ping</code> finishes, the host calls <code>voda_close()</code> on
+        <code>pong</code>, which ends it. See the <a href="../voda_js/index.html#c-api">C API reference</a>.</p>
+    <pre><code>docs/cpp_demo/build/cpp_demo_host</code></pre>
+    <p>Expected output:</p>
+    <pre><code>ping: 1 -&gt; 2
+ping: 2 -&gt; 4
+ping: 3 -&gt; 6
+ping: 12</code></pre>
+</section>
+
+<section class="card">
+    <h2>Files</h2>
+    <table>
+        <thead><tr><th>File</th><th>Purpose</th></tr></thead>
+        <tbody>
+            <tr><td class="file"><code>CMakeLists.txt</code></td><td>finds the SDK headers and library, builds a <code>MODULE</code> library with the <code>.plugin</code> suffix</td></tr>
+            <tr><td class="file"><code>plugin.cpp</code></td><td>the payload class, its JS entries, and the plugin ABI</td></tr>
+            <tr><td class="file"><code>host.cpp</code></td><td><code>cpp_demo_host</code>: a program that runs two scripts through the C API (<code>voda_js.h</code>), each on its own thread, and passes the questions of one to the other</td></tr>
+            <tr><td class="file"><a href="cpp_demo.voda.html">cpp_demo.voda</a></td><td>imports <code>cpp_demo.plugin</code> and exercises properties, callbacks, views, both waiting forms, failure handling and Web IDL</td></tr>
+        </tbody>
+    </table>
+</section>
+
+<section class="card">
+    <h2>API</h2>
+    <table>
+        <thead><tr><th>Export</th><th>Type</th><th>Description</th></tr></thead>
+        <tbody>
+            <tr><td class="file"><code>new cpp_demo()</code></td><td>constructor</td><td>creates the payload through <code>cpp_demo::create()</code></td></tr>
+            <tr><td class="file"><code>add(a, b)</code></td><td>function</td><td>returns <code>a + b</code> and increments <code>counter</code></td></tr>
+            <tr><td class="file"><code>counter</code></td><td>property</td><td>number of <code>add</code> calls; writable</td></tr>
+            <tr><td class="file"><code>call(callback, value)</code></td><td>function</td><td>calls the JavaScript function with <code>value</code> on this script's thread and returns its result, including the same object if returned. A non-function or a throwing callback surfaces as an <code>InternalError</code></td></tr>
+            <tr><td class="file"><code>matches_utf8(text, bytes)</code></td><td>function</td><td>compares a string's UTF-8 bytes to a <code>Uint8Array</code> view, respecting its offset and length. <code>null</code> and <code>undefined</code> read as empty; an incompatible type throws <code>InternalError</code></td></tr>
+            <tr><td class="file"><code>_info_</code></td><td>property</td><td>the class identity and its entries, as JSON</td></tr>
+            <tr><td class="file"><code>slow_add(a, b)</code></td><td>waits</td><td>static, <code>voda::blocking()</code>: <code>a + b</code> from a pool thread</td></tr>
+            <tr><td class="file"><code>counter_later()</code></td><td>waits</td><td>const member: a copy of <code>counter</code> taken at the call &mdash; the job never touches <code>this</code></td></tr>
+            <tr><td class="file"><code>sleep(ms)</code></td><td>waits</td><td><code>voda::promise&lt;void&gt;</code>: <code>undefined</code> after <code>ms</code></td></tr>
+            <tr><td class="file"><code>file_size(name)</code></td><td>waits</td><td>the size of a file; the parameter <code>file_name&lt;file_access::read&gt;</code> checks the name against the folder limits of the calling script</td></tr>
+            <tr><td class="file"><code>hello(name)</code></td><td>waits</td><td><code>voda::make_promise()</code>, resolved before it is returned: <code>"hello, " + name</code></td></tr>
+            <tr><td class="file"><code>describe(n)</code></td><td>waits</td><td><code>voda::promise&lt;voda::json&gt;</code>: <code>{n, even, square}</code></td></tr>
+            <tr><td class="file"><code>bytes(n)</code></td><td>waits</td><td><code>voda::promise&lt;voda::buffer&gt;</code>: an ArrayBuffer of <code>0..n-1</code> modulo 256; a negative length is an error</td></tr>
+            <tr><td class="file"><code>delay(ms, value)</code></td><td>waits</td><td><code>value</code> after <code>ms</code></td></tr>
+            <tr><td class="file"><code>fail(what)</code></td><td>waits</td><td>the job throws: <code>fail()</code> throws <code>InternalError</code>, <code>failAsync()</code> rejects with it</td></tr>
+            <tr><td class="file"><code>fail_now(what)</code></td><td>waits</td><td>throws before the promise exists: the same as a throw in the job &mdash; <code>fail_nowAsync()</code> rejects, never throws at the call</td></tr>
+            <tr><td class="file"><code>forget()</code></td><td>waits</td><td>drops its resolver unsettled: fails with <code>ended without a result</code></td></tr>
+            <tr><td class="file"><code>inspect(v)</code></td><td>function</td><td>takes a <code>voda::payload</code> (<code>&lt;voda/payload.hpp&gt;</code>, the form of task args and messages) and reads it in C++: returns <code>{entries, objects, bytes, port}</code>. A value that cannot be sent (a function) throws <code>InternalError: &hellip; DataCloneError: &hellip;</code></td></tr>
+            <tr><td class="file"><code>note(text)</code></td><td>function</td><td>a read-only <code>buffer</code> object (<code>name</code> <code>"cpp_demo.note"</code>) holding the UTF-8 bytes of <code>text</code>, made with <code>make_object</code>; it goes by reference in task args and messages</td></tr>
+            <tr><td class="file"><code>echo(v)</code></td><td>waits</td><td><code>voda::promise&lt;voda::payload&gt;</code>: the same structured value back from a pool thread &mdash; cycles, <code>Map</code>, <code>Date</code>, typed arrays intact</td></tr>
+            <tr><td class="file"><code>new greeting(name)</code></td><td>constructor</td><td>Web IDL class; <code>greeting.length === 1</code>; a missing or empty name throws <code>TypeError</code>; subclassable</td></tr>
+            <tr><td class="file"><code>greeting.anonymous()</code></td><td>static function</td><td>a greeting named <code>"anonymous"</code></td></tr>
+            <tr><td class="file"><code>greeting.name</code></td><td>property</td><td>read/write; the new value is converted to a string</td></tr>
+            <tr><td class="file"><code>greeting.greet(whom)</code></td><td>function</td><td><code>"hello " + whom + " from " + name</code>; requires one argument</td></tr>
+        </tbody>
+    </table>
+    <p class="note">Every <em>waits</em> entry is two functions: <code>name(&hellip;)</code> returns the value and
+        <code>nameAsync(&hellip;)</code> a Promise of it.</p>
+</section>
+
+<footer>
+    <p>voda &mdash; <code>cpp_demo</code> plugin SDK example</p>
+</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

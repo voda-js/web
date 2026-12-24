@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; loopback.voda</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap viewer">
+<header>
+    <h1>loopback.voda</h1>
+    <p class="spec">
+        <a href="index.html">&larr; API page</a> &middot;
+        <a href="loopback.voda">raw script</a> &middot;
+        drag the bottom-right corner of the listing to resize it
+    </p>
+</header>
+<pre class="source"><code class="language-voda">#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  loopback - two WebRTC peers in one script: "a" sends a second of video
+//  and audio and a few data channel messages, "b" receives them. The
+//  offer, the answer and the candidates go straight from one peer to the
+//  other here; between two programs they travel over any signaling
+//  channel (see signaling.voda).
+//
+//      voda loopback.voda
+//
+import {peer} from "WebRtc.plugin";
+import {libyuv, audio_sample} from "media.plugin";
+import {setTimeout as sleep} from "timers/promises";
+
+const a = new peer();
+const b = new peer();
+
+//  what a sends
+const video = a.add_video({codecs: ["vp8"]});
+const audio = a.add_audio();
+const chat = a.data_channel("chat");
+
+//  offer / answer
+b.set_remote(a.offer());
+a.set_remote(b.answer());
+
+//  each peer's candidates to the other; b's remote tracks and channel
+const remote = {};
+//  the events of one peer: its candidates go to the other peer, what it receives to `remote`
+async function watch (name, from, to)
+{
+    for (let ev; null !== (ev = await from.eventAsync());) {
+        if ("candidate" === ev.type) {
+            to.add_candidate(ev.candidate);
+        } else if ("track" === ev.type) {
+            remote[ev.kind] = ev.track;
+        } else if ("data_channel" === ev.type) {
+            remote.chat = ev.channel;
+        } else if ("state" === ev.type) {
+            console.log(`${name}: ${ev.state}`);
+        }
+    }
+}
+const events = [watch("a", a, b), watch("b", b, a)];
+
+//  the data channel. Async forms: this script also runs the candidate
+//  exchange above, which a sync wait (chat.ready()) would hold up
+await chat.readyAsync();
+chat.send("hello from a");
+chat.send(new Uint8Array([1, 2, 3]));
+while (!remote.chat) {
+    await sleep(10);
+}
+console.log("b got:", await remote.chat.readAsync());
+const bytes = await remote.chat.readAsync();
+console.log("b got bytes:", [...new Uint8Array(bytes)]);
+
+//  a second of video (30 fps) and audio (10 ms pieces of a 440 Hz tone)
+const W = 320, H = 240;
+//  a moving picture, 30 times a second
+async function send_video ()
+{
+    for (let i = 0; i &lt; 30; ++i) {
+        const yuv = new Uint8Array(W * H * 3 / 2).fill(128);    //  chroma 128: no color
+        yuv.fill(16 + (i * 8) % 220, 0, W * H);                 //  luma: brighter each frame
+        video.write(libyuv.frame({format: "i420", width: W, height: H}, yuv));
+        await sleep(33);
+    }
+}
+
+//  a tone, 10 ms at a time
+async function send_audio ()
+{
+    let t = 0;      //  runs on over the pieces, so the tone has no clicks
+    for (let i = 0; i &lt; 100; ++i) {
+        const pcm = new Int16Array(480).map(() =&gt; {
+            const seconds = t++ / 48000;
+            return Math.round(8000 * Math.sin(2 * Math.PI * 440 * seconds));
+        });
+        audio.write(audio_sample({format: "s16", rate: 48000, channels: 1}, pcm.buffer));
+        await sleep(10);
+    }
+}
+
+//  what b receives
+const received = {video: 0, audio: 0};
+const describe = {
+    video: s =&gt; `${s.width}x${s.height} ${s.format}`,
+    audio: s =&gt; `${s.rate} Hz, ${s.channels} channels, ${s.frames} frames`,
+};
+//  counts what arrives on the track of that kind
+async function receive (kind)
+{
+    while (!remote[kind]) {
+        await sleep(10);
+    }
+    for (let s; null !== (s = await remote[kind].readAsync());) {
+        if (0 === received[kind]++) {
+            console.log(`b: first ${kind} sample`, describe[kind](s));
+        }
+    }
+}
+const reads = [receive("video"), receive("audio")];
+
+await Promise.all([send_video(), send_audio()]);
+await sleep(300);
+const stats = await a.statsAsync();
+const sent = Object.values(stats).find(s =&gt; "outbound-rtp" === s.type &amp;&amp; "video" === s.kind);
+console.log(`a sent ${sent.framesEncoded} frames with ${sent.encoderImplementation}`);
+a.close();
+b.close();
+await Promise.all([...events, ...reads]);
+console.log(`b received ${received.video} video frames and ${received.audio} audio pieces`);
+</code></pre>
+<footer>voda &mdash; loopback.voda</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

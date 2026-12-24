@@ -1,0 +1,69 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  Post-quantum Web Crypto - ML-DSA signatures bound to a context, a compact
+//  SLH-DSA key, ML-KEM key encapsulation to an AES key, and the key formats.
+//
+//      voda docs/crypto/web_crypto_pq.voda
+//
+const subtle = crypto.subtle;
+const text = new TextEncoder();
+const hex = bytes => new Uint8Array(bytes).toHex();
+
+//  ML-DSA: sign and verify; the context binds a signature to one use of the key
+const signer = await subtle.generateKey("ML-DSA-65", false, ["sign", "verify"]);
+const order = text.encode('{"order": 42}');
+const context = text.encode("orders/v1");
+const signature = await subtle.sign({name: "ML-DSA-65", context}, signer.privateKey, order);
+console.log(`ML-DSA-65 signature: ${signature.byteLength} bytes`);
+const verifies = await subtle.verify({name: "ML-DSA-65", context}, signer.publicKey, signature, order);
+console.log(`  verifies:            ${verifies}`);
+
+const other = text.encode("invoices/v1");
+const elsewhere = await subtle.verify({name: "ML-DSA-65", context: other}, signer.publicKey, signature, order);
+console.log(`  in another context:  ${elsewhere}`);
+
+//  the private key is a 32-byte seed; getPublicKey() recovers the public key from it
+const seed = crypto.getRandomValues(new Uint8Array(32));
+const restored = await subtle.importKey("raw-seed", seed, "ML-DSA-44", false, ["sign"]);
+const publicKey = await subtle.getPublicKey(restored, ["verify"]);
+const jwk = await subtle.exportKey("jwk", publicKey);
+const raw = await subtle.exportKey("raw-public", publicKey);
+const spki = await subtle.exportKey("spki", publicKey);
+console.log(`ML-DSA-44 from a seed: public key ${jwk.kty}/${jwk.alg}, ` +
+    `${raw.byteLength} bytes, SPKI ${spki.byteLength} bytes`);
+
+//  SLH-DSA: tiny keys, large signatures, slow signing - for long-lived roots of trust
+const slh = await subtle.generateKey("SLH-DSA-SHA2-128s", true, ["sign", "verify"]);
+const firmware = text.encode("firmware 1.2.3");
+const slhSignature = await subtle.sign("SLH-DSA-SHA2-128s", slh.privateKey, firmware);
+const slhPublic = await subtle.exportKey("raw-public", slh.publicKey);
+const slhVerifies = await subtle.verify("SLH-DSA-SHA2-128s", slh.publicKey, slhSignature, firmware);
+console.log(`SLH-DSA-SHA2-128s: public key ${slhPublic.byteLength} bytes, ` +
+    `signature ${slhSignature.byteLength} bytes, verifies ${slhVerifies}`);
+
+//  ML-KEM: the sender encapsulates an AES key to the recipient's public key and
+//  sends the ciphertext; the recipient decapsulates the same key
+const recipient = await subtle.generateKey("ML-KEM-768", false, ["encapsulateKey", "decapsulateKey"]);
+const published = await subtle.exportKey("raw-public", recipient.publicKey);
+
+//  the sender
+const senderView = await subtle.importKey("raw-public", published, "ML-KEM-768", false, ["encapsulateKey"]);
+const {sharedKey, ciphertext} = await subtle.encapsulateKey("ML-KEM-768", senderView, "AES-GCM", false, ["encrypt"]);
+const iv = crypto.getRandomValues(new Uint8Array(12));
+const sealed = await subtle.encrypt({name: "AES-GCM", iv}, sharedKey, text.encode("meet at noon"));
+console.log(`ML-KEM-768: ciphertext ${ciphertext.byteLength} bytes, message ${sealed.byteLength} bytes`);
+
+//  the recipient
+const key = await subtle.decapsulateKey("ML-KEM-768", recipient.privateKey, ciphertext, "AES-GCM", false, ["decrypt"]);
+const opened = await subtle.decrypt({name: "AES-GCM", iv}, key, sealed);
+console.log(`  recipient reads: "${new TextDecoder().decode(opened)}"`);
+
+//  the raw shared secret, e.g. to feed into HKDF with protocol context
+const peer = await subtle.generateKey("ML-KEM-1024", false, ["encapsulateBits", "decapsulateBits"]);
+const bits = await subtle.encapsulateBits("ML-KEM-1024", peer.publicKey);
+const start = hex(bits.sharedKey).slice(0, 16);
+console.log(`ML-KEM-1024: ${bits.sharedKey.byteLength}-byte secret ${start}..., ` +
+    `ciphertext ${bits.ciphertext.byteLength} bytes`);

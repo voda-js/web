@@ -1,0 +1,39 @@
+#!/usr/bin/env voda
+//
+//  (c) 2025 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  sleep - suspend the script's coroutine for ns, us, ms, s, minutes or hours;
+//  sleepAsync(ms) - its Async form: a Promise, the script goes on meanwhile.
+//
+//      voda examples/utils/sleep.voda
+//
+import {
+    sleep, sleepAsync,
+    sleep_ms, sleep_milliseconds,
+    sleep_s, sleep_m,
+    sleep_h,
+    stopwatch,
+} from "voda:utils";
+
+function show (what, fn)
+{
+    const sw = new stopwatch();
+    fn();
+    console.log(`${what}: ${sw.ms} ms`);
+}
+
+show("sleep(25)", () => sleep(25));
+show("sleep_ms(25)", () => sleep_ms(25));
+show("sleep_milliseconds(25)", () => sleep_milliseconds(25));
+show("sleep_s(0.025)", () => sleep_s(0.025));
+show("sleep_m(25 / 60000)", () => sleep_m(25 / 60000));
+show("sleep_h(25 / 3600000)", () => sleep_h(25 / 3600000));
+
+//  negative and NaN durations return immediately
+show("sleep(-1)", () => sleep(-1));
+
+//  sleepAsync: two at once take as long as the longer one
+const sw = new stopwatch();
+await Promise.all([sleepAsync(25), sleepAsync(40)]);
+console.log(`sleepAsync(25) and sleepAsync(40) together: ${sw.ms} ms`);

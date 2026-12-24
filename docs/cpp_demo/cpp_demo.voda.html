@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; cpp_demo.voda</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap viewer">
+<header>
+    <h1>cpp_demo.voda</h1>
+    <p class="spec">
+        <a href="index.html">&larr; API page</a> &middot;
+        <a href="cpp_demo.voda">raw script</a> &middot;
+        drag the bottom-right corner of the listing to resize it
+    </p>
+</header>
+<pre class="source"><code class="language-voda">#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  cpp_demo.voda - exercises the minimal C++ plugin
+//
+//  run from the build folder, where cpp_demo.plugin is:
+//      &lt;prefix&gt;/bin/voda ../cpp_demo.voda
+//
+import {cpp_demo, greeting} from "cpp_demo.plugin";
+
+function check(condition, message) {
+    if (!condition) {
+        throw new Error(message);
+    }
+}
+
+const demo = new cpp_demo();
+
+console.log(`_info_: ${JSON.stringify(demo._info_)}`);
+console.log(`add(2, 3): ${demo.add(2, 3)}`);
+console.log(`counter: ${demo.counter}`);
+
+demo.counter = 10;
+console.log(`counter after set: ${demo.counter}`);
+console.log(`add(10, 20): ${demo.add(10, 20)}`);
+console.log(`counter after add: ${demo.counter}`);
+
+//  JavaScript values and views used on the calling script's thread
+const marker = {id: 1};
+check(demo.call(value =&gt; value, marker) === marker, "call preserves object identity");
+check(demo.matches_utf8("vøda", new TextEncoder().encode("vøda")), "matches_utf8");
+
+//
+//  calls that wait - two names each: name() suspends only this script and
+//  returns the value, nameAsync() returns a Promise
+//
+check(demo.slow_add(2, 3) === 5, "slow_add");
+check(await demo.slow_addAsync(2, 3) === 5, "slow_addAsync");
+check(demo.boxed(42) === 42 &amp;&amp; await demo.boxedAsync(41) === 41, "plugin-defined result");
+check(demo.counter_later() === 11, "counter_later");
+check(demo.sleep(10) === undefined, "sleep (voda::promise&lt;void&gt;)");
+check(demo.hello("voda") === "hello, voda", "hello (make_promise)");
+check(demo.file_size(script.options.path + "/cpp_demo.voda") &gt; 0, "file_size (checks the folder limits)");
+
+const info = demo.describe(7);
+check(info.n === 7 &amp;&amp; info.even === false &amp;&amp; info.square === 49, "describe (json)");
+
+const bytes = new Uint8Array(await demo.bytesAsync(4));
+let badLength = false;
+try {
+    await demo.bytesAsync(-1);
+} catch (e) {
+    badLength = e.message.includes("non-negative");
+}
+check(badLength, "bytesAsync rejects a negative length");
+check(bytes.join(",") === "0,1,2,3", "bytesAsync (buffer)");
+
+const failed_call = (fn) =&gt; { try { fn(); return "no error"; } catch (e) { return `${e.name}: ${e.message}`; } };
+
+//  failures throw in the sync form and reject in the Async form
+const reason = (p) =&gt; p.then(() =&gt; "resolved", (e) =&gt; `${e.name}: ${e.message}`);
+console.log(`fail: ${failed_call(() =&gt; demo.fail("boom"))}`);
+console.log(`failAsync: ${await reason(demo.failAsync("boom"))}`);
+console.log(`fail_nowAsync: ${await reason(demo.fail_nowAsync("early"))}`);
+console.log(`forgetAsync: ${await reason(demo.forgetAsync())}`);
+
+//  many at once: they settle in the order they get ready, Promise.all keeps
+//  the call order
+const order = [];
+const values = await Promise.all([30, 0, 15].map((ms) =&gt; demo.delayAsync(ms, ms).then((v) =&gt; (order.push(v), v))));
+check(values.join(",") === "30,0,15", "Promise.all keeps the call order");
+check(order.join(",") === "0,15,30", "settled as they got ready");
+
+//  a thousand calls on voda's pool threads
+const many = [];
+for (let i = 0; i &lt; 1000; ++i) {
+    many.push(i % 2 ? demo.slow_addAsync(i, 0) : demo.delayAsync(0, i));
+}
+check((await Promise.all(many)).every((v, i) =&gt; v === i), "1000 calls");
+
+//  voda::payload - structured values in C++, and back from a pool thread
+const seen = demo.inspect({port: 8080, bytes: new Uint8Array(16), when: new Date(0)});
+check(seen.entries === 3 &amp;&amp; seen.objects === 0 &amp;&amp; seen.bytes === 16 &amp;&amp; seen.port === 8080, "inspect (payload)");
+const sent = {tags: new Set(["a"]), when: new Date(5)};
+sent.self = sent;
+const back = await demo.echoAsync(sent);
+check(back.self === back &amp;&amp; back.tags.has("a") &amp;&amp; back.when.getTime() === 5, "echoAsync (voda::promise&lt;payload&gt;)");
+console.log(`inspect: ${failed_call(() =&gt; demo.inspect({f() {}}))}`);
+
+//  a voda object the plugin made with make_object(): it keeps the plugin
+//  loaded while it lives, even after every script that imported it ended
+const n = demo.note("hello");
+check(n.implements("voda.buffer") &amp;&amp; n.name === "cpp_demo.note" &amp;&amp; n.size === 5 &amp;&amp; !n.writable, "note (make_object)");
+
+console.log("async: ok");
+
+//
+//  a Web IDL class: Web standard argument and receiver checks
+//
+const hi = new greeting("voda");
+console.log(hi.greet("you"), String(hi), greeting.length, greeting.anonymous().name);
+hi.name = "plugin";
+check(hi.greet("me") === "hello me from plugin", "greeting setter");
+const failed = (fn) =&gt; { try { fn(); return "no error"; } catch (e) { return `${e.name}: ${e.message}`; } };
+console.log(failed(() =&gt; new greeting()));
+console.log(failed(() =&gt; new greeting("")));
+console.log(failed(() =&gt; greeting.prototype.greet.call({}, "x")));
+console.log("web idl: ok");
+</code></pre>
+<footer>voda &mdash; cpp_demo.voda</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

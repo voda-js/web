@@ -1,0 +1,32 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  structuredClone - a graph copy, built-ins, buffer transfer and errors.
+//
+const source = {
+    name: "voda",
+    tags: ["runtime", "javascript"],
+    when: new Date(0),
+    pattern: /clone/gi,
+    map: new Map([["answer", 42]]),
+    set: new Set([1, 2]),
+    bytes: new Uint8Array([1, 2, 3]),
+};
+source.self = source;
+
+const copy = structuredClone(source);
+console.log(copy.name, copy.tags.join(","), copy.when.getTime(), copy.pattern.source);
+console.log(copy.map.get("answer"), copy.set.has(2), copy.bytes[2], copy.self === copy);
+
+const buffer = new ArrayBuffer(4);
+new Uint8Array(buffer).set([1, 2, 3, 4]);
+const moved = structuredClone(buffer, {transfer: [buffer]});
+console.log(buffer.detached, buffer.byteLength, new Uint8Array(moved)[3]);
+
+try {
+    structuredClone({fn: () => {}});
+} catch (error) {
+    console.log(error.name);
+}

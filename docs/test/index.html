@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; test</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap">
+<header>
+    <h1>test</h1>
+    <p class="spec">import &hellip; from <code>"voda:test"</code></p>
+    <p class="lead">
+        The built-in test runner, in the style of <code>bun:test</code> and Jest: register tests with
+        <code>test()</code> and <code>describe()</code>, check values with <code>expect()</code>.
+        The module is written in JS and compiled at its first import.
+    </p>
+</header>
+
+<h2>Running tests</h2>
+<table>
+    <thead><tr><th>Command</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>voda test &lt;file&gt;</code></td><td>imports the file, which registers its tests, then runs them and prints a report. Exit code 0 when no test failed, 1 otherwise; an error while importing the file is a failure too</td></tr>
+        <tr><td><code>voda &lt;name&gt;.test.voda</code></td><td>the same: a file named <code>*.test.voda</code> always runs as tests</td></tr>
+        <tr><td><code>-t, --filter &lt;text&gt;</code></td><td>runs only tests whose full name (<code>suite &gt; test</code>) contains the text, or matches it when it is written <code>/regex/flags</code></td></tr>
+        <tr><td><code>--timeout &lt;ms&gt;</code></td><td>the timeout of each test and hook, default 5000 ms</td></tr>
+    </tbody>
+</table>
+<p class="note">Tests run one after the other, in the order they were registered. A timeout ends only a test that waits on a Promise; a synchronous loop, or a synchronous <code>sleep()</code>, cannot be interrupted. One process runs one file: <code>run.sh</code> runs the files of a suite. The file is imported, so its <code>import.meta.main</code> is <code>false</code>.</p>
+
+<h2>Registering tests</h2>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>test(name, fn, [options])</code>, <code>it(...)</code></td><td>a test. <code>fn</code> may be async. <code>options</code> is <code>{timeout}</code> in ms, or the timeout as a number. A test fails when <code>fn</code> throws or its Promise rejects</td></tr>
+        <tr><td><code>test.skip(...)</code></td><td>registered and reported as skipped, not run</td></tr>
+        <tr><td><code>test.skipIf(condition)(...)</code>, <code>describe.skipIf(condition)(...)</code></td><td><code>test.skip</code> when <code>condition</code> is truthy, <code>test</code> otherwise: for a test that needs something the machine or the build may not have, <code>test.skipIf(!gpu)("decode on the GPU", ...)</code></td></tr>
+        <tr><td><code>test.only(...)</code></td><td>when any test or suite is marked <code>only</code>, only those run</td></tr>
+        <tr><td><code>test.todo(name)</code></td><td>a placeholder, reported as todo; <code>fn</code> is optional</td></tr>
+        <tr><td><code>test.failing(...)</code></td><td>passes when <code>fn</code> fails, and fails when it passes</td></tr>
+        <tr><td><code>test.each(table)(name, fn, [options])</code></td><td>one test per row. An array row is spread as the arguments of <code>fn</code>, any other row is its one argument. The name may use <code>%s %d %i %f %j %o %p %# %%</code>, and <code>$key</code> or <code>$a.b</code> for an object row. Also <code>test.only.each</code> and <code>test.skip.each</code></td></tr>
+        <tr><td><code>describe(name, fn)</code></td><td>a suite: the tests and hooks registered while the synchronous <code>fn</code> runs belong to it. Suites nest. An async <code>fn</code> throws a <code>TypeError</code></td></tr>
+        <tr><td><code>describe.skip</code>, <code>describe.only</code>, <code>describe.each</code></td><td>as for <code>test</code></td></tr>
+        <tr><td><code>beforeAll(fn)</code>, <code>afterAll(fn)</code></td><td>run once before the first and after the last test of the suite (the file outside any suite), only when the suite has a test to run. A failing <code>beforeAll</code> fails every test of the suite; a failing <code>afterAll</code> is reported as a failure of its own</td></tr>
+        <tr><td><code>beforeEach(fn)</code>, <code>afterEach(fn)</code></td><td>run around every test of the suite and its inner suites: <code>beforeEach</code> outer first, <code>afterEach</code> inner first and in reverse order. <code>afterEach</code> runs also when the test failed</td></tr>
+        <tr><td><code>run([options])</code></td><td>runs the registered tests and resolves <code>true</code> when none failed. <code>options</code>: <code>filter</code> (string or RegExp), <code>timeout</code> (ms), <code>print</code> (a function that gets each report line; default <code>console.log</code>), <code>file</code> (a path or URL to import first, which registers its tests) and <code>args</code> (the value of <code>args</code> while it runs). <code>voda test</code> calls it for you</td></tr>
+        <tr><td><code>args</code></td><td>the <code>--json</code> value the test file was started with (<code>voda x.test.voda --json '{"sanitized":true}'</code>), <code>{}</code> without one. Read it in the file: <code>import {args} from "voda:test"</code></td></tr>
+    </tbody>
+</table>
+<p class="note">Registering a test or a hook while the tests run throws an <code>Error</code>, as does calling <code>run()</code> while it runs. A name that is not a string, a missing function, or a timeout that is not a positive number throws a <code>TypeError</code> or <code>RangeError</code> at once.</p>
+
+<h2>expect</h2>
+<p><code>expect(value, [message])</code> returns the matchers. A failed matcher throws an <code>AssertionError</code> with the value in its message, which starts with <code>message: </code> when one is given. <code>.not</code> negates every matcher.
+<code>.resolves</code> and <code>.rejects</code> wait for a Promise first: their matchers return a Promise that must be awaited, and <code>.rejects.toThrow(...)</code> checks the rejection reason.</p>
+<table>
+    <thead><tr><th>Matcher</th><th>Passes when</th></tr></thead>
+    <tbody>
+        <tr><td><code>toBe(v)</code></td><td><code>Object.is(value, v)</code></td></tr>
+        <tr><td><code>toEqual(v)</code></td><td>deep equal: arrays, plain objects, <code>Map</code>, <code>Set</code>, <code>Date</code>, <code>RegExp</code>, typed arrays, <code>ArrayBuffer</code>, errors (name and message); properties that are <code>undefined</code> are ignored; cycles are allowed</td></tr>
+        <tr><td><code>toStrictEqual(v)</code></td><td>like <code>toEqual</code>, but <code>undefined</code> properties count and the prototypes must be the same</td></tr>
+        <tr><td><code>toMatchObject(v)</code></td><td>the value has the properties of <code>v</code>, nested objects compared the same way</td></tr>
+        <tr><td><code>toBeTruthy()</code>, <code>toBeFalsy()</code>, <code>toBeNull()</code>, <code>toBeUndefined()</code>, <code>toBeDefined()</code>, <code>toBeNaN()</code></td><td>as named</td></tr>
+        <tr><td><code>toBeGreaterThan(n)</code>, <code>toBeGreaterThanOrEqual(n)</code>, <code>toBeLessThan(n)</code>, <code>toBeLessThanOrEqual(n)</code></td><td>the comparison holds</td></tr>
+        <tr><td><code>toBeCloseTo(n, [digits = 2])</code></td><td><code>|value - n| &lt; 10<sup>-digits</sup> / 2</code></td></tr>
+        <tr><td><code>toBeInstanceOf(Class)</code>, <code>toBeTypeOf(type)</code></td><td><code>instanceof</code>, <code>typeof</code></td></tr>
+        <tr><td><code>toContain(item)</code>, <code>toContainEqual(item)</code></td><td>a string contains the substring, or an iterable the item (<code>===</code>, or deep equal)</td></tr>
+        <tr><td><code>toHaveLength(n)</code></td><td><code>value.length === n</code></td></tr>
+        <tr><td><code>toHaveProperty(path, [v])</code></td><td>the property exists, <code>path</code> is <code>"a.b"</code> or <code>["a", "b"]</code>; with <code>v</code> it also equals <code>v</code> deeply</td></tr>
+        <tr><td><code>toMatch(textOrRegExp)</code></td><td>the string contains the text or matches the RegExp</td></tr>
+        <tr><td><code>toThrow([expected])</code></td><td>the function throws; <code>expected</code> is a substring of the message, a RegExp, an error class or an error with the same message</td></tr>
+        <tr><td><code>toHaveBeenCalled()</code>, <code>toHaveBeenCalledTimes(n)</code>, <code>toHaveBeenCalledWith(...args)</code>, <code>toHaveBeenLastCalledWith(...args)</code>, <code>toHaveReturnedWith(v)</code></td><td>for a <code>mock()</code> or <code>spyOn()</code> function; anything else throws a <code>TypeError</code></td></tr>
+    </tbody>
+</table>
+
+<h2>mock and spyOn</h2>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>mock([impl])</code></td><td>a function that records its calls and calls <code>impl</code>, if any. Works with <code>new</code></td></tr>
+        <tr><td><code>.mock.calls</code>, <code>.mock.results</code>, <code>.mock.contexts</code></td><td>the arguments of each call, <code>{type: "return" | "throw", value}</code> of each call, and <code>this</code> of each call</td></tr>
+        <tr><td><code>.mockImplementation(f)</code>, <code>.mockImplementationOnce(f)</code></td><td>replace the implementation, for every call or for the next call only</td></tr>
+        <tr><td><code>.mockReturnValue(v)</code>, <code>.mockReturnValueOnce(v)</code>, <code>.mockResolvedValue(v)</code>, <code>.mockRejectedValue(e)</code></td><td>shortcuts for implementations</td></tr>
+        <tr><td><code>.mockClear()</code>, <code>.mockReset()</code></td><td>forget the calls; <code>mockReset</code> also goes back to <code>impl</code></td></tr>
+        <tr><td><code>spyOn(object, key)</code></td><td>replaces the method with a mock that calls the original, also a read-only one such as <code>console.log</code>. <code>.mockRestore()</code> puts the original property back. A method that is neither writable nor configurable throws a <code>TypeError</code></td></tr>
+    </tbody>
+</table>
+
+<h2>Examples</h2>
+<table>
+    <thead><tr><th>Script</th><th>Shows</th></tr></thead>
+    <tbody>
+        <tr><td><a href="test.voda.html">test.voda</a></td><td>a test file: suites, hooks, async tests, <code>each</code>, <code>expect</code>, mocks and spies. Run it with <code>voda test test.voda</code></td></tr>
+    </tbody>
+</table>
+<footer>voda &mdash; test module documentation.</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

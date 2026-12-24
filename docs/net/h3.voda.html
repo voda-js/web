@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; h3.voda</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap viewer">
+<header>
+    <h1>h3.voda</h1>
+    <p class="spec">
+        <a href="index.html">&larr; API page</a> &middot;
+        <a href="h3.voda">raw script</a> &middot;
+        drag the bottom-right corner of the listing to resize it
+    </p>
+</header>
+<pre class="source"><code class="language-voda">#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  HTTP/3: whole requests and responses, a streamed upload answered line by
+//  line with trailers, requests in parallel on one connection, an HTTP
+//  datagram, and a GOAWAY. Needs the TLS files - see index.html:
+//
+//      voda --json '{"certFile":"cert.pem","keyFile":"key.pem","caFile":"cert.pem"}' h3.voda
+//
+import {client, server} from "voda:net:h3";
+import {tlsOptions} from "./tls-options.js";
+
+//  --json gives the args: voda --json '{"host":"::1"}' h3.voda
+export default async function (args) {
+    const host = args?.host ?? "127.0.0.1";
+    const tls = tlsOptions(args);
+    const listener = new server({...tls.server, timeout: 5000});
+    const port = listener.listen(0, host);
+
+    // One request: whole messages for most paths, streaming for /upper.
+    async function answer(conn, stream) {
+        const head = await stream.readHeadAsync();
+
+        if (head.path === "/upper") {
+            await stream.writeHeadAsync({status: 200, headers: {"content-type": "text/plain"}});
+            let lines = 0;
+            for (let line; (line = await stream.readLineAsync()) !== null; ++lines) {
+                await stream.writeAsync(line.toUpperCase() + "\n");
+            }
+            await stream.writeTrailersAsync({"x-lines": lines});
+        } else if (head.path === "/datagram") {
+            const dg = await conn.receiveAsync();
+            await stream.sendDatagramAsync(`echo: ${dg.text}`);
+            await stream.respondAsync(204);
+        } else {
+            let body = "";
+            for (let line; (line = await stream.readLineAsync()) !== null; ) {
+                body += line;
+            }
+            await stream.respondAsync(200, {path: head.path, method: head.method, body});
+        }
+    }
+
+    async function serve() {
+        const conn = await listener.acceptAsync();
+        const answering = [];
+
+        for (let stream; (stream = await conn.acceptAsync()) !== null; ) {
+            answering.push(answer(conn, stream));
+            if (5 === conn.requests) {
+                // Enough: GOAWAY, then the connection closes once these are answered.
+                conn.shutdownAsync();
+            }
+        }
+        await Promise.all(answering);
+        console.log("server: answered", conn.requests, "requests");
+    }
+
+    async function call() {
+        const conn = await new client({...tls.client, timeout: 5000})
+            .connect(`https://${host.includes(":") ? `[${host}]` : host}:${port}/`);
+        console.log("client:", conn.protocol, conn.tlsVersion, "ALPN", conn.alpn);
+
+        // A whole request and response.
+        const res = await conn.requestAsync({method: "POST", path: "/hello", body: "hi"});
+        console.log("client:", res.status, res.header("content-type"), res.json);
+
+        // Two at once on the same connection.
+        const both = await Promise.all(["/a", "/b"].map(path =&gt; conn.requestAsync({path})));
+        console.log("client: in parallel:", both.map(r =&gt; r.json.path).join(", "));
+
+        // A streamed upload, answered as it arrives, with trailers at the end.
+        const upper = await conn.openAsync();
+        upper.setPriority(1);
+        await upper.writeHeadAsync({method: "POST", path: "/upper"});
+        await upper.endAsync("one\ntwo\n");
+        const head = await upper.readHeadAsync();
+        for (let line; (line = await upper.readLineAsync()) !== null; ) {
+            console.log("client: streamed:", line);
+        }
+        console.log("client:", head.status, "trailers", upper.trailers);
+
+        // An HTTP datagram that belongs to a request.
+        const dg = await conn.openAsync();
+        await dg.writeHeadAsync({method: "POST", path: "/datagram"});
+        await dg.sendDatagramAsync("ping");
+        const back = await conn.receiveAsync();
+        console.log("client: datagram for stream", back.streamId, "says:", back.text);
+        console.log("client: datagram request:", (await dg.readMessageAsync()).status);
+
+        // The server sent GOAWAY after five requests: new ones are refused.
+        await conn.openAsync().catch(ex =&gt; console.log("client:", ex.message));
+    }
+
+    await Promise.all([serve(), call()]);
+    listener.close();
+}
+</code></pre>
+<footer>voda &mdash; h3.voda</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

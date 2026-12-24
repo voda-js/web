@@ -1,0 +1,51 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  rocksdb - open options, read-only access and maintenance calls.
+//
+import {rocksdb, destroy, repair} from "rocksdb.plugin";
+import * as fs from "voda:fs";
+
+const dir = fs.tempDirectoryPath().toString() + "/voda-rocksdb-options-" + Date.now();
+fs.removeAll(dir);
+
+const db = new rocksdb(dir, {
+    createIfMissing: true,
+    writeBufferSize: 1024 * 1024,
+    blockSize: 4096,
+    compression: "snappy",
+    cacheSize: 4 * 1024 * 1024,
+    bloomBits: 10,
+    parallelism: 4,
+    maxBackgroundJobs: 4,
+});
+
+for (let i = 0; i < 1000; ++i) {
+    db.put(`data/${i}`, "x".repeat(100));
+}
+
+console.log("keys (estimate):", db.getProperty("rocksdb.estimate-num-keys"));
+console.log("approx bytes:", db.getApproximateSizes("data/", "data/z"));
+
+db.flush();
+db.compactRange();
+console.log("compacted:", db.getApproximateSizes("data/", "data/z"));
+const stats = db.getProperty("rocksdb.stats").split("\n");
+console.log("stats:\n" + stats.slice(0, 12).join("\n"));       //  the rest is long
+db.close();
+
+//  any number of read-only handles; writes are refused
+const reader = new rocksdb(dir, {readOnly: true});
+console.log("read-only:", reader.isReadOnly, reader.get("data/1").length);
+try {
+    reader.put("data/1", "nope");
+} catch (e) {
+    console.log("write refused:", e.message);
+}
+reader.close();
+
+repair(dir);
+destroy(dir, {paranoidChecks: true});
+fs.removeAll(dir);

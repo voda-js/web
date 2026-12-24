@@ -1,0 +1,30 @@
+#!/usr/bin/env voda
+//
+//  (c) 2025 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  media - work in progress.
+//
+//  audio and video wrap a native frame. a frame is created on the C++ side,
+//  so a JS object starts invalid and has no pixels or samples to read.
+//
+//      voda examples/media/main.voda
+//
+import {audio, video} from "media.plugin";
+
+const a = new audio();
+const v = new video();
+
+//  time is in microseconds
+console.log(`audio: valid=${a.is_valid}, time=${a.time}us`);
+console.log(`video: valid=${v.is_valid}, time=${v.time}us`);
+
+//  a write to an invalid frame is ignored
+a.time = 1500;
+v.time = 2000;
+
+console.log(`after set: audio=${a.time}us, video=${v.time}us`);
+
+//  reset() drops the native frame
+a.reset();
+v.reset();

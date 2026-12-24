@@ -1,0 +1,52 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  certificate.verify - the chain to a trust anchor, the name, the time and
+//  the purpose. A failed check is a result with the reason, not an exception.
+//
+//      voda docs/crypto/certificate_verify.voda
+//
+import {certificate} from "voda:crypto";
+
+const root = certificate.create({subject: {CN: "Verify Root"}, ca: true});
+const intermediate = certificate.create({subject: {CN: "Verify Intermediate"}, ca: true, issuer: root});
+const leaf = certificate.create({
+    subject: {CN: "api.example.test"},
+    altNames: ["api.example.test", "*.cdn.example.test", "10.0.0.7"],
+    issuer: intermediate,
+    days: 90,
+    extKeyUsage: ["serverAuth"],
+});
+
+//  the leaf carries the intermediate, so the root alone is enough to trust
+console.log(`chain sent with the leaf: ${leaf.chain.map(c => c.subject).join(", ")}`);
+const ok = leaf.verify({ca: root, hostname: "api.example.test", purpose: "server"});
+console.log(`valid: ${ok.valid}, path: ${ok.chain.map(c => c.subject).join(" -> ")}`);
+
+//  names: a wildcard covers one label, an IP is matched as an IP
+for (const hostname of ["img.cdn.example.test", "10.0.0.7", "a.b.cdn.example.test", "other.test"]) {
+    const r = leaf.verify({ca: root, hostname});
+    console.log(`  ${hostname}: ${r.valid ? "ok" : r.error}`);
+}
+
+//  time and purpose
+const later = new Date(Date.now() + 100 * 24 * 3600 * 1000);
+console.log(`in 100 days: ${leaf.verify({ca: root, time: later}).error}`);
+console.log(`as a client certificate: ${leaf.verify({ca: root, purpose: "client"}).error}`);
+
+//  trust anchors that do not lead to it, and the async form off the script's thread
+const stranger = certificate.create({subject: {CN: "Someone Else"}, ca: true});
+const r = await leaf.verifyAsync({ca: [stranger]});
+console.log(`other root: valid ${r.valid}, code ${r.code}, "${r.error}"`);
+
+//  without 'ca' the system trust store is used: our private root is not in it
+console.log(`system store: ${leaf.verify().error}`);
+
+//  bad options throw
+try {
+    leaf.verify({hostnme: "typo"});
+} catch (e) {
+    console.log(`bad option: ${e.message}`);
+}

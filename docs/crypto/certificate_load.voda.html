@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; certificate_load.voda</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap viewer">
+<header>
+    <h1>certificate_load.voda</h1>
+    <p class="spec">
+        <a href="index.html">&larr; API page</a> &middot;
+        <a href="certificate_load.voda">raw script</a> &middot;
+        drag the bottom-right corner of the listing to resize it
+    </p>
+</header>
+<pre class="source"><code class="language-voda">#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  save and load certificates: PEM with the key, a key in its own file,
+//  PKCS#12 with a password, DER, trust bundles - and every property.
+//
+//      voda docs/crypto/certificate_load.voda
+//
+import {certificate} from "voda:crypto";
+import * as fs from "voda:fs";
+import {file} from "voda:fs";
+
+const dir = `${fs.tempDirectoryPath().toString()}/voda-example-certificates`;
+fs.removeAll(dir);
+fs.createDirectories(dir);
+
+const ca = certificate.create({subject: {CN: "Files CA"}, ca: true});
+const made = certificate.create({
+    subject: {CN: "files.test", O: "Example"},
+    altNames: ["files.test"],
+    issuer: ca,
+});
+
+//  save: leaf and chain as PEM; with the key the file is made owner-only (0600)
+made.save(`${dir}/cert.pem`);
+await made.saveAsync(`${dir}/full.pem`, {privateKey: true});
+const {permissions} = fs.status(`${dir}/full.pem`);
+console.log(`full.pem mode 0${permissions.toString(8)}`);
+
+//  load: one file with everything, or the key from a second file
+const full = certificate.load(`${dir}/full.pem`);
+console.log(`full.pem: ${full.subject}, key: ${full.hasPrivateKey}, chain: ${full.chain.length}`);
+
+const pemText = made.toPEM({privateKey: true});
+const [keyPem] = pemText.match(/-----BEGIN PRIVATE KEY-----[^]*?-----END PRIVATE KEY-----\n/);
+const keyOnly = new file(`${dir}/key.pem`, "wb");
+keyOnly.write(keyPem);
+keyOnly.close();
+const pair = await certificate.loadAsync(`${dir}/cert.pem`, {keyFile: `${dir}/key.pem`});
+console.log(`cert.pem + key.pem: key ${pair.hasPrivateKey}, same: ${pair.fingerprint === made.fingerprint}`);
+
+//  PKCS#12 and DER in memory; from() tells the formats apart
+const p12 = made.toPKCS12({password: "secret"});
+const fromP12 = certificate.from(p12, {password: "secret"});
+console.log(`PKCS#12: ${p12.byteLength} bytes, key ${fromP12.hasPrivateKey}, chain ${fromP12.chain.length}`);
+const fromDer = certificate.from(made.toDER());
+console.log(`DER: ${fromDer.subject}, key ${fromDer.hasPrivateKey}`);
+try {
+    certificate.from(p12, {password: "wrong"});
+} catch (e) {
+    console.log(`wrong password: ${e.message}`);
+}
+
+//  a trust bundle: every certificate in it, on its own
+const bundleFile = new file(`${dir}/bundle.pem`, "wb");
+bundleFile.write(ca.toPEM() + made.toPEM());
+bundleFile.close();
+const bundle = certificate.loadAll(`${dir}/bundle.pem`);
+console.log(`bundle: ${bundle.map(c =&gt; c.subject).join(" | ")}`);
+
+//  every property
+const c = full;
+console.log({
+    subject: c.subject,
+    subjectFields: c.subjectFields,
+    issuer: c.issuer,
+    issuerFields: c.issuerFields,
+    serialNumber: c.serialNumber,
+    notBefore: c.notBefore,
+    notAfter: c.notAfter,
+    altNames: c.altNames,
+    isCA: c.isCA,
+    pathLength: c.pathLength,
+    keyUsage: c.keyUsage,
+    extKeyUsage: c.extKeyUsage,
+    selfSigned: c.selfSigned,
+    fingerprint: c.fingerprint,
+    publicKey: {type: c.publicKey.type, namedCurve: c.publicKey.namedCurve, bits: c.publicKey.bits},
+    hasPrivateKey: c.hasPrivateKey,
+    chain: c.chain.map(x =&gt; x.subject),
+});
+
+//  the public key goes on to Web Crypto
+const ecdsa = {name: "ECDSA", namedCurve: "P-256"};
+const spki = await crypto.subtle.importKey("spki", c.publicKey.spki, ecdsa, true, ["verify"]);
+console.log(`Web Crypto key: ${spki.type} ${spki.algorithm.name}`);
+
+fs.removeAll(dir);
+</code></pre>
+<footer>voda &mdash; certificate_load.voda</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

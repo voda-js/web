@@ -1,0 +1,89 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  stream: live video over the network, both ends in this script on
+//  loopback - an output that serves HTTP to a reader, a receiver that waits
+//  for a TCP sender, and a timeout. The same calls push to an RTMP server
+//  (new output("rtmp://host/app/key", {format: "flv"})) or play a camera
+//  (new input("rtsp://camera/stream")).
+//
+import {ffmpeg, input, output} from "FFmpeg.plugin";
+
+const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+const width = 320, height = 180;
+//  below 32768: Linux gives the ports from there on to outgoing connections
+const port = 20000 + Math.floor(Math.random() * 12000);
+
+//  makes grey frames, 25 a second, each brighter than the last
+function frames (count)
+{
+    const res = [];
+    for (let i = 0; i < count; ++i) {
+        const pixels = new Uint8Array(width * height * 3 / 2).fill(40 + i * 4);
+        res.push(ffmpeg.video_sample({format: "i420", width, height, time: i * 40000, duration: 40000}, pixels));
+    }
+    return res;
+}
+
+//  1. an HTTP server: the output waits for a client, then streams MPEG-TS to it
+{
+    const enc = ffmpeg.video_encoder({codec: "h264", width, height, bitrate: 300_000, realtime: true});
+    const url = `http://127.0.0.1:${port}/live.ts`;
+    const server = new output(url, {format: "mpegts", options: {listen: 1}, timeout: 5000});
+    server.add_stream(enc);
+    const serving = (async () => {
+        for (const frame of frames(50)) {
+            for (const packet of await enc.encodeAsync(frame)) {
+                await server.writeAsync(packet, 0);     //  the first waits for the client
+            }
+        }
+        await server.closeAsync();
+    })();
+    await sleep(100);
+
+    //  openAsync, not new input(url): a constructor opens on this script's
+    //  thread, which also feeds the server
+    const client = new input();
+    await client.openAsync(url, {timeout: 5000});
+    const s = client.streams[0];
+    console.log(`http: ${client.format}, ${s.codec} ${s.width}x${s.height}`);
+    const dec = client.decoder(0, {threads: 1});
+    let shown = 0;
+    for (let p; null !== (p = await client.readAsync());) {
+        shown += dec.decode(p.packet).length;
+    }
+    shown += dec.flush().length;
+    await serving;
+    console.log(`http: ${shown} frames received`);
+}
+
+//  2. a receiver that waits for a sender to connect over TCP
+{
+    const receiver = new input();
+    const opened = receiver.openAsync(`tcp://127.0.0.1:${port + 1}?listen=1`, {timeout: 5000});
+    await sleep(100);
+    const enc = ffmpeg.video_encoder({codec: "h264", width, height, realtime: true});
+    const sender = new output(`tcp://127.0.0.1:${port + 1}`, {format: "mpegts"});
+    sender.add_stream(enc);
+    for (const frame of frames(25)) {
+        for (const packet of enc.encode(frame)) {
+            sender.write(packet, 0);
+        }
+    }
+    sender.close();
+    await opened;
+    let packets = 0;
+    while (null !== await receiver.readAsync()) {
+        ++packets;
+    }
+    console.log(`tcp: the receiver got ${packets} packets`);
+}
+
+//  3. nobody sends: the timeout ends the wait
+try {
+    new input(`tcp://127.0.0.1:${port + 2}?listen=1`, {format: "mpegts", timeout: 300});
+} catch (e) {
+    console.log(`timeout: ${e.message}`);
+}

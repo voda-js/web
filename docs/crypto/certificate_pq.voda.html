@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; certificate_pq.voda</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap viewer">
+<header>
+    <h1>certificate_pq.voda</h1>
+    <p class="spec">
+        <a href="index.html">&larr; API page</a> &middot;
+        <a href="certificate_pq.voda">raw script</a> &middot;
+        drag the bottom-right corner of the listing to resize it
+    </p>
+</header>
+<pre class="source"><code class="language-voda">#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  Post-quantum certificates - an ML-DSA CA and server certificate that an
+//  HTTPS server and client use, and an ML-KEM certificate that lets anyone who
+//  trusts the CA send its holder a key.
+//
+//      voda docs/crypto/certificate_pq.voda
+//
+import {certificate} from "voda:crypto";
+import {client, server} from "voda:net:https";
+
+const subtle = crypto.subtle;
+const signing = name =&gt; subtle.generateKey(name, false, ["sign", "verify"]);
+
+//  an ML-DSA-87 root and an ML-DSA-65 server certificate it signs
+const root = certificate.create({
+    subject: {CN: "Example PQ Root"},
+    ca: true,
+    days: 3650,
+    key: await signing("ML-DSA-87"),
+});
+const leaf = certificate.create({
+    subject: {CN: "localhost"},
+    altNames: ["localhost", "127.0.0.1"],
+    issuer: root,
+    key: await signing("ML-DSA-65"),
+    days: 30,
+});
+console.log(`root ${root.subject}: ${root.publicKey.type}`);
+const checked = leaf.verify({ca: root, hostname: "localhost"});
+console.log(`leaf ${leaf.subject}: ${leaf.publicKey.type}, valid: ${checked.valid}`);
+
+//  TLS 1.3 with an ML-DSA signature and X25519MLKEM768 key exchange
+const listener = new server({cert: leaf, timeout: 5000});
+const port = listener.listen(0, "127.0.0.1");
+const served = (async () =&gt; {
+    const peer = await listener.acceptAsync();
+    await peer.readAsync();
+    await peer.respondAsync(200, {hello: "authenticated with ML-DSA"});
+    await peer.closeAsync();
+})();
+const https = new client({ca: root, timeout: 5000});
+const response = await https.requestAsync(`https://localhost:${port}/`);
+console.log(`HTTPS ${response.status}: ${JSON.stringify(response.json)}`);
+await served;
+listener.close();
+
+//  an ML-KEM certificate: the CA vouches for the key, the holder keeps the private half
+const kem = await subtle.generateKey("ML-KEM-768", false, ["encapsulateKey", "decapsulateKey"]);
+const mailbox = certificate.create({subject: {CN: "mailbox.example"}, issuer: root, key: kem});
+console.log(`mailbox ${mailbox.publicKey.type}, keyUsage ${mailbox.keyUsage}`);
+
+//  a sender checks the certificate, then encapsulates a key to it
+if (!mailbox.verify({ca: root}).valid) throw Error("untrusted mailbox");
+const to = await subtle.importKey("spki", mailbox.publicKey.spki, "ML-KEM-768", false, ["encapsulateKey"]);
+const {sharedKey, ciphertext} = await subtle.encapsulateKey("ML-KEM-768", to, "AES-GCM", false, ["encrypt"]);
+const iv = crypto.getRandomValues(new Uint8Array(12));
+const message = new TextEncoder().encode("hello, post-quantum mailbox");
+const sealed = await subtle.encrypt({name: "AES-GCM", iv}, sharedKey, message);
+
+//  the holder decapsulates with the private key it made the certificate with
+const key = await subtle.decapsulateKey("ML-KEM-768", kem.privateKey, ciphertext, "AES-GCM", false, ["decrypt"]);
+const opened = await subtle.decrypt({name: "AES-GCM", iv}, key, sealed);
+console.log(`holder reads: "${new TextDecoder().decode(opened)}"`);
+</code></pre>
+<footer>voda &mdash; certificate_pq.voda</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

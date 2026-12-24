@@ -1,0 +1,18 @@
+#!/usr/bin/env voda
+//
+//  (c) 2025 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  a local module: import it from modules.voda by its file name.
+//
+export const language = "javascript";
+
+export function greet (name)
+{
+    return `hello ${name}`;
+}
+
+export function farewell (name)
+{
+    return `bye ${name}`;
+}

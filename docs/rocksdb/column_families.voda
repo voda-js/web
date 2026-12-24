@@ -1,0 +1,48 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  rocksdb - column families: separate key spaces in one database.
+//
+import {rocksdb, iterator, listColumnFamilies, destroy} from "rocksdb.plugin";
+import * as fs from "voda:fs";
+
+const dir = fs.tempDirectoryPath().toString() + "/voda-rocksdb-families-" + Date.now();
+fs.removeAll(dir);
+
+//  families named on open are created; existing ones are always reopened
+const db = new rocksdb(dir, {columnFamilies: ["users", "posts"]});
+console.log("families:", db.columnFamilies.join(", "));
+
+db.put("1", {name: "ann"}, {columnFamily: "users"});
+db.put("1", {title: "hello"}, {columnFamily: "posts"});
+db.put("1", "default family");
+
+console.log("users/1:", JSON.stringify(db.get("1", {columnFamily: "users"})));
+console.log("posts/1:", JSON.stringify(db.get("1", {columnFamily: "posts"})));
+console.log("default/1:", db.get("1"));
+
+//  one atomic batch across families
+db.batch([
+    {type: "put", key: "2", value: {name: "bob"}, columnFamily: "users"},
+    {type: "put", key: "2", value: {title: "world"}, columnFamily: "posts"},
+]);
+
+const it = new iterator(db, {columnFamily: "users"});
+for (let ok = it.seekToFirst(); ok; ok = it.next()) {
+    console.log("user", it.key, "=", JSON.stringify(it.value));
+}
+it.close();
+
+//  create and drop at run time
+db.createColumnFamily("tags", {compression: "none"});
+db.put("js", 1, {columnFamily: "tags"});
+db.dropColumnFamily("tags");
+console.log("after drop:", db.columnFamilies.join(", "));
+
+db.close();
+console.log("on disk:", listColumnFamilies(dir).join(", "));
+
+destroy(dir);
+fs.removeAll(dir);

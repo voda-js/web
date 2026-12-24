@@ -1,0 +1,65 @@
+#!/usr/bin/env voda
+//
+//  (c) 2025 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  setTimeout / setInterval / setImmediate - node.js compatible timers.
+//
+//      voda examples/global/timers.voda
+//
+
+const t0 = Date.now();
+const elapsed = () => `${Date.now() - t0}ms`;
+
+//  the callback gets the extra arguments, 'this' is the Timeout object
+setTimeout((name, n) => console.log(`[${elapsed()}] hello ${name} #${n}`), 10, "voda", 1);
+
+//  clear by object or by id
+const never = setTimeout(() => console.log("never"), 50);
+clearTimeout(+never);
+
+//  a repeating timer, cleared from its own callback
+let ticks = 0;
+const ticker = setInterval((label) => {
+    console.log(`[${elapsed()}] ${label} #${++ticks}`);
+    if (ticks === 3) {
+        clearInterval(ticker);
+    }
+}, 15, "tick");
+
+//  an unref'd timer does not keep the script alive
+setTimeout(() => console.log("never - unref'd"), 10_000).unref();
+
+//  setImmediate runs after the current code, before timers
+setImmediate((what) => console.log(`[${elapsed()}] ${what}`), "immediate");
+console.log(`[${elapsed()}] synchronous`);
+
+//  'using' clears the timer at the end of the block (Symbol.dispose)
+{
+    using timer = setTimeout(() => console.log("never - disposed"), 20);
+    console.log(`[${elapsed()}] timer ${+timer} is disposed on block exit`);
+}
+
+//  promisified timers - "timers/promises", as in node.js
+import {setTimeout as sleep, setInterval as every, scheduler} from "timers/promises";
+
+const value = await sleep(20, "awake");
+console.log(`[${elapsed()}] ${value}`);
+
+let beats = 0;
+for await (const beat of every(10, "beat")) {
+    console.log(`[${elapsed()}] ${beat} #${++beats}`);
+    if (beats === 2) {
+        break; //  breaking the loop clears the interval
+    }
+}
+
+await scheduler.yield();
+await scheduler.wait(5);
+
+//  Async disposal closes the interval even when you call next() directly.
+{
+    await using ticker = every(5, Promise.resolve("next beat"));
+    const {value} = await ticker.next();
+    console.log(`[${elapsed()}] ${value}`);
+}

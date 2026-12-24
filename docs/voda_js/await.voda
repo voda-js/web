@@ -1,0 +1,39 @@
+#!/usr/bin/env voda
+//
+//  (c) 2025 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  await - the script body is a coroutine, so top-level await just works.
+//
+//      voda examples/voda_js/await.voda
+//
+
+const sleep = (ms, value) => new Promise((resolve) => setTimeout(() => resolve(value), ms));
+
+console.log("before");
+
+//  wait for a timer
+const value = await sleep(20, "timer done");
+
+console.log(value);
+
+//  wait for several things at once
+const results = await Promise.all([
+    sleep(10, "first"),
+    sleep(30, "second"),
+    Promise.resolve("third"),
+]);
+
+console.log(`all: ${results.join(", ")}`);
+
+//  wait in a loop, one step at a time
+for (let i = 1; i <= 3; ++i) {
+    console.log(await sleep(5, `step ${i}`));
+}
+
+//  a rejected promise can be caught with try/catch
+try {
+    await Promise.reject(new Error("rejected"));
+} catch (error) {
+    console.log(`caught: ${error.message}`);
+}

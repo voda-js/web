@@ -1,0 +1,30 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  FFmpeg's own frames: a gradient drawn into a video frame, a tone into an
+//  audio frame, then the video frame handed to media.plugin's libyuv.
+//
+//    VODA_FFMPEG_DIR=/path/to/ffmpeg/lib voda samples.voda
+//
+import {ffmpeg} from "FFmpeg.plugin";
+import {libyuv} from "media.plugin";
+
+//  a 64x32 gray gradient, packed (the layout of libyuv.buffer())
+const width = 64, height = 32;
+const pixels = new Uint8Array(width * height).map((_, i) => (i % width) * 4);
+const frame = ffmpeg.video_sample({format: "gray8", width, height, time: 0, duration: 40000}, pixels);
+console.log(`${frame.name}: ${frame.format} ${frame.width}x${frame.height}, line ${frame.plane(0).stride} bytes`);
+
+//  10 ms of a 440 Hz tone, f32 mono
+const rate = 48000, frames = rate / 100;
+const tone = new Float32Array(frames).map((_, i) => 0.5 * Math.sin(2 * Math.PI * 440 * i / rate));
+const sound = ffmpeg.audio_sample({format: "f32", rate, channels: 1, layout: 4}, frames, tone);
+console.log(`${sound.name}: ${sound.frames} frames ${sound.format} ${sound.rate} Hz`);
+
+//  media.plugin works on FFmpeg's frame as on its own
+const rgba = libyuv.convert(frame, {format: "abgr"});
+const scaled = libyuv.scale(rgba, 32, 16);
+console.log(`libyuv: ${rgba.format} ${rgba.width}x${rgba.height} -> ${scaled.width}x${scaled.height}`);
+console.log(`first pixel ${new Uint8Array(scaled.plane(0).data).slice(0, 4)}`);

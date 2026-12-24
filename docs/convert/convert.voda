@@ -1,0 +1,49 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  convert - one object to bytes in every format and back, a decode from a
+//  typed array, and the errors of bad input.
+//
+import {json, cbor, msgpack, bson, ubjson, bjdata} from "voda:convert";
+
+const order = {
+    id: 1042,
+    customer: "Ada",
+    paid: true,
+    total: 99.5,
+    items: [{sku: "A-1", qty: 2}, {sku: "B-7", qty: 1}],
+    note: null,
+};
+
+//  the same object in every format: the size, and the value read back
+for (const [name, format] of Object.entries({json, cbor, msgpack, bson, ubjson, bjdata})) {
+    const bytes = format.encode(order);
+    const back = format.decode(bytes);
+    console.info(`${name}: ${bytes.byteLength} bytes, customer ${back.customer}, ${back.items.length} items`);
+}
+
+//  JSON text: the bytes are UTF-8
+const utf8 = json.encode({city: "София"});
+console.info(new TextDecoder().decode(utf8));
+
+//  decode() also reads a typed array, here part of a larger buffer
+const packed = new Uint8Array(cbor.encode([1, 2, 3]));
+const framed = new Uint8Array(packed.length + 2);
+framed.set(packed, 1);
+console.info(cbor.decode(framed.subarray(1, 1 + packed.length)));
+
+//  bad input throws
+const mistakes = [
+    () => cbor.encode("text"),                          //  not an object or array
+    () => bson.encode([1, 2]),                          //  BSON holds objects only
+    () => msgpack.decode(new Uint8Array([0xc1])),       //  a byte MessagePack never uses
+];
+for (const bad of mistakes) {
+    try {
+        bad();
+    } catch (e) {
+        console.info(`error: ${e.message}`);
+    }
+}

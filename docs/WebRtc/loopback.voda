@@ -1,0 +1,116 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  loopback - two WebRTC peers in one script: "a" sends a second of video
+//  and audio and a few data channel messages, "b" receives them. The
+//  offer, the answer and the candidates go straight from one peer to the
+//  other here; between two programs they travel over any signaling
+//  channel (see signaling.voda).
+//
+//      voda loopback.voda
+//
+import {peer} from "WebRtc.plugin";
+import {libyuv, audio_sample} from "media.plugin";
+import {setTimeout as sleep} from "timers/promises";
+
+const a = new peer();
+const b = new peer();
+
+//  what a sends
+const video = a.add_video({codecs: ["vp8"]});
+const audio = a.add_audio();
+const chat = a.data_channel("chat");
+
+//  offer / answer
+b.set_remote(a.offer());
+a.set_remote(b.answer());
+
+//  each peer's candidates to the other; b's remote tracks and channel
+const remote = {};
+//  the events of one peer: its candidates go to the other peer, what it receives to `remote`
+async function watch (name, from, to)
+{
+    for (let ev; null !== (ev = await from.eventAsync());) {
+        if ("candidate" === ev.type) {
+            to.add_candidate(ev.candidate);
+        } else if ("track" === ev.type) {
+            remote[ev.kind] = ev.track;
+        } else if ("data_channel" === ev.type) {
+            remote.chat = ev.channel;
+        } else if ("state" === ev.type) {
+            console.log(`${name}: ${ev.state}`);
+        }
+    }
+}
+const events = [watch("a", a, b), watch("b", b, a)];
+
+//  the data channel. Async forms: this script also runs the candidate
+//  exchange above, which a sync wait (chat.ready()) would hold up
+await chat.readyAsync();
+chat.send("hello from a");
+chat.send(new Uint8Array([1, 2, 3]));
+while (!remote.chat) {
+    await sleep(10);
+}
+console.log("b got:", await remote.chat.readAsync());
+const bytes = await remote.chat.readAsync();
+console.log("b got bytes:", [...new Uint8Array(bytes)]);
+
+//  a second of video (30 fps) and audio (10 ms pieces of a 440 Hz tone)
+const W = 320, H = 240;
+//  a moving picture, 30 times a second
+async function send_video ()
+{
+    for (let i = 0; i < 30; ++i) {
+        const yuv = new Uint8Array(W * H * 3 / 2).fill(128);    //  chroma 128: no color
+        yuv.fill(16 + (i * 8) % 220, 0, W * H);                 //  luma: brighter each frame
+        video.write(libyuv.frame({format: "i420", width: W, height: H}, yuv));
+        await sleep(33);
+    }
+}
+
+//  a tone, 10 ms at a time
+async function send_audio ()
+{
+    let t = 0;      //  runs on over the pieces, so the tone has no clicks
+    for (let i = 0; i < 100; ++i) {
+        const pcm = new Int16Array(480).map(() => {
+            const seconds = t++ / 48000;
+            return Math.round(8000 * Math.sin(2 * Math.PI * 440 * seconds));
+        });
+        audio.write(audio_sample({format: "s16", rate: 48000, channels: 1}, pcm.buffer));
+        await sleep(10);
+    }
+}
+
+//  what b receives
+const received = {video: 0, audio: 0};
+const describe = {
+    video: s => `${s.width}x${s.height} ${s.format}`,
+    audio: s => `${s.rate} Hz, ${s.channels} channels, ${s.frames} frames`,
+};
+//  counts what arrives on the track of that kind
+async function receive (kind)
+{
+    while (!remote[kind]) {
+        await sleep(10);
+    }
+    for (let s; null !== (s = await remote[kind].readAsync());) {
+        if (0 === received[kind]++) {
+            console.log(`b: first ${kind} sample`, describe[kind](s));
+        }
+    }
+}
+const reads = [receive("video"), receive("audio")];
+
+await Promise.all([send_video(), send_audio()]);
+await sleep(300);
+const stats = await a.statsAsync();
+const sent = Object.values(stats).find(s => "outbound-rtp" === s.type && "video" === s.kind);
+console.log(`a sent ${sent.framesEncoded} frames with ${sent.encoderImplementation}`);
+a.close();
+b.close();
+await Promise.all([...events, ...reads]);
+console.log(`b received ${received.video} video frames and ${received.audio} audio pieces`);

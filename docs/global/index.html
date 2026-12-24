@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; global</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap">
+<header>
+    <h1>global</h1>
+    <p class="spec">always-loaded globals</p>
+    <p class="lead">
+        The <code>console</code> global, Node.js-compatible timers, URL, text encoding, and Base64 APIs.
+    </p>
+</header>
+
+<h2>console</h2>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>log</code>, <code>info</code>, <code>debug</code></td><td>write a line to stdout, or to the host as an event (<code>voda_options.console_events</code>)</td></tr>
+        <tr><td><code>warn</code>, <code>error</code></td><td>write a line to stderr, or to the host as an event</td></tr>
+        <tr><td><code>log("%s %d %j %%", ...)</code></td><td>printf placeholders: string, integer, JSON, literal percent</td></tr>
+        <tr><td><code>assert(condition, message)</code></td><td>prints only when the condition is false</td></tr>
+        <tr><td><code>count(label)</code>, <code>countReset(label)</code></td><td>per-label counter</td></tr>
+        <tr><td><code>group(label)</code>, <code>groupEnd()</code></td><td>indented groups</td></tr>
+        <tr><td><code>table(value)</code></td><td>tabular output</td></tr>
+        <tr><td><code>time(label)</code>, <code>timeEnd(label)</code></td><td>measure a block</td></tr>
+        <tr><td><code>dir(value)</code></td><td>inspect a value</td></tr>
+    </tbody>
+</table>
+
+<h2>timers</h2>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>setTimeout(cb, ms, ...args)</code></td><td>returns a <code>Timeout</code>; extra arguments are passed to <code>cb</code></td></tr>
+        <tr><td><code>clearTimeout(timeout)</code></td><td>cancel</td></tr>
+        <tr><td><code>setInterval(cb, ms, ...args)</code>, <code>clearInterval(interval)</code></td><td>repeat / cancel</td></tr>
+        <tr><td><code>setImmediate(cb, ...args)</code>, <code>clearImmediate(immediate)</code></td><td>run after the current job</td></tr>
+        <tr><td><code>.refresh()</code>, <code>.unref()</code></td><td>restart the timer / do not keep the loop alive</td></tr>
+        <tr><td><code>Symbol.dispose</code></td><td>works with <code>using</code></td></tr>
+    </tbody>
+</table>
+
+<h3>timers/promises</h3>
+<p>Import the following functions from <code>timers/promises</code> or
+<code>node:timers/promises</code>, or use the module's default export.
+They are also available as
+<code>timers.promises</code> from <code>timers</code> and <code>node:timers</code>.</p>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>setTimeout([delay[, value[, options]]])</code></td><td>Resolves with <code>value</code> after the delay.</td></tr>
+        <tr><td><code>setImmediate([value[, options]])</code></td><td>Resolves with <code>value</code> on the next I/O turn.</td></tr>
+        <tr><td><code>setInterval([delay[, value[, options]]])</code></td><td>Returns a native async iterator. The first <code>next()</code> starts the interval. Ticks are buffered while the consumer is busy, and a promised <code>value</code> is awaited for each tick.</td></tr>
+        <tr><td><code>scheduler.wait([delay[, options]])</code>, <code>scheduler.yield()</code></td><td>Wait like <code>setTimeout</code> and <code>setImmediate</code>, respectively, with an <code>undefined</code> result.</td></tr>
+    </tbody>
+</table>
+<p>Delays are in milliseconds. A missing delay or one outside 1 to 2,147,483,647
+milliseconds (including <code>NaN</code>) uses 1 millisecond. The default
+<code>value</code> is <code>undefined</code>.</p>
+<p>Options are <code>{ref: true, signal: undefined}</code> by default. With
+<code>ref: false</code>, the timer can fire while the script is running but does
+not keep it running. A signal must provide a boolean <code>aborted</code> and
+<code>addEventListener</code> and <code>removeEventListener</code> methods.
+Aborting cancels the timer and
+rejects with an <code>AbortError</code> with code <code>ABORT_ERR</code> and
+<code>cause</code> set to the signal's optional <code>reason</code>. Invalid options reject with a
+<code>TypeError</code> with code <code>ERR_INVALID_ARG_TYPE</code>. For
+intervals, validation and errors are delivered through <code>next()</code>.</p>
+<p>Interval requests (<code>next()</code>, <code>return([value])</code>,
+and <code>throw(reason)</code>) run in call order. Breaking a <code>for await</code>
+loop, calling <code>return()</code>, or disposing with <code>await using</code>
+clears the interval. The iterator supports <code>Symbol.asyncIterator</code>
+and <code>Symbol.asyncDispose</code>.</p>
+
+<h2>queueMicrotask</h2>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>queueMicrotask(callback)</code></td><td>Run <code>callback</code> as a promise job: after the current code, in FIFO order with <code>Promise</code> reactions and <code>post()</code>. No arguments are passed, <code>this</code> is <code>undefined</code>, and the return value is ignored. Returns <code>undefined</code>; a non-function throws <code>TypeError</code>.</td></tr>
+    </tbody>
+</table>
+<p class="note">A callback that throws is an uncaught exception: the script fails with it and the jobs queued behind it do not run. Timers and I/O run after the microtask queue is empty.</p>
+
+<h2>structuredClone</h2>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>structuredClone(value[, options])</code></td><td>Deep copy of <code>value</code>. Cycles and repeated references keep their identity; own enumerable string-keyed properties are copied as data properties. Supports primitives, plain objects and arrays (holes preserved), <code>Date</code>, <code>RegExp</code>, <code>Map</code>, <code>Set</code>, <code>Error</code> (name, message and stack), boxed primitives, <code>ArrayBuffer</code> (including resizable), typed arrays and <code>DataView</code>.</td></tr>
+        <tr><td>voda objects</td><td>Buffers, packets and samples (<code>media.plugin</code> and other plugins) are kept by reference: the clone is a new object for the same native object, one per native object however many JS objects hold it. A writable one throws unless it is in <code>options.transfer</code>. A connection (<code>voda:net</code>) has one owner and always throws, transferred or not; send it to a task instead.</td></tr>
+        <tr><td><code>options.transfer</code></td><td>An iterable of <code>ArrayBuffer</code>s and voda objects to transfer instead of copy, applied only after the clone succeeds: each buffer is detached, and each voda object is taken out of its JS object, whose members then throw a <code>TypeError</code>. What is listed but not in the value is given up all the same. A failed clone leaves everything listed as it was.</td></tr>
+    </tbody>
+</table>
+<p class="note">Functions, symbols, promises, weak collections, proxies, <code>SharedArrayBuffer</code> and native handles are not serializable and throw an <code>Error</code> named <code>DataCloneError</code>. The runtime does not provide <code>DOMException</code>. A graph nested deeper than 1000 objects is rejected with the same error. <code>options</code> must be an object or <code>null</code>; <code>options.transfer</code> must be iterable; an object listed twice, or one that is neither an <code>ArrayBuffer</code> nor a voda object, throws a <code>DataCloneError</code>.</p>
+
+<h2>Web Crypto</h2>
+<p><code>crypto</code>, <code>Crypto</code>, <code>SubtleCrypto</code> and <code>CryptoKey</code>
+are available without imports. See the <a href="../crypto/index.html#web-crypto">Web Crypto API reference</a>.</p>
+
+<h2>Base64</h2>
+<p><code>atob</code> and <code>btoa</code> are available on <code>globalThis</code> without imports.</p>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>atob(data)</code></td><td>Decode standard Base64 to a string with one code unit (0&ndash;255) per byte. Ignores ASCII space, tab, LF, FF, and CR, and accepts correctly formed input with omitted padding.</td></tr>
+        <tr><td><code>btoa(data)</code></td><td>Encode each string code unit as one byte and return padded standard Base64. The input must fit in Latin-1.</td></tr>
+    </tbody>
+</table>
+<p>Both functions convert the first argument to a string; omitting it or supplying a
+<code>Symbol</code> throws a <code>TypeError</code>. Malformed Base64 (including the URL-safe
+alphabet) and characters outside Latin-1 in <code>btoa</code> throw an <code>Error</code>
+named <code>InvalidCharacterError</code>. The runtime does not provide <code>DOMException</code>.</p>
+
+<h2 id="url">URL and URLSearchParams</h2>
+<p>Both constructors are available on <code>globalThis</code> without imports.</p>
+<table>
+    <thead><tr><th>URL API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new URL(input[, base])</code></td><td>Parse an absolute URL or resolve a relative URL against an absolute base. Invalid input or base throws <code>TypeError</code>.</td></tr>
+        <tr><td><code>URL.parse(input[, base])</code>, <code>URL.canParse(input[, base])</code></td><td>Return a URL or <code>null</code>, or report whether parsing would succeed, respectively. Missing required arguments and failed string conversions still throw.</td></tr>
+        <tr><td><code>href</code>, <code>toString()</code>, <code>toJSON()</code></td><td>Return the serialized URL. Assign an absolute URL to <code>href</code> to replace it; invalid input throws <code>TypeError</code>.</td></tr>
+        <tr><td><code>origin</code></td><td>Read-only scheme, host, and optional non-default port for HTTP, HTTPS, WS, WSS, and FTP; the string <code>"null"</code> for other schemes.</td></tr>
+        <tr><td><code>protocol</code>, <code>username</code>, <code>password</code>, <code>host</code>, <code>hostname</code>, <code>port</code>, <code>pathname</code></td><td>Read and assign individual components. <code>protocol</code> includes the colon; <code>host</code> includes the port if present. Ports are numeric (0&ndash;65535); default ports are omitted. Invalid scheme, host, and port assignments are ignored. Credentials and ports require an applicable host; opaque paths are read-only.</td></tr>
+        <tr><td><code>search</code>, <code>hash</code></td><td>Read or assign the query and fragment. A leading <code>?</code> or <code>#</code> is optional on assignment. Assign <code>""</code> to remove the component; a bare delimiter can be present in <code>href</code> while the getter returns <code>""</code>.</td></tr>
+        <tr><td><code>searchParams</code></td><td>Read-only, same <code>URLSearchParams</code> object on every access. Changing <code>search</code> or <code>href</code> refreshes its contents; mutating it updates the URL query.</td></tr>
+    </tbody>
+</table>
+<p class="note">URL parsing and relative resolution follow Boost.URL's RFC 3986 rules.
+As browsers do, the parser percent-encodes what the userinfo, path, query and fragment
+cannot hold as written &mdash; spaces, quotes, <code>&lt;</code> <code>&gt;</code>, non-ASCII
+text as UTF-8 &mdash; in the input and the base: <code>new URL("./a b.voda", base)</code> works.
+It also encodes <code>| [ ] \ ^ { }</code> and a second <code>#</code>, which browsers keep, and a
+bare <code>%</code> as <code>%25</code>; an escape such as <code>%20</code> stays. Use ASCII
+(or already converted Punycode) hostnames. The parser does not perform browser-specific recovery for
+backslashes, alternate IPv4 numbers, or Windows file paths. Component serialization can
+normalize percent escapes differently from browsers. There is no object URL registry.</p>
+
+<table>
+    <thead><tr><th>URLSearchParams API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new URLSearchParams([init])</code></td><td>Start empty, parse a query string (ignores one leading <code>?</code>), or copy an iterable of two-item pairs or an object record. Names and values are converted to strings and lone surrogates are replaced. Malformed pairs throw <code>TypeError</code>.</td></tr>
+        <tr><td><code>size</code>, <code>get(name)</code>, <code>getAll(name)</code></td><td>Read the number of pairs, the first matching value (or <code>null</code>), or all matching values in order.</td></tr>
+        <tr><td><code>has(name[, value])</code>, <code>delete(name[, value])</code></td><td>Check for or remove matches. A supplied value filters the matches; <code>undefined</code> is equivalent to omitting it.</td></tr>
+        <tr><td><code>append(name, value)</code>, <code>set(name, value)</code></td><td>Append a pair, or replace the first match and remove later duplicates. <code>set</code> appends if there is no match.</td></tr>
+        <tr><td><code>sort()</code></td><td>Sort names by UTF-16 code units, preserving the order of duplicate names.</td></tr>
+        <tr><td><code>entries()</code>, <code>keys()</code>, <code>values()</code>, <code>[Symbol.iterator]()</code></td><td>Iterate the live list. The default iterator yields <code>[name, value]</code> pairs. An iterator reads the list by position on every <code>next()</code>, so it sees pairs appended after it reached the end; it inherits <code>%IteratorPrototype%</code> (iterator helpers such as <code>map()</code> work) and reports <code>[object URLSearchParams Iterator]</code>.</td></tr>
+        <tr><td><code>forEach(callback[, thisArg])</code></td><td>Call <code>callback(value, name, params)</code> for each pair, with the supplied <code>thisArg</code>.</td></tr>
+        <tr><td><code>toString()</code></td><td>Serialize as a form-encoded query, without <code>?</code>. Spaces encode as <code>+</code>; malformed escapes are treated as literal text on input and malformed UTF-8 is replaced.</td></tr>
+    </tbody>
+</table>
+<p>Missing required arguments, a receiver that is not a <code>URL</code> or
+<code>URLSearchParams</code>, a <code>Symbol</code> argument, a non-iterable
+<code>[Symbol.iterator]</code>, and non-callable callbacks throw <code>TypeError</code>.
+An exception thrown by a <code>toString()</code>, a getter or an iterator of an argument
+propagates unchanged, and a failing sequence conversion closes the iterators it opened.
+Sorting or changing the params of a URL can change its query's encoding, for example
+from <code>%20</code> to <code>+</code>.</p>
+<p>Both classes are native and follow Web IDL: <code>URL.length</code> is 1,
+<code>URLSearchParams.length</code> is 0, calling either without <code>new</code> throws,
+both can be subclassed with <code>extends</code>, and <code>Object.prototype.toString()</code>
+reports <code>[object URL]</code> and <code>[object URLSearchParams]</code>.
+<code>URL.parse()</code> always returns a plain <code>URL</code>. A URL and its
+<code>searchParams</code> keep each other alive and are collected together.</p>
+
+<h2 id="text-encoding">TextEncoder and TextDecoder</h2>
+<p>Both UTF-8 constructors are available on <code>globalThis</code> without imports.</p>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new TextEncoder()</code>, <code>encoder.encoding</code></td><td>Create a UTF-8 encoder; the read-only encoding is <code>"utf-8"</code>.</td></tr>
+        <tr><td><code>encoder.encode([input])</code></td><td>Convert the input to a string and return UTF-8 bytes in a new <code>Uint8Array</code>. Missing or <code>undefined</code> input is the empty string. Lone surrogates encode as <code>U+FFFD</code>.</td></tr>
+        <tr><td><code>encoder.encodeInto(input, destination)</code></td><td>Write complete characters into a writable <code>Uint8Array</code>. Returns <code>{read, written}</code> in UTF-16 code units read and bytes written. A detached or out-of-bounds destination has no capacity. A non-<code>Uint8Array</code> or immutable destination throws <code>TypeError</code>.</td></tr>
+        <tr><td><code>new TextDecoder([label[, options]])</code></td><td>Accepts <code>utf-8</code> (default), <code>utf8</code>, <code>unicode-1-1-utf-8</code>, <code>unicode11utf8</code>, <code>unicode20utf8</code>, and <code>x-unicode20utf8</code>, ignoring ASCII case and surrounding ASCII whitespace. Other labels, including legacy encodings, throw <code>RangeError</code>.</td></tr>
+        <tr><td><code>decoder.encoding</code>, <code>decoder.fatal</code>, <code>decoder.ignoreBOM</code></td><td>Read-only encoding and options. <code>fatal: true</code> throws <code>TypeError</code> on malformed data instead of replacing it with <code>U+FFFD</code>. <code>ignoreBOM: true</code> returns the initial BOM as text rather than stripping it. Both flags default to <code>false</code>.</td></tr>
+        <tr><td><code>decoder.decode([input[, options]])</code></td><td>Read an <code>ArrayBuffer</code>, <code>SharedArrayBuffer</code>, typed array, or <code>DataView</code>. Missing, <code>undefined</code>, detached, and out-of-bounds input supply no bytes. Other input types throw <code>TypeError</code>. Use <code>{stream: true}</code> to retain an incomplete character across calls; call <code>decode()</code> to flush and reset.</td></tr>
+    </tbody>
+</table>
+<p>String arguments follow JavaScript string coercion. Decoder options must be objects,
+<code>null</code>, or <code>undefined</code>; other values throw <code>TypeError</code>.</p>
+
+<h2>Examples</h2>
+<table>
+    <thead><tr><th>Script</th><th>Shows</th></tr></thead>
+    <tbody>
+        <tr><td><a href="console.voda.html">console.voda</a></td><td>levels, printf placeholders, assert, count, group, table, time, dir</td></tr>
+        <tr><td><a href="timers.voda.html">timers.voda</a></td><td>setTimeout/setInterval/setImmediate, unref, <code>using</code>, timers/promises</td></tr>
+        <tr><td><a href="microtask.voda.html">microtask.voda</a></td><td>microtask ordering with promises and timers</td></tr>
+        <tr><td><a href="structured_clone.voda.html">structured_clone.voda</a></td><td>graph copy, built-ins, buffer transfer and errors</td></tr>
+        <tr><td><a href="structured_clone_objects.voda.html">structured_clone_objects.voda</a></td><td>voda objects by reference, transferred, and the connection refusal</td></tr>
+        <tr><td><a href="base64.voda.html">base64.voda</a></td><td>encode bytes and decode a Base64 string</td></tr>
+        <tr><td><a href="url.voda.html">url.voda</a></td><td>relative resolution and live query parameter edits</td></tr>
+        <tr><td><a href="text_encoding.voda.html">text_encoding.voda</a></td><td>UTF-8 encoding into a buffer and decoding a stream</td></tr>
+    </tbody>
+</table>
+
+<footer>voda &mdash; global documentation.</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

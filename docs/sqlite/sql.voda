@@ -1,0 +1,45 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  sqlite - SQL: exec, query, queryOne, parameters and a transaction.
+//
+import {sqlite, destroy} from "sqlite.plugin";
+import * as fs from "voda:fs";
+
+const path = fs.tempDirectoryPath().toString() + "/voda-sqlite-sql-" + Date.now();
+fs.removeAll(path);
+
+const db = new sqlite(path);
+
+//  exec runs every statement in order
+db.exec(`
+    CREATE TABLE people(id INTEGER PRIMARY KEY, name TEXT, age INTEGER, photo BLOB);
+    CREATE INDEX people_age ON people(age);
+`);
+
+//  positional parameters
+const inserted = db.exec("INSERT INTO people(name, age, photo) VALUES(?, ?, ?)",
+    ["Ada", 36, new Uint8Array([1, 2, 3]).buffer]);
+console.log("inserted:", inserted.changes, "rowid:", inserted.lastInsertRowid);
+
+//  named parameters - the : @ $ prefixes are interchangeable
+db.exec("INSERT INTO people(name, age) VALUES(:name, :age)", {name: "Grace", age: 45});
+db.exec("INSERT INTO people(name, age) VALUES(@name, @age)", {name: "Linus", age: 55});
+
+//  a transaction is ordinary SQL
+db.exec("BEGIN IMMEDIATE");
+db.exec("INSERT INTO people(name, age) VALUES(?, ?)", ["Margaret", 85]);
+db.exec("COMMIT");
+
+const rows = db.query("SELECT id, name, age FROM people ORDER BY age");
+console.log("rows:", rows.map(row => `${row.name} (${row.age})`).join(", "));
+
+const one = db.queryOne("SELECT name, photo FROM people WHERE id = :id", {id: 1});
+console.log("one:", one.name, new Uint8Array(one.photo).join(","));
+console.log("missing:", db.queryOne("SELECT name FROM people WHERE id = ?", [999]));
+
+db.close();
+destroy(path);
+fs.removeAll(path);

@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; WebRtc</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap">
+<header>
+    <h1>WebRtc</h1>
+    <p class="spec">plugin &mdash; import &hellip; from <code>"WebRtc.plugin"</code> &mdash; built with <code>VODA_BUILD_WEBRTC_PLUGIN</code>
+    (on by default) when the prebuilt WebRTC is found at <code>VODA_WEBRTC_DIR</code></p>
+    <p class="lead">WebRTC (M160) peer connections that send and receive voda samples, and data channels.
+    Video and audio go in and out as <code>video_sample</code> / <code>audio_sample</code> objects of any plugin
+    (media <code>libyuv</code>, FFmpeg, a microphone); the codecs are WebRTC's own, or those of a codec factory
+    such as <code>ffmpeg.codec_factory()</code>.</p>
+</header>
+
+<h2>A connection</h2>
+<p>WebRTC has no client and server: both ends are a <code>peer</code>. One makes the offer, the other answers it,
+and each sends its ICE candidates to the other. How the offer, the answer and the candidates travel
+(signaling) is up to the application &mdash; a WebSocket, HTTP, anything; see
+<a href="signaling.voda.html">signaling.voda</a>.</p>
+<pre><code class="language-js">import {peer} from "WebRtc.plugin";
+
+const pc = new peer({ice_servers: [{urls: "stun:stun.l.google.com:19302"}]});
+const video = pc.add_video();                    //  video.write(sample)
+const chat = pc.data_channel("chat");
+
+send_to_other_side(pc.offer());                  //  the offering side
+pc.set_remote(await answer_from_other_side());
+
+for (let ev; null !== (ev = await pc.eventAsync());) {
+    if ("candidate" === ev.type) send_to_other_side(ev.candidate);
+    if ("track" === ev.type) read_frames(ev.track);         //  what the other side sends
+}</code></pre>
+<p>The answering side does <code>pc.set_remote(offer)</code>, then sends <code>pc.answer()</code> back.
+Every call that waits has two forms: <code>name()</code> suspends the calling script until it is done, and
+<code>nameAsync()</code> returns a Promise.</p>
+
+<h2>peer</h2>
+<p><code>new peer(options?, codec_factory?)</code></p>
+<table>
+    <thead><tr><th>Option</th><th>Value</th></tr></thead>
+    <tbody>
+        <tr><td><code>ice_servers</code></td><td><code>[{urls, username?, credential?}]</code>: STUN and TURN servers; <code>urls</code> is a
+            string or an array of them (<code>"stun:host:3478"</code>, <code>"turn:host:3478?transport=udp"</code>). Default: none (host candidates only).</td></tr>
+        <tr><td><code>ice_transport_policy</code></td><td><code>"all"</code> (default) or <code>"relay"</code> (TURN only)</td></tr>
+        <tr><td><code>port_range</code></td><td><code>[min, max]</code>: the local UDP/TCP ports to use</td></tr>
+    </tbody>
+</table>
+<p><code>codec_factory</code> (optional) is an object that makes codecs on demand, for example
+<code>ffmpeg.codec_factory({...})</code>. The codecs it names are used and offered first; WebRTC's own
+codecs serve the rest. See <a href="#codecs">Codecs</a>.</p>
+<table>
+    <thead><tr><th>Member</th><th>Description</th></tr></thead>
+    <tbody>
+        <tr><td><code>add_video(options?)</code></td><td>a new <a href="#track">track</a> that sends video written to it. Options:
+            <code>id</code> (default <code>"video1"</code>, ...), <code>stream</code> (stream id, default <code>"voda"</code>),
+            <code>codecs</code> (the codecs to use, in order of preference: <code>["h264", "vp8"]</code>),
+            <code>max_bitrate</code> (bits per second).</td></tr>
+        <tr><td><code>add_audio(options?)</code></td><td>the same for audio (<code>codecs</code>: <code>"opus"</code>, <code>"g711_ulaw"</code>, <code>"g711_alaw"</code> ...).</td></tr>
+        <tr><td><code>data_channel(label, options?)</code></td><td>a new <a href="#data_channel">data_channel</a>. Options: <code>ordered</code>
+            (default true), <code>max_retransmits</code> or <code>max_packet_life_time</code> (ms) for unreliable delivery,
+            <code>protocol</code>, <code>negotiated</code> + <code>id</code> (both sides create it with the same id, no event).</td></tr>
+        <tr><td><code>offer()</code> / <code>offerAsync()</code></td><td>makes an offer and sets it as the local description:
+            <code>{type: "offer", sdp}</code>. Needs the <code>"stable"</code> signaling state.</td></tr>
+        <tr><td><code>answer()</code> / <code>answerAsync()</code></td><td>answers the remote offer: <code>{type: "answer", sdp}</code>.
+            Needs <code>set_remote(offer)</code> first.</td></tr>
+        <tr><td><code>set_remote(description)</code> / <code>set_remoteAsync()</code></td><td>the other side's offer or answer, <code>{type, sdp}</code>; true.</td></tr>
+        <tr><td><code>add_candidate(candidate)</code> / <code>add_candidateAsync()</code></td><td>a candidate of the other side, as its
+            <code>"candidate"</code> event gave it: <code>{candidate, sdp_mid, sdp_mline_index}</code> (a browser's
+            <code>sdpMid</code> / <code>sdpMLineIndex</code> work too). <code>null</code>: the end of candidates. true.</td></tr>
+        <tr><td><code>event()</code> / <code>eventAsync()</code></td><td>the next event, <code>null</code> once the peer is closed (see below). One wait at a time.</td></tr>
+        <tr><td><code>stats()</code> / <code>statsAsync()</code></td><td>WebRTC's statistics: an object of reports by id, each with its <code>type</code>
+            (<code>"outbound-rtp"</code>, <code>"inbound-rtp"</code>, <code>"codec"</code>, <code>"candidate-pair"</code> ...), as in the W3C stats spec.</td></tr>
+        <tr><td><code>close()</code></td><td>ends the connection: tracks and channels close, waiting reads and <code>event()</code> get <code>null</code>.
+            Also done when the peer is garbage collected.</td></tr>
+        <tr><td><code>state</code></td><td><code>"new"</code>, <code>"connecting"</code>, <code>"connected"</code>, <code>"disconnected"</code>, <code>"failed"</code>, <code>"closed"</code></td></tr>
+        <tr><td><code>ice_state</code></td><td><code>"new"</code>, <code>"checking"</code>, <code>"connected"</code>, <code>"completed"</code>, <code>"failed"</code>, <code>"disconnected"</code>, <code>"closed"</code></td></tr>
+        <tr><td><code>signaling_state</code></td><td><code>"stable"</code>, <code>"have-local-offer"</code>, <code>"have-remote-offer"</code>, ... <code>"closed"</code></td></tr>
+        <tr><td><code>gathering_state</code></td><td><code>"new"</code>, <code>"gathering"</code>, <code>"complete"</code></td></tr>
+        <tr><td><code>local_description</code>, <code>remote_description</code></td><td><code>{type, sdp}</code> or null</td></tr>
+        <tr><td><code>closed</code></td><td>true after <code>close()</code></td></tr>
+    </tbody>
+</table>
+
+<h3>Events</h3>
+<table>
+    <thead><tr><th><code>type</code></th><th>Fields</th></tr></thead>
+    <tbody>
+        <tr><td><code>"candidate"</code></td><td><code>candidate</code>: <code>{candidate, sdp_mid, sdp_mline_index}</code> to send to the other side's
+            <code>add_candidate()</code>; <code>null</code> once gathering is complete.</td></tr>
+        <tr><td><code>"state"</code></td><td><code>state</code>: the new connection state (as <code>peer.state</code>).</td></tr>
+        <tr><td><code>"track"</code></td><td><code>track</code>: a remote <a href="#track">track</a> to <code>read()</code>; <code>kind</code>, <code>id</code>, <code>streams</code>.</td></tr>
+        <tr><td><code>"data_channel"</code></td><td><code>channel</code>: a <a href="#data_channel">data_channel</a> the other side made; <code>label</code>.</td></tr>
+        <tr><td><code>"negotiation_needed"</code></td><td>tracks or channels were added (before or after an offer): make an offer to start, or a new one to renegotiate.</td></tr>
+    </tbody>
+</table>
+<p>Events queue up until they are read (at most 1024; the oldest go first).</p>
+
+<h2 id="track">track</h2>
+<p>A local track (from <code>add_video()</code> / <code>add_audio()</code>) sends what is written to it; a remote one
+(a <code>"track"</code> event) gives what the other side sent. <code>new track()</code> throws.</p>
+<table>
+    <thead><tr><th>Member</th><th>Description</th></tr></thead>
+    <tbody>
+        <tr><td><code>write(sample)</code></td><td>local: sends a sample at once. Video: any <code>video_sample</code>; i420 goes as it is,
+            other formats (nv12, i422, i444, i010, argb, abgr, bgra, rgba, rgb24, raw, yuy2, uyvy, nv21, gray8) are converted.
+            WebRTC scales frames down or drops them when the network or the CPU asks for less.
+            Audio: any <code>audio_sample</code> (u8, s16, s32, f32, f64, planar or not), 1..8 channels, a rate that is a multiple
+            of 100 (8000, 16000, 44100, 48000 ...); it is cut into 10 ms pieces and resampled for the codec.</td></tr>
+        <tr><td><code>read()</code> / <code>readAsync()</code></td><td>remote: the next sample &mdash; a <code>video_sample</code> (i420 or nv12) or an
+            <code>audio_sample</code> (s16, 10 ms), <code>null</code> when the track ended. Samples queue up while nobody reads
+            (8 video frames, 1 s of audio); then the oldest go, counted in <code>dropped</code>. One read at a time.</td></tr>
+        <tr><td><code>close()</code></td><td>local: stops sending; remote: ends the reads</td></tr>
+        <tr><td><code>kind</code></td><td><code>"video"</code> or <code>"audio"</code></td></tr>
+        <tr><td><code>id</code></td><td>the track id; a remote track has the id its sender gave it</td></tr>
+        <tr><td><code>remote</code></td><td>true for a track of the other side</td></tr>
+        <tr><td><code>enabled</code></td><td>settable; a disabled local track sends black frames / silence</td></tr>
+        <tr><td><code>dropped</code></td><td>remote samples dropped because nobody read them</td></tr>
+        <tr><td><code>closed</code></td><td>true after <code>close()</code> or the peer's</td></tr>
+    </tbody>
+</table>
+
+<h2 id="data_channel">data_channel</h2>
+<table>
+    <thead><tr><th>Member</th><th>Description</th></tr></thead>
+    <tbody>
+        <tr><td><code>ready()</code> / <code>readyAsync()</code></td><td>true once the channel is open; rejected when it closes first</td></tr>
+        <tr><td><code>send(message)</code></td><td>a string is a text message; an ArrayBuffer or typed array a binary one. Throws unless open.</td></tr>
+        <tr><td><code>read()</code> / <code>readAsync()</code></td><td>the next message: a string or an ArrayBuffer, <code>null</code> once closed. Messages wait until they are read
+            (none is dropped, so read them, or the memory grows). One read at a time.</td></tr>
+        <tr><td><code>close()</code></td><td>closes the channel; reads get <code>null</code></td></tr>
+        <tr><td><code>label</code>, <code>protocol</code>, <code>id</code>, <code>ordered</code></td><td>as created</td></tr>
+        <tr><td><code>state</code></td><td><code>"connecting"</code>, <code>"open"</code>, <code>"closing"</code>, <code>"closed"</code></td></tr>
+        <tr><td><code>buffered_amount</code></td><td>bytes queued to send</td></tr>
+    </tbody>
+</table>
+
+<h2 id="codecs">Codecs</h2>
+<p>Without a codec factory WebRTC uses its own: VP8, VP9 (libvpx), AV1 (libaom, dav1d), H264 (OpenH264, FFmpeg decoder),
+Opus, G.711, G.722. A codec factory puts its codecs in front: an <code>icodec_factory</code> object
+(<code>voda/objects.hpp</code>) that makes encoders and decoders when WebRTC needs them &mdash; per stream, and again
+when the size changes. FFmpeg's:</p>
+<pre><code class="language-js">import {ffmpeg} from "FFmpeg.plugin";
+
+const codecs = ffmpeg.codec_factory({
+    video_encoders: [{codec: "h264", implementation: "h264_nvenc"}],   //  the options of ffmpeg.video_encoder()
+    video_decoders: [{codec: "h264"}],
+    audio_encoders: [{codec: "g711_ulaw"}],
+    audio_decoders: [{codec: "g711_ulaw"}],
+});
+const pc = new peer({}, codecs);
+pc.add_video({codecs: ["h264"]});</code></pre>
+<p>Each entry takes the options of <code>ffmpeg.video_encoder()</code> &hellip; <code>audio_decoder()</code> without the
+stream's own (<code>width</code>, <code>height</code>, <code>bitrate</code>, <code>fps</code>, <code>rate</code>, <code>channels</code>,
+<code>format</code> of audio): WebRTC gives those, and changes the bitrate while it runs. Video codecs WebRTC can carry:
+<code>vp8</code>, <code>vp9</code>, <code>av1</code>, <code>h264</code>, <code>hevc</code>; audio: <code>opus</code>,
+<code>g711_ulaw</code>, <code>g711_alaw</code>. The codecs from a factory are single layer (no simulcast or SVC).
+<code>stats()</code> names the implementation in use: <code>encoderImplementation: "voda:h264_nvenc"</code>.
+A codec the factory cannot open (a GPU encoder without its GPU) makes WebRTC fall back to its own.</p>
+<p class="note">Audio written before the peer is <code>"connected"</code> is not sent. With G.711 a silent or constant
+signal goes as comfort noise (a few packets a second); a remote track still gives samples then (concealment),
+so check <code>stats()</code>' <code>packetsReceived</code> to see what really arrived.</p>
+
+<h2>Errors</h2>
+<p>Bad options and calls in the wrong state throw at once, naming what is wrong and what to do:
+<code>peer: unknown option "stun" - use ice_servers, ice_transport_policy, port_range</code>,
+<code>peer.answer: the signaling state is "stable" - set_remote(offer) first</code>,
+<code>data_channel.send: "chat" is connecting - wait for ready() / readyAsync() before sending</code>,
+<code>track.write: audio at 22050 Hz with 1 channels - the rate must be a multiple of 100 ...</code>.
+WebRTC's own failures (an SDP it does not take, a candidate it refuses) reject with WebRTC's message.
+WebRTC's warnings go to the voda log.</p>
+
+<h2>Examples</h2>
+<ul>
+    <li><a href="loopback.voda.html">loopback.voda</a> &mdash; two peers in one script: video, audio and a data channel</li>
+    <li><a href="signaling.voda.html">signaling.voda</a> &mdash; signaling over a WebSocket: the server side answers, the client side offers</li>
+    <li><a href="ffmpeg_h264.voda.html">ffmpeg_h264.voda</a> &mdash; H264 from FFmpeg (libx264 or NVENC) through a codec factory</li>
+</ul>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

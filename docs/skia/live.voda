@@ -1,0 +1,122 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  skia plugin - graphics on live video: a clip is decoded with FFmpeg, a
+//  lower third (recorded once) and a running timecode are blended into
+//  every YUV frame, and the frames are encoded again. Saves live.mp4 and
+//  live.png (one frame, with media.plugin) in the temp directory.
+//
+import {canvas, recorder, font} from "skia.plugin";
+import {ffmpeg, input, output} from "FFmpeg.plugin";
+
+const fs = await import("voda:fs");
+const dir = fs.tempDirectoryPath().toString() + "/voda-skia-live";
+fs.createDirectories(dir);
+const width = 640, height = 360, fps = 25, seconds = 4;
+const tick = 1_000_000 / fps;
+const sans = new font({
+    family: ["Noto Sans", "DejaVu Sans", "Helvetica Neue", "sans-serif"],
+    size: 22,
+    weight: 700,
+});
+const mono = new font({
+    family: ["Noto Sans Mono", "DejaVu Sans Mono", "Menlo", "monospace"],
+    size: 18,
+});
+//  MP4 keeps the codec's headers in the file, not in the first packets
+const h264 = {codec: "h264", width, height, bitrate: 1_000_000, options: {flags: "+global_header"}};
+
+//  writes the packets an encoder gave
+async function write_all (file, packets, stream)
+{
+    for (const packet of packets) {
+        await file.writeAsync(packet, stream);
+    }
+}
+
+//  1. a source clip: a moving ball drawn straight on i420 frames
+{
+    const enc = ffmpeg.video_encoder(h264);
+    const mp4 = new output(`${dir}/source.mp4`);
+    const stream = mp4.add_stream(enc);
+    for (let i = 0; i < fps * seconds; ++i) {
+        const c = canvas.create({width, height, format: "i420"});      //  starts black
+        c.draw_rect([0, 0, width, height], {color: "#14324a"});
+        c.draw_circle([60 + i * 5, 140 + 60 * Math.sin(i / 8)], 40, {color: "#e0a030", anti_alias: true});
+        c.sample.time = i * tick;                  //  while it is writable: end() freezes it
+        c.sample.duration = tick;
+        const frame = c.end();
+        await write_all(mp4, await enc.encodeAsync(frame), stream);
+    }
+    await write_all(mp4, await enc.flushAsync(), stream);
+    await mp4.closeAsync();
+}
+
+//  2. the graphics, recorded once
+const third = [24, 286, 424, 338];
+const r = recorder.begin(third);
+r.draw_rrect({rect: third, r: 8}, {color: "rgba(8, 24, 64, 0.85)"});
+r.draw_rect([24, 286, 31, 338], {color: "#ffcc00"});
+r.draw_text("Live from Sofia", [44, 320], sans, {color: "white", anti_alias: true});
+const lower_third = r.end();
+
+//  3. decode, draw on every frame, encode
+const src = new input(`${dir}/source.mp4`);
+const v = src.streams.find(s => "video" === s.media);
+const dec = src.decoder(v.index, {threads: 1});
+const enc = ffmpeg.video_encoder(h264);
+const mp4 = new output(`${dir}/live.mp4`);
+const stream = mp4.add_stream(enc);
+let frames = 0, drawing = 0, still = null;
+
+//  one overlay canvas per frame: the picture (cached after the first frame)
+//  and the timecode, blended into the YUV planes off the script thread.
+//  Decoded frames are shared with the decoder (read only): canvas.copy draws
+//  on a copy; a writable frame is drawn in place with canvas.open. For one
+//  picture alone, canvas.overlayAsync(frame, picture) is the one-call form.
+async function draw (frame)
+{
+    const t0 = Date.now();
+    const c = frame.writable ? canvas.open(frame) : canvas.copy(frame);
+    c.draw_picture(lower_third, {cache: true});
+    c.draw_rrect({rect: [width - 152, 12, width - 12, 40], r: 4}, {color: "rgba(0, 0, 0, 0.6)"});
+    const clock = (frame.time / 1e6).toFixed(2);        //  seconds; time is in microseconds
+    c.draw_text(`00:00:${clock.padStart(5, "0")}`, [width - 144, 33], mono, {color: "#7fff7f"});
+    const drawn = await c.endAsync();
+    drawing += Date.now() - t0;
+    return drawn;
+}
+
+for (let p; null !== (p = await src.readAsync());) {
+    if (p.stream !== v.index) {
+        continue;
+    }
+    for (const frame of dec.decode(p.packet)) {
+        const drawn = await draw(frame);
+        if (50 === frames++) {
+            still = drawn;
+        }
+        await write_all(mp4, await enc.encodeAsync(drawn), stream);
+    }
+}
+for (const frame of dec.flush()) {
+    ++frames;
+    const drawn = await draw(frame);
+    await write_all(mp4, enc.encode(drawn), stream);
+}
+await write_all(mp4, enc.flush(), stream);
+await mp4.closeAsync();
+const cost = (drawing / frames).toFixed(2);
+console.log(`live: ${frames} frames, ${cost} ms of drawing per frame -> ${dir}/live.mp4`);
+
+//  4. one frame as a PNG
+try {
+    const {image, libyuv} = await import("media.plugin");
+    const rgb = libyuv.convert(still, {format: "abgr"});
+    image.from_sample(rgb).save(`${dir}/live.png`);
+    console.log(`frame 50 -> ${dir}/live.png`);
+} catch (e) {
+    console.log("no media.plugin - live.png skipped");
+}

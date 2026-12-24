@@ -1,0 +1,48 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  coro - run a script file inside this script: same thread and engine, but
+//  globals, modules and options of its own. Here an HTTP server answers static
+//  requests itself and hands the dynamic ones to a page that it loaded once.
+//
+//      voda examples/async/coro.voda
+//
+import {coro} from "voda:async";
+import {client, server} from "voda:net:http";
+
+//  the options are those of a task; the page gets a data folder, and with it limits: it reaches no other files
+const page = new coro("coro_page.js", {options: {data: script.options.data}});
+page.onmessage = msg => console.log(`page: ${msg}`);
+await page.loadAsync();                     //  optional: the first request is fast too
+page.post({title: "hello"});
+
+const listener = new server({timeout: 5000});
+const port = listener.listen(0, "127.0.0.1");
+
+//  answers count requests, each in a page of its own coroutine
+async function serve(count)
+{
+    for (let i = 0; i < count; ++i) {
+        const conn = await listener.acceptAsync();
+        const request = await conn.readAsync();
+        try {
+            if ("/static" === request.path) await conn.respondAsync(200, {file: "static"});
+            else await page.runAsync(conn, request);        //  passed as they are, not copied
+        } catch (e) {
+            await conn.respondAsync(500, {error: e.message});
+        }
+        await conn.closeAsync();
+    }
+}
+
+const paths = ["/static", "/a", "/b", "/broken"];
+const serving = serve(paths.length);
+for (const path of paths) {
+    const response = await new client({timeout: 5000}).requestAsync(`http://127.0.0.1:${port}${path}`);
+    console.log(`${path}: ${response.status}`, response.json);
+}
+await serving;
+listener.close();
+page.close();                               //  frees it; "using page = ..." does the same

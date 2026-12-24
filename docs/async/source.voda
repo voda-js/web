@@ -1,0 +1,63 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  source and sink - one named channel, two task instances, one value
+//  posted to both:
+//
+//      const out = new source("demo");
+//      out.post({n: 1, text: "frame 1"});
+//
+//      const input = new sink("demo");
+//      input.onmessage = (message) => {...};
+//      input.start();
+//
+//  A started sink keeps its script alive until stop(); the parent's
+//  close() only stops parent messages, not the sink.
+//
+//      voda examples/async/source.voda
+//
+import {source, task} from "voda:async";
+
+const workers = new task("source_worker.js", {concurrency: 2});
+const ready = Promise.withResolvers();
+const received = [];
+let ready_count = 0;
+
+workers.onmessage = (message) =>
+{
+    if ("ready" === message.kind)
+    {
+        if (2 === ++ready_count) {
+            ready.resolve();
+        }
+        return;
+    }
+    if ("got" === message.kind) {
+        received.push(message);
+    }
+};
+
+const one = workers.start({id: "one"});
+const two = workers.start({id: "two"});
+await ready.promise;
+
+const out = new source("demo");
+for (let n = 1; n <= 3; ++n) {
+    out.post({n, text: `frame ${n}`});
+}
+
+//  the callbacks run on the instances' threads, not here
+const deadline = Date.now() + 5000;
+while (received.length < 6) {
+    if (Date.now() > deadline) {
+        throw new Error("source.voda: the sinks did not receive the posts");
+    }
+    await new Promise(resolve => setTimeout(resolve, 1));
+}
+
+await one.sendAsync({op: "stop"});
+await two.sendAsync({op: "stop"});
+await Promise.all([one.waitAsync(), two.waitAsync()]);
+console.log(`source.voda: ${received.length} deliveries from 3 posts`);

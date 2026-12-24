@@ -1,0 +1,15 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+
+const encoder = new TextEncoder();
+const buffer = new Uint8Array(32);
+const {read, written} = encoder.encodeInto("A café 😀", buffer);
+console.log(`${read} UTF-16 units, ${written} UTF-8 bytes`);
+
+const decoder = new TextDecoder("utf-8", {fatal: true});
+const first = decoder.decode(buffer.subarray(0, written - 2), {stream: true});
+const last = decoder.decode(buffer.subarray(written - 2, written));
+console.log(first + last); // A café 😀

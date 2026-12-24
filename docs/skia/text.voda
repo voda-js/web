@@ -1,0 +1,51 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  skia plugin - fonts, a shaped line and a styled paragraph, saved as
+//  text.png; then text breaking with the embedded ICU data.
+//
+import {skia, canvas, font, paragraph} from "skia.plugin";
+import {image} from "media.plugin";
+
+const c = canvas.create({width: 480, height: 270});
+c.clear("#10161c");
+
+//  one shaped line in the system's sans-serif (kerning, ligatures, fallback)
+const title = new font({
+    family: ["Inter", "Noto Sans", "DejaVu Sans", "Helvetica Neue", "sans-serif"],
+    size: 34,
+    weight: 700,
+});
+c.draw_text("Live from Sofia", [24, 52], title, {color: "#ffcc00", anti_alias: true});
+const m = title.measure("Live from Sofia");
+c.draw_rect([24, 60, 24 + m.width, 63], {color: "#ffcc00"});
+
+//  a paragraph: styled spans, wrapping, centered, three lines at most
+const style = {
+    align: "center",
+    max_lines: 3,
+    ellipsis: "…",
+    style: {family: ["Noto Sans", "DejaVu Sans", "Helvetica Neue"], size: 20, color: "#e0e0e0"},
+};
+const shadow = {color: "#000a", offset: [0, 2], blur: 3};
+const underlined = {decoration: "underline", decoration_color: "#40c4ff"};
+const p = paragraph.build(style, [
+    {text: "Breaking: ", style: {weight: 700, color: "white", shadows: [shadow]}},
+    {text: "Skia lays out text with HarfBuzz and ICU, ", style: underlined},
+    {text: "wraps it, ", style: {background: "#c62828"}},
+    "and cuts it off when it does not fit the lines it is given, however long it is.",
+]);
+p.layout(420);
+c.draw_paragraph(p, [30, 90]);
+console.log(
+    `paragraph: ${p.line_metrics.length} lines, ${p.height.toFixed(1)} px high, cut: ${p.did_exceed_max_lines}`);
+
+image.from_sample(c.end()).save("text.png");
+
+//  text breaking with the embedded ICU data
+const s = new skia();
+console.log("line breaks:", s.breaks("hello wide world", "line"));
+//  Thai has no spaces between words: the dictionary finds them
+console.log("thai words: ", s.breaks("สวัสดีครับ", "word"));

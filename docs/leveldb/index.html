@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; leveldb</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap">
+<header>
+    <h1>leveldb</h1>
+    <p class="spec">plugin &mdash; import &hellip; from <code>"leveldb.plugin"</code></p>
+    <p class="lead">LevelDB key/value storage with Snappy compression. LevelDB is downloaded and built by the plugin's own CMakeLists and linked statically. Snappy is built in <code>third_party/</code> and linked statically into the plugin.</p>
+</header>
+
+<h2>Import</h2>
+<pre><code>import {leveldb, snapshot, iterator, destroy, repair, version} from "leveldb.plugin";</code></pre>
+<p><code>version</code> is the LevelDB version (<code>"1.23"</code>). <code>leveldb</code>, <code>snapshot</code> and <code>iterator</code> are constructors; <code>destroy</code> and <code>repair</code> are module functions.</p>
+
+<h2>leveldb</h2>
+<p><code>new leveldb([path[, options]])</code> opens the database when a path is given. With no path it creates a closed wrapper; call <code>open()</code> or <code>openAsync()</code> later. The old diagnostic surface (<code>Buf</code>, <code>Bool</code>, <code>Int8</code>, <code>Info</code>, <code>echo()</code>) is kept for the shared stress scripts.</p>
+
+<h3>Properties</h3>
+<table>
+    <thead><tr><th>Member</th><th>Type</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>isOpen</code></td><td>boolean</td><td>true while a database is open</td></tr>
+        <tr><td><code>path</code></td><td>string</td><td>the open database path, or <code>""</code> when closed</td></tr>
+    </tbody>
+</table>
+
+<h3>Lifecycle</h3>
+<table>
+    <thead><tr><th>Member</th><th>Returns</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>open(path[, options])</code></td><td>boolean</td><td>open or replace the open database</td></tr>
+        <tr><td><code>openAsync(path[, options])</code></td><td>Promise&lt;boolean&gt;</td><td>open on a pool thread</td></tr>
+        <tr><td><code>close()</code></td><td>boolean</td><td>drop this wrapper's handle; pending async calls keep the database alive until they finish</td></tr>
+        <tr><td><code>closeAsync()</code></td><td>Promise&lt;boolean&gt;</td><td>close on a pool thread</td></tr>
+    </tbody>
+</table>
+<p class="note">LevelDB keeps a <code>LOCK</code> file. To reopen the same path, <code>close()</code> (or <code>closeAsync()</code>) first; opening a different path replaces the handle after the new database opens.</p>
+
+<h3>Single key operations</h3>
+<table>
+    <thead><tr><th>Member</th><th>Returns</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>put(key, value[, options])</code></td><td>boolean</td><td>write one value</td></tr>
+        <tr><td><code>putAsync(key, value[, options])</code></td><td>Promise&lt;boolean&gt;</td><td>write on a pool thread</td></tr>
+        <tr><td><code>get(key[, options])</code></td><td>any | undefined</td><td>read one value; a missing key reads as <code>undefined</code></td></tr>
+        <tr><td><code>getAsync(key[, options])</code></td><td>Promise&lt;any | undefined&gt;</td><td>read on a pool thread</td></tr>
+        <tr><td><code>del(key[, options])</code></td><td>boolean</td><td>delete one key (a missing key is not an error)</td></tr>
+        <tr><td><code>delAsync(key[, options])</code></td><td>Promise&lt;boolean&gt;</td><td>delete on a pool thread</td></tr>
+        <tr><td><code>has(key[, options])</code></td><td>boolean</td><td>true when the key exists</td></tr>
+        <tr><td><code>hasAsync(key[, options])</code></td><td>Promise&lt;boolean&gt;</td><td>existence check on a pool thread</td></tr>
+    </tbody>
+</table>
+
+<h3>Batches and ranges</h3>
+<table>
+    <thead><tr><th>Member</th><th>Returns</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>batch(operations[, options])</code></td><td>boolean</td><td>one atomic WriteBatch</td></tr>
+        <tr><td><code>batchAsync(operations[, options])</code></td><td>Promise&lt;boolean&gt;</td><td>batch on a pool thread</td></tr>
+        <tr><td><code>entries([start[, end[, options]]])</code></td><td>Array&lt;{key, value}&gt;</td><td>ordered range; <code>end</code> is exclusive</td></tr>
+        <tr><td><code>entriesAsync([start[, end[, options]]])</code></td><td>Promise&lt;Array&lt;{key, value}&gt;&gt;</td><td>range on a pool thread</td></tr>
+    </tbody>
+</table>
+<p><code>operations</code> is an array of <code>{type: "put", key, value}</code> or <code>{type: "del", key}</code>. <code>entries</code> options are <code>{reverse: boolean, limit: number}</code>.</p>
+
+<h3>Maintenance</h3>
+<table>
+    <thead><tr><th>Member</th><th>Returns</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>getProperty(name)</code></td><td>string</td><td>LevelDB property such as <code>"leveldb.stats"</code>; <code>""</code> when unknown</td></tr>
+        <tr><td><code>getPropertyAsync(name)</code></td><td>Promise&lt;string&gt;</td><td>property on a pool thread</td></tr>
+        <tr><td><code>getApproximateSizes([start[, end]])</code></td><td>number</td><td>approximate file-system bytes used by the range</td></tr>
+        <tr><td><code>getApproximateSizesAsync([start[, end]])</code></td><td>Promise&lt;number&gt;</td><td>sizes on a pool thread</td></tr>
+        <tr><td><code>compactRange([start[, end]])</code></td><td>boolean</td><td>compact the range, or the whole database with no bounds</td></tr>
+        <tr><td><code>compactRangeAsync([start[, end]])</code></td><td>Promise&lt;boolean&gt;</td><td>compaction on a pool thread</td></tr>
+    </tbody>
+</table>
+
+<h3>Module functions</h3>
+<table>
+    <thead><tr><th>Member</th><th>Returns</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>destroy(path[, options])</code></td><td>boolean</td><td>delete a closed database's files; the directory itself is left in place</td></tr>
+        <tr><td><code>destroyAsync(path[, options])</code></td><td>Promise&lt;boolean&gt;</td><td>destroy on a pool thread</td></tr>
+        <tr><td><code>repair(path[, options])</code></td><td>boolean</td><td>repair a database that failed to open</td></tr>
+        <tr><td><code>repairAsync(path[, options])</code></td><td>Promise&lt;boolean&gt;</td><td>repair on a pool thread</td></tr>
+    </tbody>
+</table>
+
+<h2>Keys and values</h2>
+<p>A key is a string or an <code>ArrayBuffer</code>. Binary keys come back as <code>ArrayBuffer</code> from <code>entries</code> and <code>iterator.key</code>; valid UTF-8 keys come back as strings.</p>
+<p>A value is a string, an <code>ArrayBuffer</code>, a JSON value (object, array, number, boolean or <code>null</code>), or <code>undefined</code>/<code>null</code> (stored as null). Values keep their type: a buffer comes back as an <code>ArrayBuffer</code>, JSON comes back as JSON, and numbers keep integer/float shape.</p>
+<p class="note">Values written by this plugin carry a small type marker. A database written by another LevelDB tool can still be read: untagged values come back as strings when they are valid UTF-8, otherwise as <code>ArrayBuffer</code>s.</p>
+
+<h2 id="limits">Folder limits</h2>
+<p>For a script with <a href="../async/index.html#folder-limits">folder limits</a> databases go in <code>data</code>, and relative names start there. A database cannot be in
+<code>shared</code>: leveldb writes into its folder even when it only reads.
+One database has one opener, so give each user a long-lived script that owns it.</p>
+
+<h2>Options</h2>
+<p><code>new leveldb(path, options)</code>, <code>open()</code>, <code>destroy()</code> and <code>repair()</code> accept the same object.
+    Numeric options must fit their integer type; byte sizes must fit the platform's size range.</p>
+<table>
+    <thead><tr><th>Option</th><th>Default</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>createIfMissing</code></td><td><code>true</code></td><td>create the database when the directory has none</td></tr>
+        <tr><td><code>errorIfExists</code></td><td><code>false</code></td><td>fail when the database already exists</td></tr>
+        <tr><td><code>paranoidChecks</code></td><td><code>false</code></td><td>aggressive internal checking</td></tr>
+        <tr><td><code>writeBufferSize</code></td><td><code>4194304</code></td><td>memory table size before a flush</td></tr>
+        <tr><td><code>maxOpenFiles</code></td><td><code>1000</code></td><td>open file budget</td></tr>
+        <tr><td><code>blockSize</code></td><td><code>4096</code></td><td>uncompressed block size</td></tr>
+        <tr><td><code>blockRestartInterval</code></td><td><code>16</code></td><td>keys between restart points</td></tr>
+        <tr><td><code>maxFileSize</code></td><td><code>2097152</code></td><td>bytes per table file</td></tr>
+        <tr><td><code>reuseLogs</code></td><td><code>false</code></td><td>append to existing manifest and logs on open</td></tr>
+        <tr><td><code>compression</code></td><td><code>"snappy"</code></td><td><code>"snappy"</code>, <code>"none"</code>, or a boolean</td></tr>
+        <tr><td><code>cacheSize</code></td><td><code>0</code></td><td>LRU block cache bytes; 0 uses LevelDB's 8 MiB default</td></tr>
+        <tr><td><code>bloomBits</code></td><td><code>0</code></td><td>Bloom filter bits per key; 0 disables the filter</td></tr>
+    </tbody>
+</table>
+<p><code>put</code>, <code>del</code> and <code>batch</code> take <code>{sync: boolean}</code>. <code>get</code>, <code>has</code> and <code>entries</code> take <code>{verifyChecksums: boolean, fillCache: boolean}</code>; <code>entries</code> additionally takes <code>{reverse, limit}</code>.</p>
+
+<h2>snapshot</h2>
+<p><code>new snapshot(db)</code> captures the current state. Reads through the snapshot keep seeing it until <code>release()</code> (or the finalizer) runs. The snapshot holds the database alive, so it is safe to close the <code>leveldb</code> wrapper first.</p>
+<table>
+    <thead><tr><th>Member</th><th>Returns</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>isValid</code></td><td>boolean</td><td>false after <code>release()</code></td></tr>
+        <tr><td><code>get(key[, options])</code></td><td>any | undefined</td><td>read as of the snapshot</td></tr>
+        <tr><td><code>getAsync(key[, options])</code></td><td>Promise&lt;any | undefined&gt;</td><td>snapshot read on a pool thread</td></tr>
+        <tr><td><code>entries([start[, end[, options]]])</code></td><td>Array&lt;{key, value}&gt;</td><td>ordered range as of the snapshot</td></tr>
+        <tr><td><code>entriesAsync([start[, end[, options]]])</code></td><td>Promise&lt;Array&lt;{key, value}&gt;&gt;</td><td>snapshot range on a pool thread</td></tr>
+        <tr><td><code>release()</code></td><td>boolean</td><td>release the LevelDB snapshot</td></tr>
+    </tbody>
+</table>
+
+<h2>iterator</h2>
+<p><code>new iterator(db[, readOptions])</code> creates a forward/backward iterator. It is not thread safe, like LevelDB's own iterator. <code>key</code> and <code>value</code> read as <code>undefined</code> when the iterator is not valid.</p>
+<table>
+    <thead><tr><th>Member</th><th>Returns</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>valid</code></td><td>boolean</td><td>true when the iterator points at a key</td></tr>
+        <tr><td><code>key</code></td><td>any | undefined</td><td>current key</td></tr>
+        <tr><td><code>value</code></td><td>any | undefined</td><td>current value</td></tr>
+        <tr><td><code>status</code></td><td>string</td><td>LevelDB status text (empty when ok)</td></tr>
+        <tr><td><code>seek(key)</code></td><td>boolean</td><td>first key at or after <code>key</code></td></tr>
+        <tr><td><code>seekToFirst()</code></td><td>boolean</td><td>first key</td></tr>
+        <tr><td><code>seekToLast()</code></td><td>boolean</td><td>last key</td></tr>
+        <tr><td><code>next()</code></td><td>boolean</td><td>advance</td></tr>
+        <tr><td><code>prev()</code></td><td>boolean</td><td>go back</td></tr>
+        <tr><td><code>close()</code></td><td>boolean</td><td>release the iterator</td></tr>
+    </tbody>
+</table>
+
+<h2>Async</h2>
+<p>Every call that touches the database has two forms, and both run the LevelDB work on one of
+voda's pool threads for blocking work, so the script's own thread never blocks. The plain form
+suspends only the calling script until the result is there and returns it, or throws its error; the
+other scripts of its thread keep running. The <code>&hellip;Async</code> form returns a Promise of the
+same result, rejected with the error. Both are the same native call. A stop of the script while it
+waits ends the wait at once; the LevelDB call that has started runs to its end, and the database stays
+open until it has. <code>new leveldb(path)</code> opens the database on the calling thread, because a
+constructor cannot wait; use <code>open()</code> to open it off the thread. The iterator's
+<code>seek</code>, <code>next</code> and <code>prev</code> move a cursor and run on the calling thread.</p>
+
+<h2>Examples</h2>
+<table>
+    <thead><tr><th>Script</th><th>Shows</th></tr></thead>
+    <tbody>
+        <tr><td><a href="main.voda.html">main.voda</a></td><td>open, put/get/delete, close and destroy</td></tr>
+        <tr><td><a href="async.voda.html">async.voda</a></td><td>the <code>&hellip;Async</code> forms and a concurrent flood</td></tr>
+        <tr><td><a href="iterators.voda.html">iterators.voda</a></td><td><code>entries</code> ranges and the <code>iterator</code> class</td></tr>
+        <tr><td><a href="snapshots.voda.html">snapshots.voda</a></td><td>stable reads while writes continue</td></tr>
+        <tr><td><a href="batch.voda.html">batch.voda</a></td><td>atomic multi-key writes and deletes</td></tr>
+        <tr><td><a href="options.voda.html">options.voda</a></td><td>open options, properties, sizes and compaction</td></tr>
+    </tbody>
+</table>
+
+<footer>voda &mdash; leveldb plugin documentation.</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

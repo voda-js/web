@@ -1,0 +1,63 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  serve files from a folder with sendFile: the content type comes from the
+//  file name, a missing file answers 404, HEAD gets the length only. Small
+//  files come from the process-wide cache after their first send (when
+//  script.options.is_cached is set, as in the voda app).
+//
+import {client, server} from "voda:net:http";
+import {createDirectory, file, removeAll} from "voda:fs";
+
+export default async function () {
+    const root = `${script.options.data}/voda-send-file-${crypto.randomUUID()}`;
+    createDirectory(root);
+    const files = {"index.html": "<h1>hello</h1>", "data.json": '{"answer": 42}'};
+    for (const [name, text] of Object.entries(files)) {
+        const out = new file(`${root}/${name}`, "wbx");
+        out.write(text);
+        out.close();
+    }
+
+    const listener = new server({timeout: 5000});
+    const port = listener.listen(0, "127.0.0.1");
+
+    async function serve() {
+        const peer = await listener.acceptAsync();
+        for (let request; (request = await peer.readAsync()) !== null; ) {
+            const name = request.path === "/" ? "/index.html" : request.path;
+            try {
+                await peer.sendFileAsync(root + name);
+            } catch {
+                await peer.respondAsync(404, "not found");
+            }
+        }
+        await peer.closeAsync();
+    }
+
+    async function call() {
+        const conn = await new client({timeout: 5000}).connectAsync("127.0.0.1", port);
+        const requests = [
+            ["GET", "/"],
+            ["GET", "/data.json"],
+            ["HEAD", "/data.json"],     // the headers of GET, without the body
+            ["GET", "/nope.txt"],
+        ];
+        for (const [method, target] of requests) {
+            const res = await conn.requestAsync({method, target});
+            const type = res.header("content-type");
+            const length = res.header("content-length");
+            console.log(method, target, res.status, type, length, JSON.stringify(res.text));
+        }
+        await conn.closeAsync();
+    }
+
+    try {
+        await Promise.all([serve(), call()]);
+    } finally {
+        listener.close();
+        removeAll(root);
+    }
+}

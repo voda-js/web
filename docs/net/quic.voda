@@ -1,0 +1,75 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  QUIC: a stream per request, a unidirectional stream from the server, a
+//  datagram, and a close with an application error code. Needs the TLS
+//  files - see index.html:
+//
+//      voda --json '{"certFile":"cert.pem","keyFile":"key.pem","caFile":"cert.pem"}' quic.voda
+//
+import {client, server} from "voda:net:quic";
+import {tlsOptions} from "./tls-options.js";
+
+//  --json gives the args: voda --json '{"host":"::1"}' quic.voda
+export default async function (args) {
+    const host = args?.host ?? "127.0.0.1";
+    const tls = tlsOptions(args);
+    const listener = new server({...tls.server, timeout: 5000, alpn: "demo"});
+    const port = listener.listen(0, host);
+
+    async function serve() {
+        const conn = await listener.acceptAsync();
+
+        // Every stream the client opens: answer each line, then end.
+        const answering = (async () => {
+            for (let stream; (stream = await conn.acceptStreamAsync()) !== null; ) {
+                for (let line; (line = await stream.readLineAsync()) !== null; ) {
+                    await stream.writeAsync(`${line.length} characters\n`);
+                }
+                await stream.endAsync();
+            }
+        })();
+
+        // A one-way stream to the client, and a datagram echo.
+        const news = await conn.openStreamAsync("uni");
+        await news.writeAsync("hello from the server");
+        await news.endAsync();
+        const ping = await conn.receiveAsync();
+        await conn.sendAsync(ping);
+
+        await answering;
+        console.log("server: the client closed with", conn.closeError);
+    }
+
+    async function call() {
+        const conn = await new client({...tls.client, timeout: 5000, alpn: "demo"})
+            .connect(host, port);
+        console.log("client:", conn.tlsVersion, "ALPN", conn.alpn, "QUIC version", conn.version);
+
+        const stream = await conn.openStreamAsync();
+        await stream.writeAsync("one\nthree\n");
+        await stream.endAsync();
+        for (let line; (line = await stream.readLineAsync()) !== null; ) {
+            console.log("client: answer:", line);
+        }
+
+        const news = await conn.acceptStreamAsync();
+        const hello = await news.readAsync();
+        console.log("client: one-way stream", news.streamId, "says:", new TextDecoder().decode(hello));
+
+        await conn.sendAsync("ping");
+        const echo = await conn.receiveAsync();
+        console.log("client: datagram back:", new TextDecoder().decode(echo));
+        console.log("client: smoothed RTT", conn.stats.smoothedRtt, "ms");
+
+        await conn.closeAsync(0x10, "done");
+    }
+
+    try {
+        await Promise.all([serve(), call()]);
+    } finally {
+        listener.close();
+    }
+}

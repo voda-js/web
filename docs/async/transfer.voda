@@ -1,0 +1,59 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  transfer lists - hand big buffers to a worker instead of sharing them:
+//
+//      inst.post(msg, {transfer: [buffer]})         // buffer.detached afterwards
+//      parent.post(msg, {transfer: [buffer]})       // the same, the other way
+//
+//  The sender's memory is free once it is sent; the receiver takes the bytes
+//  over without another copy. Transferred voda buffers and samples let go of
+//  the sender's object the same way.
+//
+//      voda examples/async/transfer.voda
+//
+import {task} from "voda:async";
+
+const workers = new task("filter.js");
+const filter = workers.start();
+
+//  each frame comes back inverted, transferred again
+const done = new Promise(resolve => {
+    let count = 0;
+    workers.onmessage = ({frame, n}) => {
+        const px = new Uint8Array(frame);
+        console.log(`frame ${n} back: ${px.length} bytes, first pixel ${px[0]}`);
+        if (3 === ++count) {
+            resolve();
+        }
+    };
+});
+
+for (let n = 0; n < 3; ++n) {
+    const frame = new ArrayBuffer(1920 * 1080);
+    new Uint8Array(frame).fill(10 * n);
+    filter.post({frame, n}, {transfer: [frame]});
+    console.log(`frame ${n} sent: detached ${frame.detached}, byteLength ${frame.byteLength}`);
+}
+await done;
+
+//  what a transfer refuses - and then nothing changes
+const kept = new ArrayBuffer(16);
+const refused = [
+    ["a typed array", [new Uint8Array(kept)]],
+    ["listed twice", [kept, kept]],
+];
+for (const [what, transfer] of refused) {
+    try {
+        filter.post({kept}, {transfer});
+    } catch (e) {
+        console.log(`${what}: ${e.name} - kept.byteLength still ${kept.byteLength}`);
+    }
+}
+
+//  no more frames: the filter ends once it has done what it has
+filter.close();
+const result = await filter.waitAsync();
+console.log(`the filter inverted ${result.count} frames`);

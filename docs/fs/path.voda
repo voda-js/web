@@ -1,0 +1,47 @@
+#!/usr/bin/env voda
+//
+//  (c) 2025 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  path - a filesystem path, as in C++ std::filesystem::path.
+//
+//      voda examples/fs/path.voda
+//
+import {path} from "voda:fs";
+
+const p = new path("/srv/www/htdocs/name.tar.gz");
+
+//  a path converts to a string explicitly - use toString() in templates too
+console.log(`path: ${p.toString()}`);
+console.log(`absolute: ${p.isAbsolute}, relative: ${p.isRelative}, empty: ${p.empty}`);
+
+//  the parts are paths as well
+console.log(`root: ${p.rootPath.toString()}`);
+console.log(`parent: ${p.parentPath.toString()}`);
+console.log(`filename: ${p.filename.toString()}`);
+console.log(`stem: ${p.stem.toString()}`);
+console.log(`extension: ${p.extension.toString()}`);
+
+console.log(`has parent: ${p.hasParentPath}, has filename: ${p.hasFilename}, has extension: ${p.hasExtension}`);
+
+//  modifiers work in place
+const m = new path("/srv/www/htdocs/index.html");
+m.replaceExtension(".md");
+console.log(`replaceExtension: ${m.toString()}`);
+
+m.removeFilename();
+m.append("assets");
+console.log(`removeFilename + append: ${m.toString()}`);
+
+m.assign("/var/log");
+m.concat(".old");
+console.log(`assign + concat: ${m.toString()}`);
+
+//  lexical operations do not touch the disk
+const rel = new path("a/b/../c");
+console.log(`lexicallyNormal: ${rel.lexicallyNormal.toString()}`);
+console.log(`lexicallyRelative: ${p.lexicallyRelative(new path("/srv/www")).toString()}`);
+
+//  filesystem queries
+console.log(`/tmp exists: ${new path("/tmp").exists}, is directory: ${new path("/tmp").isDirectory}`);
+console.log(`missing file size: ${new path("/tmp/voda-missing").fileSize}`);

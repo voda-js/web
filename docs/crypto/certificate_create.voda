@@ -1,0 +1,66 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  certificate.create - a small private CA, a server certificate it signs,
+//  and an HTTPS server and client that use them.
+//
+//      voda docs/crypto/certificate_create.voda
+//
+import {certificate} from "voda:crypto";
+import {client, server} from "voda:net:https";
+
+//  a root CA: self-signed, may sign others; pathLength 0 = only leaves below it
+const root = certificate.create({
+    subject: {CN: "Example Root CA", O: "Example"},
+    ca: true,
+    pathLength: 0,
+    days: 3650,
+});
+console.log(`root: ${root.subject}, CA: ${root.isCA}, self-signed: ${root.selfSigned}`);
+
+//  a server certificate for the loopback names, signed by the root; a new
+//  P-256 key is made unless 'key' gives one (a CryptoKey works too)
+const keys = await crypto.subtle.generateKey({name: "ECDSA", namedCurve: "P-384"}, false, ["sign", "verify"]);
+const leaf = certificate.create({
+    subject: "CN=localhost,O=Example",
+    altNames: ["localhost", "127.0.0.1", "::1"],
+    issuer: root,
+    key: keys.privateKey,
+    days: 30,
+});
+console.log(`leaf: ${leaf.subject}, issued by ${leaf.issuer}`);
+console.log(`  names ${JSON.stringify(leaf.altNames)}`);
+console.log(`  key ${leaf.publicKey.type} ${leaf.publicKey.namedCurve}, usage ${leaf.keyUsage}, ${leaf.extKeyUsage}`);
+console.log(`  valid ${leaf.notBefore.toISOString()} .. ${leaf.notAfter.toISOString()}`);
+
+//  the server sends the leaf; the client trusts the root
+const listener = new server({cert: leaf, timeout: 5000});
+const port = listener.listen(0, "127.0.0.1");
+
+async function serve() {
+    const peer = await listener.acceptAsync();
+    await peer.readAsync();
+    await peer.respondAsync(200, {hello: "over HTTPS with our own CA"});
+    await peer.closeAsync();
+}
+
+async function call() {
+    const https = new client({ca: root, timeout: 5000});
+    const response = await https.requestAsync(`https://localhost:${port}/`);
+    console.log(response.status, response.json);
+}
+
+try {
+    await Promise.all([serve(), call()]);
+} finally {
+    listener.close();
+}
+
+//  a key made with extractable: false signs and serves, but is never written out
+try {
+    leaf.toPEM({privateKey: true});
+} catch (e) {
+    console.log(`toPEM with the key: ${e.message}`);
+}

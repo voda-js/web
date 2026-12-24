@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; skia</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap">
+<header>
+    <h1>skia</h1>
+    <p class="spec">plugin &mdash; import &hellip; from <code>"skia.plugin"</code> &mdash; built with <code>VODA_BUILD_SKIA_PLUGIN</code> and the prebuilt Skia m160 archives (<code>VODA_SKIA_DIR</code>)</p>
+    <p class="lead">2D drawing on video samples with Skia's CPU raster backend: a <code>canvas</code> draws shapes, paths, images and text with a <code>paint</code> on a video sample of any format - straight into the memory of an <code>argb</code>, <code>abgr</code> or <code>gray8</code> sample, through a layer for the other RGB layouts and for YUV (see <a href="#yuv">YUV samples</a>); shaders, filters and path effects change how. Text is shaped with HarfBuzz and laid out with Skia's paragraph module. A <code>recorder</code> records draw calls into a <code>picture</code> to replay on every frame.</p>
+<pre><code>import {canvas, paint, path, shader} from "skia.plugin";
+
+const c = canvas.create({width: 320, height: 180});
+c.clear("white");
+const blue_to_purple = shader.linear([100, 30], [220, 150], ["#3366cc", "#9c27b0"]);
+c.draw_circle([160, 90], 60, {shader: blue_to_purple});
+c.draw_rect([20, 20, 120, 60], new paint({color: "crimson", style: "stroke", stroke_width: 4}));
+const frame = c.end();      //  a read-only abgr sample, ready to encode or send</code></pre>
+</header>
+
+<h2>Values</h2>
+<p>Geometry and colors are plain JS values. Numbers must be finite; every error names the call and the argument, e.g. <code>canvas.draw_rect: rect must be finite</code>.</p>
+<table>
+    <thead><tr><th>Value</th><th>Forms</th></tr></thead>
+    <tbody>
+        <tr><td>point</td><td><code>[x, y]</code></td></tr>
+        <tr><td>rect</td><td><code>[left, top, right, bottom]</code> or <code>{x, y, w, h}</code>; right/bottom not less than left/top, w/h not negative</td></tr>
+        <tr><td>rounded rect</td><td><code>{rect, r}</code> (<code>r</code> a number or <code>[rx, ry]</code>), <code>{rect, rx, ry}</code> or <code>{rect, radii: [top_left, top_right, bottom_right, bottom_left]}</code></td></tr>
+        <tr><td>matrix</td><td>6 numbers <code>[a, b, c, d, e, f]</code> as in DOMMatrix (<code>x' = a&middot;x + c&middot;y + e</code>, <code>y' = b&middot;x + d&middot;y + f</code>), 9 numbers (3&times;3, row-major) or 16 (4&times;4, row-major)</td></tr>
+        <tr><td>color</td><td><code>0xAARRGGBB</code>, <code>"#rgb"</code>, <code>"#rgba"</code>, <code>"#rrggbb"</code>, <code>"#rrggbbaa"</code>, <code>"rgb(r, g, b)"</code>, <code>"rgba(r, g, b, a)"</code> (0..255 or percentages, alpha 0..1), a CSS color name, <code>"transparent"</code>, or <code>[r, g, b]</code> / <code>[r, g, b, a]</code> floats 0..1</td></tr>
+        <tr><td>paint</td><td>a <code>paint</code> object or its options as a plain object: <code>c.draw_rect(r, {color: "red"})</code></td></tr>
+    </tbody>
+</table>
+
+<h2>canvas</h2>
+<p>A canvas draws on plane 0 of a writable sample, in place. <code>argb</code> (B,G,R,A in memory), <code>abgr</code> (R,G,B,A) and <code>gray8</code> (colors drawn as luma) are supported; other formats throw <code>not supported yet</code>. <code>new canvas()</code> throws: use the static functions.</p>
+<table>
+    <thead><tr><th>Member</th><th>Returns</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>canvas.open(sample, {alpha?, apply_rotation?, mode?, bounds?, converter?})</code></td><td>canvas</td><td>a canvas over a writable video sample of any format; <code>mode</code>, <code>bounds</code> and <code>converter</code> are for YUV samples (see <a href="#yuv">YUV samples</a>). <code>alpha</code>: <code>"unpremul"</code> (default - voda samples hold straight alpha, and the canvas writes straight alpha back), <code>"opaque"</code> (faster when alpha is unused; leaves it at 255) or <code>"premul"</code>. <code>apply_rotation: true</code> draws in display coordinates of a rotated sample (90 turns clockwise; <code>width</code>/<code>height</code> are the displayed ones). A read-only sample throws <code>the sample is read only - copy it first</code>; a sample that has an open canvas throws <code>already has an open canvas</code></td></tr>
+        <tr><td><code>canvas.create({width, height, format?})</code></td><td>canvas</td><td>a new sample (1..16384 pixels a side, <code>"abgr"</code> by default, any format: RGB starts transparent, YUV black) and its canvas</td></tr>
+        <tr><td><code>canvas.overlay(sample, picture, {matrix?, paint?, cache?, apply_rotation?})</code>, <code>overlayAsync(...)</code></td><td>sample</td><td>one call per frame: opens the sample (a YUV one in overlay mode, bounded by the picture's bounds through <code>matrix</code>), draws the picture (<code>cache</code> on by default) and ends it. Bounds outside the sample throw <code>bounds are outside the sample</code></td></tr>
+        <tr><td><code>canvas.copy(sample, options?)</code></td><td>canvas</td><td>a writable copy of a (read-only) sample of any format, time and duration included, and its canvas; options as in <code>canvas.open</code></td></tr>
+        <tr><td><code>end()</code>, <code>endAsync()</code></td><td>sample / picture</td><td>finishes drawing and returns the sample (a recorder's canvas returns its <code>picture</code>). A sample made by <code>create</code>/<code>copy</code> becomes read-only, so it can be shared or sent; an opened sample stays as it was. The canvas can not be used after this. For a YUV or <code>bgra</code>/<code>rgba</code>/<code>rgb24</code>/<code>raw</code> sample, end writes the layer back into the sample: <code>endAsync()</code> does it off the script thread, and the sample stays claimed (no new canvas on it) until the promise resolves</td></tr>
+        <tr><td><code>sample</code>, <code>width</code>, <code>height</code></td><td></td><td>the sample and the drawing size</td></tr>
+        <tr><td><code>save()</code>, <code>save_layer({bounds?, paint?})</code>, <code>restore()</code>, <code>restore_to(count)</code>, <code>save_count</code></td><td></td><td>the matrix/clip stack; <code>save</code> and <code>save_layer</code> return the count before the save. A layer is blended with its paint's alpha and blend mode on restore</td></tr>
+        <tr><td><code>translate(x, y)</code>, <code>scale(sx, sy?)</code>, <code>rotate(degrees, cx?, cy?)</code>, <code>skew(sx, sy)</code>, <code>concat(m)</code>, <code>set_matrix(m)</code>, <code>reset_matrix()</code>, <code>matrix</code></td><td></td><td>the current transform; <code>matrix</code> reads it as 9 numbers</td></tr>
+        <tr><td><code>clip_rect(rect, op?, anti_alias?)</code>, <code>clip_rrect(rrect, op?, anti_alias?)</code>, <code>clip_path(path, op?, anti_alias?)</code>, <code>clip_bounds</code></td><td></td><td><code>op</code>: <code>"intersect"</code> (default) or <code>"difference"</code>; <code>anti_alias</code> defaults to true. <code>clip_bounds</code> is the clip in local coordinates, conservative (one pixel out)</td></tr>
+        <tr><td><code>clear(color)</code>, <code>draw_color(color, blend_mode?)</code>, <code>draw_paint(paint)</code></td><td></td><td>fill the whole clip: <code>clear</code> replaces the pixels, <code>draw_color</code> blends (<code>"src_over"</code> by default)</td></tr>
+        <tr><td><code>draw_line(p0, p1, paint)</code>, <code>draw_points(mode, points, paint)</code></td><td></td><td><code>mode</code>: <code>"points"</code>, <code>"lines"</code> (pairs) or <code>"polygon"</code> (an open polyline)</td></tr>
+        <tr><td><code>draw_rect(rect, paint)</code>, <code>draw_rrect(rrect, paint)</code>, <code>draw_drrect(outer, inner, paint)</code></td><td></td><td></td></tr>
+        <tr><td><code>draw_circle(center, radius, paint)</code>, <code>draw_oval(rect, paint)</code>, <code>draw_arc(rect, start, sweep, use_center, paint)</code></td><td></td><td>angles in degrees, clockwise from 3 o'clock</td></tr>
+        <tr><td><code>draw_path(path, paint)</code></td><td></td><td></td></tr>
+        <tr><td><code>draw_image(sample, [x, y]?, {sampling?, paint?, alpha?, converter?})</code></td><td></td><td>draws a video sample at its size, see <a href="#images">Images</a></td></tr>
+        <tr><td><code>draw_image_rect(sample, src, dst, {sampling?, paint?, constraint?, alpha?, converter?})</code></td><td></td><td>draws the <code>src</code> rect of the sample (null: all of it) scaled into <code>dst</code>. <code>constraint</code>: <code>"strict"</code> (default - never samples outside <code>src</code>) or <code>"fast"</code></td></tr>
+        <tr><td><code>draw_image_nine(sample, center, dst, {filter?, paint?, alpha?, converter?})</code></td><td></td><td>9-patch: the corners outside <code>center</code> (whole pixels inside the image) keep their size, the rest stretches to <code>dst</code>. <code>filter</code>: <code>"linear"</code> (default) or <code>"nearest"</code></td></tr>
+        <tr><td><code>draw_shadow(path, {z, light_pos, light_radius, ambient?, spot?, transparent?, geometric_only?, directional?})</code></td><td></td><td>the shadow of a path raised over the canvas, as in material design: <code>z</code> its height (a number, or <code>[a, b, c]</code> for <code>a&middot;x + b&middot;y + c</code>), <code>light_pos</code> <code>[x, y, z]</code> (with <code>directional: true</code> a direction, and <code>light_radius</code> the blur at height 1). <code>ambient</code>/<code>spot</code> colors default to 10% and 25% black. <code>transparent: true</code> for an occluder that is not opaque. The path itself is not drawn</td></tr>
+        <tr><td><code>draw_text(text, [x, y], font, paint?)</code></td><td></td><td>one line shaped with HarfBuzz (kerning, ligatures, bidi, and font fallback unless the font has <code>system: false</code>), its baseline starting at <code>[x, y]</code>; anti-aliased black without a paint</td></tr>
+        <tr><td><code>draw_paragraph(paragraph, [x, y]?)</code></td><td></td><td>a laid-out paragraph with its top-left at <code>[x, y]</code> (default <code>[0, 0]</code>)</td></tr>
+        <tr><td><code>draw_picture(picture, {matrix?, paint?, cache?})</code></td><td></td><td>replays a recorded picture; the paint's alpha, color filter and blend apply to it as a whole. <code>cache: true</code> draws the picture's raster instead - made once per picture (any script, any thread) and copied when the transform is a whole-pixel move (else it replays). A cached picture is one image, like a layer: its blend modes mix with each other, not with the pixels under it; draws outside its bounds are cut; edges can differ from a replay by a few levels</td></tr>
+        <tr><td><code>draw_vertices({positions, mode?, colors?, tex_coords?, indices?, blend?}, paint)</code></td><td></td><td>a triangle mesh: <code>mode</code> <code>"triangles"</code> (default), <code>"strip"</code> or <code>"fan"</code>; 3..65536 points; one color and/or texture point per position; <code>indices</code> pick positions. <code>colors</code> mix with the paint's shader (read at <code>tex_coords</code>) by <code>blend</code> (default <code>"modulate"</code>)</td></tr>
+        <tr><td><code>draw_atlas(sample, xforms, tex, {colors?, blend?, sampling?, cull?, paint?, alpha?, converter?})</code></td><td></td><td>many sprites from one image in one call: for each <code>[scos, ssin, tx, ty]</code> transform, the matching <code>tex</code> rect of the image; <code>colors</code> tint each sprite by <code>blend</code> (default <code>"modulate"</code>)</td></tr>
+    </tbody>
+</table>
+<p class="note">A canvas belongs to the script that made it. Drawing on a sample that was made read-only while the canvas was open throws: <code>end()</code> the canvas first.</p>
+
+<h2 id="yuv">YUV and other formats</h2>
+<p><code>bgra</code>, <code>rgba</code>, <code>rgb24</code> and <code>raw</code> samples are copied into an RGBA layer at open and back at end (<code>rgb24</code>/<code>raw</code> have no alpha: it is dropped). A YUV sample (<code>i420</code>, <code>i422</code>, <code>i444</code>, <code>nv12</code>, <code>nv21</code>, <code>yuy2</code>, <code>uyvy</code>, <code>i010</code>, <code>i210</code>, <code>i410</code>, <code>p010</code>) is drawn in one of two modes:</p>
+<table>
+    <thead><tr><th>mode</th><th>How</th><th>Use it for</th></tr></thead>
+    <tbody>
+        <tr><td><code>"overlay"</code> (default without a converter, or with <code>bounds</code>)</td><td>draws into a transparent layer the size of <code>bounds</code> (the whole frame by default, grown to whole chroma blocks) and blends it into the planes at end: RGB to YUV with the sample's <code>color_space</code> and <code>color_range</code> (BT.601 when untagged, limited unless <code>"full"</code>), alpha blended into luma per pixel and into chroma per block. Draw calls see a transparent layer, not the video: <code>clear</code>, blend modes and <code>draw_image</code> of the frame itself do not read it</td><td>live video: a 960x120 lower third on a 1080p frame takes about 0.2 ms (x86_64)</td></tr>
+        <tr><td><code>"convert"</code> (default with <code>converter</code>)</td><td>the whole frame through <code>converter</code> (media.plugin's <code>libyuv.converter()</code>, FFmpeg's swscale) to <code>abgr</code>, drawn, and back at end</td><td>drawing that needs the picture under it - blend modes, filters reading the background. Two full-frame conversions; chroma is resampled twice</td></tr>
+    </tbody>
+</table>
+<pre><code>const r = recorder.begin([96, 860, 1056, 980]);           //  once
+r.draw_rrect({rect: [96, 860, 1056, 980], r: 16}, {color: "rgba(10, 30, 80, 0.8)"});
+const lower_third = r.end();
+
+await canvas.overlayAsync(frame, lower_third);              //  every i420/nv12/p010 frame</code></pre>
+<p class="note"><code>bounds</code> are in the canvas' coordinates (the displayed ones with <code>apply_rotation</code>). <code>alpha</code> does not apply to an overlay layer.</p>
+
+<h2>recorder / picture</h2>
+<table>
+    <thead><tr><th>Call</th><th>Returns</th><th>Notes</th></tr></thead>
+    <tbody>
+        <tr><td><code>recorder.begin(bounds)</code></td><td>canvas</td><td>a canvas that records instead of drawing; <code>bounds</code> (a non-empty rect) is the picture's cull rect. Its <code>end()</code> returns the <code>picture</code></td></tr>
+        <tr><td><code>bounds</code>, <code>op_count</code></td><td>rect / number</td><td>the cull rect; about how many draw calls it holds</td></tr>
+        <tr><td><code>to_sample({width?, height?, format?})</code></td><td>sample</td><td>the cull rect drawn into a new read-only <code>"abgr"</code> (or <code>"argb"</code>) sample, scaled to <code>width</code> x <code>height</code> (the bounds' size by default)</td></tr>
+        <tr><td><code>object</code>, <code>picture.from(object)</code></td><td>object / picture</td><td>a picture is immutable: its native object (<code>"skia.picture"</code>) can be sent to other scripts and tasks, and replayed there</td></tr>
+    </tbody>
+</table>
+
+<h2>paint</h2>
+<p><code>new paint({color, alpha, style, stroke_width, stroke_cap, stroke_join, stroke_miter, anti_alias, blend_mode, dither})</code> - every option is also a read/write property. Defaults: opaque black, <code>"fill"</code>, anti-aliased. <code>copy()</code> returns an independent paint.</p>
+<table>
+    <thead><tr><th>Property</th><th>Values</th></tr></thead>
+    <tbody>
+        <tr><td><code>color</code></td><td>any color; reads back as <code>0xAARRGGBB</code></td></tr>
+        <tr><td><code>alpha</code></td><td>0..1, applied after <code>color</code></td></tr>
+        <tr><td><code>style</code></td><td><code>"fill"</code>, <code>"stroke"</code>, <code>"stroke_and_fill"</code></td></tr>
+        <tr><td><code>stroke_width</code>, <code>stroke_miter</code></td><td>&ge; 0; width 0 is a one-pixel hairline</td></tr>
+        <tr><td><code>stroke_cap</code></td><td><code>"butt"</code>, <code>"round"</code>, <code>"square"</code></td></tr>
+        <tr><td><code>stroke_join</code></td><td><code>"miter"</code>, <code>"round"</code>, <code>"bevel"</code></td></tr>
+        <tr><td><code>blend_mode</code></td><td>Skia's 29 modes: <code>clear src dst src_over dst_over src_in dst_in src_out dst_out src_atop dst_atop xor plus modulate screen overlay darken lighten color_dodge color_burn hard_light soft_light difference exclusion multiply hue saturation color luminosity</code></td></tr>
+        <tr><td><code>anti_alias</code>, <code>dither</code></td><td>true / false</td></tr>
+        <tr><td><code>shader</code>, <code>color_filter</code>, <code>image_filter</code>, <code>path_effect</code></td><td>an effect object, or <code>null</code> for none; read back as a new object for the same effect</td></tr>
+        <tr><td><code>mask_filter</code></td><td><code>{blur: {sigma, style?, respect_ctm?}}</code> or <code>null</code>: blurs the shape's coverage. <code>style</code>: <code>"normal"</code> (default), <code>"solid"</code> (blur outside only, solid inside), <code>"outer"</code> (outside only), <code>"inner"</code> (inside only). <code>respect_ctm</code> (default true) scales the blur with the canvas matrix. Read back as the value that was set</td></tr>
+    </tbody>
+</table>
+
+<h2 id="images">Images</h2>
+<p>Every image argument is a video sample. <code>argb</code>, <code>abgr</code> and <code>gray8</code> samples are drawn from their own memory without a copy; Skia holds the sample until it is done with it (an image shader keeps it as long as the shader lives). Other formats need <code>converter</code>, an <code>ivideo_converter</code> such as media.plugin's <code>libyuv.converter()</code>, which makes an <code>abgr</code> copy each call - convert once yourself (<code>libyuv.convert(sample, {format: "abgr"})</code>) when the same picture is drawn every frame. <code>alpha</code> is as in <code>canvas.open</code>: straight (<code>"unpremul"</code>) by default. Files are read and written with media.plugin's <code>image</code>: <code>c.draw_image(image.open("logo.png").sample(), [20, 20])</code>.</p>
+<p><code>sampling</code>: <code>"nearest"</code>, <code>"linear"</code> (default), <code>"mipmap"</code> (linear between mipmap levels - for strong downscaling), <code>"cubic"</code> (Mitchell) or <code>"catmull_rom"</code>.</p>
+<p class="note">A writable sample drawn as an image is read as it is at drawing time - and an image shader over it sees later changes. Freeze or copy it to be sure.</p>
+
+<h2>shader</h2>
+<p>Colors for a paint instead of its <code>color</code>. Immutable: made once and reused on any paint, canvas and script. <code>new shader()</code> throws. <code>tile</code> is <code>"clamp"</code> (default), <code>"repeat"</code>, <code>"mirror"</code> or <code>"decal"</code> (transparent outside); <code>matrix</code> maps the shader's space to the canvas.</p>
+<table>
+    <thead><tr><th>Factory</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>shader.linear(p0, p1, colors, stops?, tile?, matrix?)</code></td><td>a gradient from <code>p0</code> to <code>p1</code>. <code>colors</code>: 2 or more colors; <code>stops</code>: as many numbers, 0..1 ascending (evenly spaced when absent or null)</td></tr>
+        <tr><td><code>shader.radial(center, radius, colors, stops?, tile?, matrix?)</code></td><td>a circular gradient</td></tr>
+        <tr><td><code>shader.conical(c0, r0, c1, r1, colors, stops?, tile?, matrix?)</code></td><td>a gradient between two circles (Canvas 2D <code>createRadialGradient</code>)</td></tr>
+        <tr><td><code>shader.sweep(center, start?, end?, colors, stops?, tile?, matrix?)</code></td><td>a gradient around the center, clockwise from <code>start</code> to <code>end</code> degrees (0 and 360 by default; 0 is 3 o'clock)</td></tr>
+        <tr><td><code>shader.image(sample, {tile_x?, tile_y?, sampling?, matrix?, alpha?, converter?})</code></td><td>a sample as a pattern</td></tr>
+        <tr><td><code>shader.color(color)</code></td><td>one color</td></tr>
+        <tr><td><code>shader.blend(mode, dst, src)</code></td><td>two shaders blended with a blend mode</td></tr>
+        <tr><td><code>shader.noise({type?, base_frequency?, octaves?, seed?})</code></td><td>Perlin noise: <code>type</code> <code>"fractal"</code> (default) or <code>"turbulence"</code>, <code>base_frequency</code> a number or <code>[fx, fy]</code> (0.05), <code>octaves</code> 1..32 (2)</td></tr>
+    </tbody>
+</table>
+
+<h2>color_filter</h2>
+<p>Changes each color drawn with a paint (or, as <code>image_filter.color_filter</code>, a layer). Immutable; <code>new color_filter()</code> throws.</p>
+<table>
+    <thead><tr><th>Factory</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>color_filter.matrix(m)</code></td><td>20 numbers, a row-major 4&times;5 matrix over straight r, g, b, a in 0..1; the fifth column adds (0..1 units)</td></tr>
+        <tr><td><code>color_filter.blend(color, mode)</code></td><td>blends a color over every pixel</td></tr>
+        <tr><td><code>color_filter.compose(outer, inner)</code></td><td><code>inner</code> first, then <code>outer</code></td></tr>
+        <tr><td><code>color_filter.table(t)</code></td><td>lookup tables of 256 numbers 0..255: one array for r, g and b, or <code>{a?, r?, g?, b?}</code></td></tr>
+        <tr><td><code>color_filter.srgb_to_linear()</code>, <code>linear_to_srgb()</code></td><td>the sRGB transfer curve and its inverse</td></tr>
+        <tr><td><code>color_filter.grayscale()</code>, <code>sepia()</code>, <code>brightness(amount)</code></td><td>BT.709 luma, a sepia tone, and adding <code>amount</code> (-1..1) to r, g and b</td></tr>
+    </tbody>
+</table>
+
+<h2>image_filter</h2>
+<p>Filters everything a paint draws as one picture: on a draw call, or on a layer (<code>c.save_layer({paint: {image_filter}})</code> ... <code>c.restore()</code>). <code>input</code> is another image filter applied first (null: what is drawn). Immutable; <code>new image_filter()</code> throws.</p>
+<table>
+    <thead><tr><th>Factory</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>image_filter.blur(sigma_x, sigma_y?, input?, tile?)</code></td><td>Gaussian blur (<code>sigma_y</code> defaults to <code>sigma_x</code>; <code>tile</code> <code>"decal"</code> by default)</td></tr>
+        <tr><td><code>image_filter.drop_shadow(dx, dy, sigma_x, sigma_y, color, {only?, input?})</code></td><td>a blurred, offset shadow under the picture; <code>only: true</code> draws the shadow alone</td></tr>
+        <tr><td><code>image_filter.offset(dx, dy, input?)</code></td><td>moves the picture</td></tr>
+        <tr><td><code>image_filter.color_filter(filter, input?)</code></td><td>a color filter on the picture</td></tr>
+        <tr><td><code>image_filter.compose(outer, inner)</code>, <code>image_filter.merge([filters])</code></td><td>one after the other; several drawn over each other</td></tr>
+        <tr><td><code>image_filter.dilate(rx, ry?, input?)</code>, <code>erode(rx, ry?, input?)</code></td><td>grows / shrinks shapes (max / min of each channel within the radii)</td></tr>
+        <tr><td><code>image_filter.matrix(m, sampling?, input?)</code></td><td>transforms the picture</td></tr>
+        <tr><td><code>image_filter.image(sample, {src?, dst?, sampling?, alpha?, converter?})</code>, <code>image_filter.shader(shader)</code></td><td>a sample or a shader as the picture (sources: they ignore what is drawn)</td></tr>
+    </tbody>
+</table>
+
+<h2>path_effect</h2>
+<p>Changes a path's geometry before it is stroked or filled. Immutable; <code>new path_effect()</code> throws.</p>
+<table>
+    <thead><tr><th>Factory</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>path_effect.dash(intervals, phase?)</code></td><td>dashes: an even count of on/off lengths, starting <code>phase</code> into them</td></tr>
+        <tr><td><code>path_effect.corner(radius)</code></td><td>rounds sharp corners</td></tr>
+        <tr><td><code>path_effect.discrete(length, deviation, seed?)</code></td><td>breaks the path into <code>length</code> segments moved randomly by up to <code>deviation</code> (hand-drawn look)</td></tr>
+        <tr><td><code>path_effect.trim(start, stop, inverted?)</code></td><td>keeps the part between two fractions (0..1) of each contour, or everything else</td></tr>
+        <tr><td><code>path_effect.path_1d(path, advance, phase?, style?)</code></td><td>stamps <code>path</code> every <code>advance</code> along the path; <code>style</code> <code>"translate"</code> (default), <code>"rotate"</code> or <code>"morph"</code></td></tr>
+        <tr><td><code>path_effect.compose(outer, inner)</code>, <code>path_effect.sum(a, b)</code></td><td>one after the other; both drawn</td></tr>
+    </tbody>
+</table>
+
+<h2>path</h2>
+<p><code>new path()</code> starts an empty path. Drawing calls take numbers: <code>move_to(x, y)</code>, <code>line_to(x, y)</code>, <code>quad_to(x1, y1, x2, y2)</code>, <code>conic_to(x1, y1, x2, y2, weight)</code>, <code>cubic_to(x1, y1, x2, y2, x3, y3)</code>, <code>arc_to(x1, y1, x2, y2, radius)</code> (tangent arc, as Canvas 2D) or <code>arc_to(rx, ry, rotation, large, sweep, x, y)</code> (SVG arc), <code>close()</code>; <code>r_move_to</code>, <code>r_line_to</code>, <code>r_quad_to</code>, <code>r_conic_to</code>, <code>r_cubic_to</code>, <code>r_arc_to</code> take offsets from the last point.</p>
+<table>
+    <thead><tr><th>Member</th><th>Returns</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>add_rect(rect)</code>, <code>add_rrect(rrect)</code>, <code>add_oval(rect)</code>, <code>add_circle(center, radius)</code>, <code>add_arc(rect, start, sweep)</code>, <code>add_poly(points, close = true)</code>, <code>add_path(path, matrix?)</code></td><td></td><td>add closed contours (or another path)</td></tr>
+        <tr><td><code>fill_type</code></td><td>string</td><td><code>"winding"</code> (default), <code>"even_odd"</code>, <code>"inverse_winding"</code>, <code>"inverse_even_odd"</code></td></tr>
+        <tr><td><code>bounds</code></td><td>rect</td><td>the bounds of the points (control points included)</td></tr>
+        <tr><td><code>contains(point)</code></td><td>bool</td><td>whether the point is inside, by the fill type</td></tr>
+        <tr><td><code>transform(matrix)</code></td><td></td><td>transforms the path in place</td></tr>
+        <tr><td><code>copy()</code></td><td>path</td><td>an independent copy</td></tr>
+        <tr><td><code>to_svg()</code>, <code>path.from_svg(text)</code></td><td>string / path</td><td>SVG path data out and in; bad data throws <code>not SVG path data</code></td></tr>
+        <tr><td><code>path.op(a, b, op)</code></td><td>path</td><td>boolean operation: <code>"union"</code>, <code>"intersect"</code>, <code>"difference"</code> (a minus b), <code>"reverse_difference"</code>, <code>"xor"</code></td></tr>
+        <tr><td><code>stroke(paint)</code></td><td>path</td><td>the outline the paint's stroke would fill</td></tr>
+        <tr><td><code>measure({closed?})</code></td><td>path_measure</td><td>lengths along all contours, end to end. <code>length</code>; <code>pos_tan(distance)</code> returns <code>{pos: [x, y], tan: [dx, dy]}</code> (null for an empty path); <code>segment(start, stop)</code> returns the piece between two distances as a path</td></tr>
+    </tbody>
+</table>
+
+<h2>Text</h2>
+<p>A <code>typeface</code> is a font file's face; a <code>font</code> is a typeface at a size, for one shaped line (<code>canvas.draw_text</code>); a <code>paragraph</code> is styled text, wrapped and aligned (<code>canvas.draw_paragraph</code>). Font lookups, shaping and layout share one process-wide font collection: the fonts registered with <code>font.register</code> first, then the system's (see <a href="#fonts">Fonts</a>). <code>system: false</code> (or <code>fonts: {system: false}</code>) uses the registered fonts only - text then looks the same on every target.</p>
+<pre><code>import {canvas, font, paragraph} from "skia.plugin";
+
+font.register("Brand", await font.loadAsync("fonts/Brand-Bold.ttf"));
+const c = canvas.create({width: 640, height: 160});
+const title = new font({family: ["Brand", "sans-serif"], size: 40});
+c.draw_text("Live from Sofia", [20, 60], title, {color: "#ffcc00"});
+
+const p = await paragraph.buildAsync({align: "center", max_lines: 2, ellipsis: "…"},
+    [{text: "Breaking: ", style: {weight: 700}}, "Skia lays out text with HarfBuzz and ICU."]);
+await p.layoutAsync(600);
+c.draw_paragraph(p, [20, 80]);</code></pre>
+
+<h3>typeface</h3>
+<p>Made by <code>font.load</code>, <code>font.register</code> and <code>font.match</code> (<code>new typeface()</code> throws). Read-only: <code>family</code>, <code>weight</code> (100..900), <code>width</code> (1..9, 5 is normal), <code>slant</code> (<code>"upright"</code>, <code>"italic"</code>, <code>"oblique"</code>), <code>glyph_count</code>.</p>
+
+<h3>font</h3>
+<table>
+    <thead><tr><th>Member</th><th>Returns</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>font.load(source, {index?})</code> / <code>font.loadAsync(...)</code></td><td>typeface</td><td>a face from a file path or bytes (ArrayBuffer, typed array); <code>index</code> picks a face of a collection (.ttc). Throws/rejects <code>cannot read</code> or <code>not a font</code>. The async form reads and parses the file on the pool</td></tr>
+        <tr><td><code>font.register(name, source, {index?})</code></td><td>typeface</td><td>adds a face (a typeface, a path or bytes) to the process-wide collection under the family <code>name</code>, for every script</td></tr>
+        <tr><td><code>font.match({family, weight?, width?, slant?, system?})</code></td><td>typeface or null</td><td>the best face of the first family that exists; <code>family</code> is a name or an array in fallback order</td></tr>
+        <tr><td><code>font.families({system?})</code></td><td>string[]</td><td>the registered families, then the system's</td></tr>
+        <tr><td><code>new font({typeface | family, size, weight, width, slant, edging, hinting, subpixel, embolden, scale_x, skew_x, system})</code></td><td>font</td><td>all optional. <code>size</code> 16 by default; <code>family</code> a name or a fallback array (a missing family throws <code>no font family</code>); none: the default face. <code>edging</code>: <code>"alias"</code>, <code>"antialias"</code> (default), <code>"subpixel"</code>; <code>hinting</code>: <code>"none"</code>, <code>"slight"</code>, <code>"normal"</code>, <code>"full"</code>; <code>subpixel</code> positioning is on by default. <code>system: false</code>: no system fallback for glyphs the font lacks</td></tr>
+        <tr><td><code>size</code></td><td>number</td><td>read/write, &gt; 0</td></tr>
+        <tr><td><code>typeface</code></td><td>typeface</td><td></td></tr>
+        <tr><td><code>metrics</code></td><td>object</td><td><code>{ascent, descent, leading, line_spacing, top, bottom, cap_height, x_height, avg_char_width, max_char_width, underline_position, underline_thickness}</code> - ascent and top are negative (above the baseline)</td></tr>
+        <tr><td><code>measure(text)</code></td><td>object</td><td><code>{width, bounds}</code> of the shaped line: the advance and the ink bounds relative to the baseline origin</td></tr>
+    </tbody>
+</table>
+
+<h3>paragraph</h3>
+<p><code>paragraph.build(style, spans)</code> / <code>paragraph.buildAsync(...)</code> makes a paragraph; <code>new paragraph()</code> throws. It must be laid out at a width before it is measured or drawn.</p>
+<table>
+    <thead><tr><th>Argument</th><th>Keys</th></tr></thead>
+    <tbody>
+        <tr><td><code>style</code></td><td><code>align</code> (<code>"left"</code>, <code>"right"</code>, <code>"center"</code>, <code>"justify"</code>, <code>"start"</code>, <code>"end"</code>), <code>direction</code> (<code>"ltr"</code>, <code>"rtl"</code>), <code>max_lines</code>, <code>ellipsis</code> (shown where a too long last line is cut), <code>height</code> (line height as a multiple of the size), <code>style</code> (the text style every span starts from: black, 16 px), <code>fonts: {system}</code></td></tr>
+        <tr><td><code>spans</code></td><td>an array of strings, <code>{text, style?}</code> or <code>{placeholder: {width, height, alignment?, baseline_offset?}}</code> (room for an inline image; <code>alignment</code>: <code>"baseline"</code>, <code>"above_baseline"</code>, <code>"below_baseline"</code>, <code>"top"</code>, <code>"bottom"</code>, <code>"middle"</code>)</td></tr>
+        <tr><td>text style</td><td>Flutter's <code>TextStyle</code>: <code>color</code>, <code>background</code> (a color), <code>foreground</code> (a paint - overrides <code>color</code>), <code>family</code> (a name or a fallback array), <code>size</code>, <code>weight</code> (1..1000), <code>width</code> (1..9), <code>slant</code>, <code>letter_spacing</code>, <code>word_spacing</code>, <code>height</code>, <code>decoration</code> (<code>"underline"</code>, <code>"overline"</code>, <code>"line_through"</code> or an array of them), <code>decoration_style</code> (<code>"solid"</code>, <code>"double"</code>, <code>"dotted"</code>, <code>"dashed"</code>, <code>"wavy"</code>), <code>decoration_color</code>, <code>decoration_thickness</code>, <code>shadows</code> (<code>[{color, offset?, blur?}]</code>), <code>features</code> (<code>{liga: 0, tnum: 1}</code>), <code>locale</code></td></tr>
+    </tbody>
+</table>
+<table>
+    <thead><tr><th>Member</th><th>Returns</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>layout(width)</code> / <code>layoutAsync(width)</code></td><td></td><td>shapes and wraps the text at <code>width</code> pixels (<code>Infinity</code>: one line per hard break). The async form runs on the pool; until it settles every other use of the paragraph throws <code>a layout is running</code></td></tr>
+        <tr><td><code>width</code>, <code>height</code>, <code>longest_line</code>, <code>min_intrinsic_width</code>, <code>max_intrinsic_width</code>, <code>alphabetic_baseline</code>, <code>ideographic_baseline</code></td><td>number</td><td>after a layout; before one they throw <code>call layout(width) first</code></td></tr>
+        <tr><td><code>did_exceed_max_lines</code></td><td>bool</td><td>the text was cut at <code>max_lines</code></td></tr>
+        <tr><td><code>unresolved_glyphs</code></td><td>number</td><td>characters no font had a glyph for</td></tr>
+        <tr><td><code>line_metrics</code></td><td>object[]</td><td>per line: <code>{start, end, end_excluding_whitespace, end_including_newline, hard_break, ascent, descent, height, width, left, baseline, line_number}</code>; indices count UTF-16 units</td></tr>
+        <tr><td><code>rects_for_range(start, end, {height?, width?})</code></td><td>object[]</td><td><code>[{rect, direction}]</code> covering the text between two UTF-16 indices (a selection); <code>height</code>: <code>"tight"</code>, <code>"max"</code>, <code>"include_line_spacing_middle"</code>/<code>_top</code>/<code>_bottom</code>, <code>"strut"</code>; <code>width</code>: <code>"tight"</code>, <code>"max"</code></td></tr>
+        <tr><td><code>position_at([x, y])</code></td><td>object</td><td><code>{position, affinity}</code>: the text index nearest a point (a hit test)</td></tr>
+        <tr><td><code>word_boundary(index)</code></td><td>number[]</td><td><code>[start, end]</code> of the word at an index</td></tr>
+    </tbody>
+</table>
+<p class="note">One lock covers font lookups, shaping and layout across scripts and tasks; drawing a laid-out paragraph does not take it.</p>
+
+<h2>skia</h2>
+<p><code>new skia()</code> creates the plugin object. Skia, HarfBuzz, FreeType, ICU and the trimmed ICU data are linked into the plugin and not exported; nothing is loaded from the system except fonts (and fontconfig on Linux x86_64).</p>
+<table>
+    <thead><tr><th>Member</th><th>Returns</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>milestone()</code></td><td>number</td><td>the Skia milestone the plugin is built with (160)</td></tr>
+        <tr><td><code>breaks(text, type)</code></td><td>number[]</td><td>the UTF-8 byte offsets where <code>text</code> may break, <code>0</code> and the end included. <code>type</code> is <code>"line"</code>, <code>"word"</code>, <code>"grapheme"</code> or <code>"sentence"</code>; any other value throws <code>unknown break type</code></td></tr>
+        <tr><td><code>paragraph(text, width)</code></td><td>object</td><td>lays out <code>text</code> at 16 px in the system's default font, wrapped at <code>width</code> pixels, and returns <code>{families, lines, height, longest_line}</code>: the number of font families the system has, the line count, the height and the widest line. <code>width</code> must be &gt; 0, otherwise it throws</td></tr>
+    </tbody>
+</table>
+
+<h2>Text data</h2>
+<p>The plugin carries its own ICU data (about 730 KB): the root grapheme, word, line and sentence rules and the Thai, Lao, Khmer and Burmese dictionaries. Chinese and Japanese have no dictionary: their lines break between any two characters. Locale data, collation, converters, calendars and time zones are left out.</p>
+
+<h2 id="fonts">Fonts</h2>
+<table>
+    <thead><tr><th>Target</th><th>Fonts from</th></tr></thead>
+    <tbody>
+        <tr><td>Linux x86_64</td><td>fontconfig</td></tr>
+        <tr><td>Linux arm64 / arm</td><td>the files in <code>/usr/share/fonts</code></td></tr>
+        <tr><td>Android</td><td><code>/system/fonts</code> (<code>fonts.xml</code>)</td></tr>
+        <tr><td>macOS, iOS</td><td>CoreText</td></tr>
+        <tr><td>Windows</td><td>DirectWrite</td></tr>
+    </tbody>
+</table>
+<p class="note">Without system fonts (or with <code>system: false</code>) only registered fonts are used; text with no font at all still lays out, with empty glyphs counted in <code>unresolved_glyphs</code>.</p>
+
+<p id="limits">For a script with <a href="../async/index.html#folder-limits">folder limits</a> font files must be in <code>data</code> or <code>shared</code>. The fonts of the system stay
+usable.</p>
+
+<h2>Examples</h2>
+<table>
+    <thead><tr><th>Script</th><th>Shows</th></tr></thead>
+    <tbody>
+        <tr><td><a href="shapes.voda.html">shapes.voda</a></td><td>shapes, paths, a path operation and a transform, saved as <code>shapes.png</code> with media.plugin</td></tr>
+        <tr><td><a href="effects.voda.html">effects.voda</a></td><td>gradients, an image pattern, filters, a dashed path, a blurred shadow and a card shadow, saved as <code>effects.png</code></td></tr>
+        <tr><td><a href="live.voda.html">live.voda</a></td><td>graphics on live video: a clip decoded with FFmpeg.plugin, a recorded lower third and a running timecode blended into every YUV frame off the script thread, encoded again to <code>live.mp4</code></td></tr>
+        <tr><td><a href="overlay.voda.html">overlay.voda</a></td><td>a recorded lower third blended on an <code>i420</code> frame (overlay with bounds), saved as <code>overlay.png</code></td></tr>
+        <tr><td><a href="text.voda.html">text.voda</a></td><td>a shaped title, a styled, centered paragraph cut at three lines with an ellipsis, saved as <code>text.png</code>; line and Thai word breaks</td></tr>
+    </tbody>
+</table>
+
+<footer>voda &mdash; skia plugin documentation.</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

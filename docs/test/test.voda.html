@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; test.voda</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap viewer">
+<header>
+    <h1>test.voda</h1>
+    <p class="spec">
+        <a href="index.html">&larr; API page</a> &middot;
+        <a href="test.voda">raw script</a> &middot;
+        drag the bottom-right corner of the listing to resize it
+    </p>
+</header>
+<pre class="source"><code class="language-voda">#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  a test file for voda:test - run it with "voda test test.voda"
+//
+import {test, describe, beforeAll, afterAll, beforeEach, expect, mock, spyOn, args} from "voda:test";
+
+//  a small piece of code to test
+class Cart {
+    items = [];
+    add (name, price) { this.items.push({name, price}); }
+    get total () { return this.items.reduce((sum, item) =&gt; sum + item.price, 0); }
+}
+
+describe("Cart", () =&gt; {
+    let cart;
+    beforeEach(() =&gt; { cart = new Cart(); });
+
+    test("starts empty", () =&gt; {
+        expect(cart.items).toEqual([]);
+        expect(cart.total).toBe(0);
+    });
+
+    test("adds up the prices", () =&gt; {
+        cart.add("tea", 2.5);
+        cart.add("cake", 4.25);
+        expect(cart.items).toHaveLength(2);
+        expect(cart.items).toContainEqual({name: "tea", price: 2.5});
+        expect(cart.total).toBeCloseTo(6.75);
+    });
+
+    test.each([[1, 1, 2], [2, 3, 5], [0.1, 0.2, 0.3]])("%d + %d is %d", (a, b, sum) =&gt; {
+        cart.add("a", a);
+        cart.add("b", b);
+        expect(cart.total).toBeCloseTo(sum);
+    });
+});
+
+describe("async code", () =&gt; {
+    let started;
+    beforeAll(() =&gt; { started = Date.now(); });
+    afterAll(() =&gt; console.log(`async suite took ${Date.now() - started} ms`));
+
+    test("awaits a promise", async () =&gt; {
+        const value = await new Promise((resolve) =&gt; setTimeout(() =&gt; resolve(42), 10));
+        expect(value).toBe(42);
+    });
+
+    test("checks a rejection", async () =&gt; {
+        await expect(Promise.reject(new RangeError("too big"))).rejects.toThrow(RangeError);
+        await expect(Promise.resolve([1, 2])).resolves.toEqual([1, 2]);
+    }, {timeout: 1000});
+});
+
+describe("mocks and spies", () =&gt; {
+    test("a mock records its calls", () =&gt; {
+        const onSave = mock((x) =&gt; x * 2);
+        [1, 2, 3].forEach((n) =&gt; onSave(n));
+        expect(onSave).toHaveBeenCalledTimes(3);
+        expect(onSave).toHaveBeenLastCalledWith(3);
+        expect(onSave).toHaveReturnedWith(4);
+    });
+
+    test("a spy watches a method and is restored", () =&gt; {
+        const spy = spyOn(Math, "max");
+        expect(Math.max(1, 5)).toBe(5);
+        expect(spy).toHaveBeenCalledWith(1, 5);
+        spy.mockRestore();
+        expect(Math.max).not.toBe(spy);
+    });
+});
+
+test("errors", () =&gt; {
+    expect(() =&gt; JSON.parse("{")).toThrow(SyntaxError);
+    expect(() =&gt; { throw new Error("no such user"); }).toThrow(/no such/);
+    expect({id: 7, user: {name: "ann"}}).toMatchObject({user: {name: "ann"}});
+});
+
+//  only on a machine that has it; args is what --json gave:
+//  voda test test.voda --json '{"slow": true}'
+test.skipIf("windows" === script.os)("a POSIX path", () =&gt; {
+    expect(script.options.path).toMatch(/^\//);
+});
+test.skipIf(!args.slow)("a slow check, only when asked for", async () =&gt; {
+    await new Promise(resolve =&gt; setTimeout(resolve, 200));
+});
+
+test.todo("checkout with coupons");
+</code></pre>
+<footer>voda &mdash; test.voda</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; voda_js</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap">
+<header>
+    <h1>voda_js</h1>
+    <p class="spec">library &mdash; the runtime: scripts, coroutines and the pool</p>
+    <p class="lead">
+        The runtime that loads scripts and runs them as coroutines. It also exposes
+        the <code>script</code> global described in the core_js library. Script
+        spawning lives in <code>voda:async</code>.
+    </p>
+<!-- native-docs:begin -->
+<!-- native-docs:end -->
+</header>
+
+<h2>Top-level await</h2>
+<p>
+    Scripts are modules, so <code>await</code> works at the top level. Timers and
+    pending host operations keep the script alive. A top-level await with
+    no remaining work that could resolve it fails with a diagnostic.
+</p>
+<h2 id="c-api">The C API: <code>voda_js.h</code></h2>
+<p>A program runs scripts through the C header <code>voda_js.h</code> of the SDK. It is valid C and
+C++, and no exception leaves it. There are two ways to run a script:</p>
+<ul>
+    <li><code>voda_eval(source, &amp;opts)</code> runs one script on the calling thread and returns when
+    it and everything it started has ended. Its <code>parent</code> is <code>null</code>. The
+    <code>voda</code> command line uses it.</li>
+    <li><code>voda_create(source, &amp;opts)</code> makes a handle and <code>voda_run(script)</code>
+    runs it on the calling thread. The host picks the thread: its main thread, or a thread it starts
+    for each script. Several scripts can run at once, each on its own thread, and they share the
+    pool that runs their tasks. While a script runs, any thread may talk to it through the handle.
+    The script's <code>parent</code> is the host.</li>
+</ul>
+<pre><code class="language-cpp">voda_options opts = {0};
+opts.name = "worker";
+opts.message = on_message;                 // parent.post() / parent.sendAsync() of the script
+opts.param = &amp;app;
+voda_script* const s = voda_create("parent.onmessage = (n) =&gt; n * 2;", &amp;opts);
+std::jthread runner{[s] {voda_run(s);}};   // or voda_run(s) on this thread
+
+voda_value const msg = {.type = VODA_TYPE_I32, .i32 = 21};
+voda_send(s, &amp;msg, on_reply, &amp;app);      // on_reply gets 42, on the script's thread
+voda_close(s);                             // no more messages: the script ends
+runner.join();
+voda_release(s);</code></pre>
+<p>The <a href="../cpp_demo/index.html">cpp_demo</a> host runs two scripts on their own threads and
+passes messages between them.</p>
+
+<h3>Functions</h3>
+<table>
+    <thead><tr><th>Function</th><th>Description</th></tr></thead>
+    <tbody>
+        <tr><td><code>voda_version()</code></td><td>the version text of the library; do not free it</td></tr>
+        <tr><td><code>voda_eval(source, opts)</code></td><td>runs a script on the calling thread until it and everything it started has ended. <code>true</code> when it finished, <code>false</code> when it failed or the arguments are invalid. The result comes with <code>VODA_EVENT_FINISH</code></td></tr>
+        <tr><td><code>voda_create(source, opts)</code></td><td>a handle of a script that <code>voda_run()</code> runs, or <code>NULL</code> when the arguments are invalid (the reason is logged). It copies the source and the options and sets the log level of the process</td></tr>
+        <tr><td><code>voda_run(script)</code></td><td>runs the script on the calling thread until it has ended. Every callback of the script runs on this thread. A script runs once: a second call returns <code>false</code></td></tr>
+        <tr><td><code>voda_post(script, msg)</code></td><td>a message to the script's <code>parent.onmessage</code>, without an answer. Any thread, also before <code>voda_run()</code>: the messages wait and arrive in order. <code>false</code> when the message is invalid, the host has closed or the script has ended</td></tr>
+        <tr><td><code>voda_send(script, msg, fn, param)</code></td><td>the same, and <code>fn(answer, param)</code> gets what the handler returned (a promise is awaited) or <code>VODA_TYPE_ERROR</code> with what it threw. When it returns <code>true</code>, <code>fn</code> is called exactly once, also with an error when the script ends without answering; when it returns <code>false</code>, never. The script runs until its handler has answered; a message that no handler took does not keep it running</td></tr>
+        <tr><td><code>voda_close(script)</code></td><td>ends the host's side, like <code>instance.close()</code> of a task: messages sent before still arrive, later ones are refused, and a script that only waits for messages ends</td></tr>
+        <tr><td><code>voda_stop(script)</code></td><td>stops the script and everything it started, with the normal teardown; it then fails with <code>stopped</code>. Before <code>voda_run()</code> the script stops at once</td></tr>
+        <tr><td><code>voda_release(script)</code></td><td>frees the handle and closes the host's side. A script that runs goes on, and <code>voda_run()</code> returns as usual. <code>NULL</code> does nothing</td></tr>
+        <tr><td><code>voda_reply_send(reply, value)</code></td><td>answers a <code>parent.sendAsync()</code> of the script: its promise is fulfilled with <code>value</code>. Any thread, now or later. It frees the reply. <code>false</code> when the value is invalid; the promise is rejected with the reason</td></tr>
+        <tr><td><code>voda_reply_fail(reply, text)</code></td><td>answers a <code>parent.sendAsync()</code> with an error: its promise is rejected with an <code>Error</code> of <code>text</code>. It frees the reply</td></tr>
+    </tbody>
+</table>
+
+<h3>Options and callbacks</h3>
+<table>
+    <thead><tr><th><code>voda_options</code></th><th>Description</th></tr></thead>
+    <tbody>
+        <tr><td><code>name</code></td><td>the name of the script; a file of that name in <code>path</code> is its file (<code>import.meta.url</code>)</td></tr>
+        <tr><td><code>args</code></td><td>JSON text: the argument of the script's default function</td></tr>
+        <tr><td><code>path</code>, <code>exec</code>, <code>libs</code></td><td>the script, binaries and libraries folders, UTF-8. <code>NULL</code> is the current folder. A folder that does not exist is an error</td></tr>
+        <tr><td><code>data</code></td><td>the folder for the files of the script: it reads and writes there, and relative names start there. It must not overlap the other folders. <code>NULL</code>: the script has no folder for files</td></tr>
+        <tr><td><code>shared</code></td><td>a folder the script can only read, or <code>NULL</code></td></tr>
+        <tr><td><code>unlimited</code></td><td><code>false</code>: the <a href="../async/index.html#folder-limits">folder limits</a> are on, the script reaches only <code>data</code> and <code>shared</code> and imports code only from <code>path</code>, <code>libs</code> and <code>exec</code>. <code>true</code>: it reaches every file of the process, relative names start in the current folder, and <code>data</code> is the system temp folder when <code>NULL</code></td></tr>
+        <tr><td><code>allow_plugins</code>, <code>ban_plugins</code></td><td>the only plugins the script may import, and those it may not, separated by commas: <code>"sqlite,media"</code>. An empty <code>allow_plugins</code> allows none, <code>NULL</code> all. See <a href="../async/index.html#plugin-lists">allowed and banned plugins</a></td></tr>
+        <tr><td><code>event</code></td><td><code>void (voda_event, voda_value const*, void* param)</code>: once <code>VODA_EVENT_START</code> (value null), <code>VODA_EVENT_ERROR</code> for each error that does not end the script, <code>VODA_EVENT_STDOUT</code> / <code>VODA_EVENT_STDERR</code> for console output (with <code>console_events</code>), and once <code>VODA_EVENT_FINISH</code></td></tr>
+        <tr><td><code>message</code></td><td><code>void (voda_value const* msg, voda_reply* reply, void* param)</code>: the script's <code>parent.post()</code> (<code>reply</code> is <code>NULL</code>) and <code>parent.sendAsync()</code>. The host answers every reply exactly once with <code>voda_reply_send()</code> or <code>voda_reply_fail()</code>; until then the script's promise waits. Without it, <code>parent.post()</code> and <code>parent.sendAsync()</code> throw</td></tr>
+        <tr><td><code>param</code></td><td>the <code>param</code> of <code>event</code> and <code>message</code></td></tr>
+        <tr><td><code>stack_size</code></td><td>the coroutine stack in bytes; 0 is the default (8 MB, 16 MB in Debug)</td></tr>
+        <tr><td><code>level</code></td><td>the log level, <code>VODA_LOG_LEVEL_TRACE</code> &hellip; <code>VODA_LOG_LEVEL_OFF</code>. It is the level of the whole process: the last <code>voda_eval()</code> or <code>voda_create()</code> sets it</td></tr>
+        <tr><td><code>is_cached</code></td><td><code>true</code> caches sources and bytecode across scripts; <code>false</code> for debugging</td></tr>
+        <tr><td><code>console_events</code></td><td><code>true</code>: the console output of the script and its tasks comes as events, see below; <code>false</code>: it goes to the process's stdout and stderr</td></tr>
+        <tr><td><code>stop_on_signals</code></td><td><code>SIGINT</code> and <code>SIGTERM</code> stop the script, see below</td></tr>
+    </tbody>
+</table>
+<p>Callbacks run on the thread of <code>voda_run()</code> or <code>voda_eval()</code>, while the script
+waits for them, so they must not block. A GUI host forwards what it needs to its own thread, for
+example with <code>PostMessage</code> on Windows. A callback can call <code>voda_post()</code>,
+<code>voda_send()</code>, <code>voda_close()</code>, <code>voda_stop()</code> and the replies of any
+script, but not <code>voda_run()</code> or <code>voda_eval()</code>: from a script's thread they
+return <code>false</code>.</p>
+
+<h3>Values</h3>
+<p>A <code>voda_value</code> is a tagged union: <code>type</code> and one of <code>b</code>,
+<code>i8</code> &hellip; <code>i64</code>, <code>f</code>, <code>d</code>, <code>str</code> or
+<code>buf</code>. The same type carries messages, answers and the <code>FINISH</code> result.</p>
+<table>
+    <thead><tr><th>Type</th><th>Host to script</th><th>Script to host</th></tr></thead>
+    <tbody>
+        <tr><td><code>VODA_TYPE_BOOL</code></td><td><code>true</code> / <code>false</code></td><td>a boolean</td></tr>
+        <tr><td><code>VODA_TYPE_I8</code>, <code>I16</code>, <code>I32</code>, <code>I64</code></td><td>a Number (a BigInt for an <code>I64</code> beyond 2<sup>53</sup>)</td><td><code>I32</code> for a Number that is a 32-bit integer, <code>I64</code> for a BigInt</td></tr>
+        <tr><td><code>VODA_TYPE_FLOAT</code>, <code>DOUBLE</code></td><td>a Number</td><td><code>DOUBLE</code> for any other Number</td></tr>
+        <tr><td><code>VODA_TYPE_STR</code></td><td>a string, from <code>str.ptr</code> and <code>str.len</code></td><td>a string</td></tr>
+        <tr><td><code>VODA_TYPE_BUF</code></td><td>an <code>ArrayBuffer</code> with a copy of the bytes</td><td>an <code>ArrayBuffer</code></td></tr>
+        <tr><td><code>VODA_TYPE_JSON</code></td><td>the parsed JSON text: arrays and objects</td><td>everything else, as JSON text. It loses what JSON cannot hold: voda objects and functions become <code>null</code>, a <code>Map</code> an array of pairs, a <code>Date</code> an ISO string</td></tr>
+        <tr><td><code>VODA_TYPE_NULL</code></td><td><code>null</code></td><td><code>null</code> or <code>undefined</code></td></tr>
+        <tr><td><code>VODA_TYPE_ERROR</code></td><td>refused: answer with <code>voda_reply_fail()</code></td><td>an error: what a handler threw, a failed script (message and stack)</td></tr>
+    </tbody>
+</table>
+<p>The host's values are copied before the call returns. Pointers in a value from a script are
+never <code>NULL</code> for <code>STR</code>, <code>BUF</code>, <code>JSON</code> and
+<code>ERROR</code>, are not NUL-terminated and are valid only until the callback returns: copy
+them to keep them.</p>
+
+<h2>Embedding and errors</h2>
+<p><code>voda_eval()</code> and <code>voda_run()</code> are synchronous. Call them from a host thread.
+Their callbacks run on the script's thread: starting another synchronous
+evaluation there returns <code>false</code>. Use a <code>task</code> of <code>voda:async</code> inside
+a script or schedule a separate call on a host thread.</p>
+<p>The caches of sources, bytecode and plugins are shared by all scripts of the process. They are
+emptied when the last running script ends; while scripts run, plugins nobody uses are unloaded
+after a while.</p>
+<p>Supply <code>voda_options.name</code> and its folder paths as UTF-8, including
+when embedding the runtime on Windows.</p>
+<p><code>voda_options.console_events</code> sends the console output of the script and of every
+task it starts to the <code>event</code> callback: one <code>VODA_EVENT_STDOUT</code> for each
+<code>log</code>, <code>info</code>, <code>debug</code>, <code>dirxml</code>, <code>dir</code>,
+<code>table</code>, <code>count</code> and <code>time...</code> call, and one
+<code>VODA_EVENT_STDERR</code> for each <code>error</code>, <code>warn</code>, <code>assert</code>,
+<code>trace</code> and <code>fatal</code> (two for <code>fatal</code>: the message, then the C++
+stack). The value is a <code>VODA_TYPE_STR</code>: the text with every line indented by the open
+groups and no final newline. Like every callback, it runs on the thread of <code>voda_eval()</code>
+or <code>voda_run()</code>; the output of each script keeps its order, and all of it comes before
+<code>FINISH</code>. <code>console.clear()</code> does nothing then. Without the option, or without
+an <code>event</code> callback, the output goes to the process's stdout and stderr, which is the
+fastest way and what the <code>voda</code> command line uses.</p>
+<p><code>voda_options.stop_on_signals</code> makes <code>SIGINT</code> and <code>SIGTERM</code> stop the
+script and everything it started &mdash; task instances, child processes, timers, sockets &mdash; with
+the same teardown as any stop, then <code>voda_eval()</code> or <code>voda_run()</code> returns <code>false</code> and the
+<code>FINISH</code> error is <code>interrupted by SIGINT</code> or <code>interrupted by SIGTERM</code>.
+It is off by default, because an embedding application owns its signals; the <code>voda</code> command
+line sets it, and exits with code 130 for <code>SIGINT</code> (Ctrl-C) and 143 for <code>SIGTERM</code>.</p>
+<p><code>console.fatal</code> and <code>logger.fatal</code> print a C++ stack trace with
+C++23 <code>std::stacktrace</code> when the standard library provides it. libc++ 23
+has no <code>&lt;stacktrace&gt;</code>, so those builds print that the trace is
+unavailable instead of C++ frames.</p>
+<p>The <code>FINISH</code> event carries the default export or an error.
+Throwing or rejecting at the top level fails evaluation. A background promise
+that remains rejected without a handler at the script loop's microtask checkpoint is
+reported through the logger and <code>VODA_EVENT_ERROR</code>; it does not
+change the top-level result. Attaching a handler during the same microtask
+checkpoint suppresses the diagnostic.</p>
+
+<h2>Checking changes</h2>
+<p>From the repository root, using the Linux Clang Release build:</p>
+<pre><code>build=obj/linux/clang/Release
+ctest --test-dir "$build" -R '^tests_(core_js|voda_js|async_js)$' --output-on-failure
+"$build/src/libs/core_js/bench_core_js/bench_core_js" --benchmark_filter=BM_native_promise_batch
+"$build/src/libs/voda_js/bench_voda_js/bench_voda_js" --benchmark_filter='BM_cached_task_source_bytes|BM_process_long_line'
+"$build/src/apps/voda/voda" src/apps/voda/tests/stress/async_transfers.test.voda</code></pre>
+<p>The promise benchmark compares callback and future completion at equal batch
+sizes. The cached-task benchmark includes one initial compile and 32 starts;
+the pipe benchmark checks delivery of one long line. Compare the same sizes and
+wall-time medians on an idle machine. The installed <code>tests/run.sh --stress</code>
+also runs the cross-thread string/buffer and queued UTF-8 pipe workloads.</p>
+<p>On Linux, use the <code>clang-asan</code> (AddressSanitizer/UBSan) and
+<code>clang-tsan</code> (ThreadSanitizer) CMake presets. Both use Release
+optimization and enable the sanitizer hooks for Boost.Context stack switches.
+For <code>clang-asan</code>, use
+<code>ASAN_OPTIONS=detect_leaks=1:log_path=/tmp/voda-asan</code> and
+<code>UBSAN_OPTIONS=halt_on_error=1</code> when running the suites.
+The <code>clang-asan</code> test preset and <code>tests/run.sh</code> put
+<code>detect_stack_use_after_return=0</code> in front of <code>ASAN_OPTIONS</code>:
+with use-after-return detection every coroutine gets its own fake stack frames,
+and a coroutine torn down without returning never frees them. Set it in
+<code>ASAN_OPTIONS</code> when running <code>voda</code> under ASan directly. Routing sanitizer messages
+to their own file keeps Boost.Context's stack-switch warning out of tests that
+check the application's stderr byte for byte.</p>
+
+<h2>Examples</h2>
+<table>
+    <thead><tr><th>Script</th><th>Shows</th></tr></thead>
+    <tbody>
+        <tr><td><a href="await.voda.html">await.voda</a></td><td>top-level await, timers, Promise.all, try/catch</td></tr>
+    </tbody>
+</table>
+
+<footer>voda &mdash; voda_js library documentation.</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

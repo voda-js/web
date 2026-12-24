@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; transcode.voda</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap viewer">
+<header>
+    <h1>transcode.voda</h1>
+    <p class="spec">
+        <a href="index.html">&larr; API page</a> &middot;
+        <a href="transcode.voda">raw script</a> &middot;
+        drag the bottom-right corner of the listing to resize it
+    </p>
+</header>
+<pre class="source"><code class="language-voda">#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  transcode: two seconds of generated video and audio written to an MP4,
+//  read back and transcoded to Matroska (H.264 -&gt; VP9 when the build has
+//  it), then remuxed into MPEG-TS in memory - no decoding
+//
+import {ffmpeg, input, output} from "FFmpeg.plugin";
+
+const fs = await import("voda:fs");
+const dir = fs.tempDirectoryPath().toString() + "/voda-ffmpeg-transcode";
+fs.createDirectories(dir);
+const width = 320, height = 180;
+
+//  MP4 and Matroska keep the codec's headers in the file, not in the first packets
+const options = {flags: "+global_header"};
+
+//  sample i of a grey video that gets brighter
+function grey (i)
+{
+    const pixels = new Uint8Array(width * height * 3 / 2).fill(16 + i * 3);
+    return ffmpeg.video_sample({format: "i420", width, height, time: i * 33333, duration: 33333}, pixels);
+}
+
+//  10 ms number i of a 440 Hz tone
+function tone (i)
+{
+    const wave = new Float32Array(480).map((_, n) =&gt; {
+        const seconds = (i * 480 + n) / 48000;
+        return 0.3 * Math.sin(2 * Math.PI * 440 * seconds);
+    });
+    return ffmpeg.audio_sample({format: "f32", rate: 48000, channels: 1, time: i * 10000}, 480, wave);
+}
+
+//  writes the packets an encoder gave
+async function write_all (file, packets, stream)
+{
+    for (const packet of packets) {
+        await file.writeAsync(packet, stream);
+    }
+}
+
+//  1. generated frames and a tone into an MP4
+{
+    const venc = ffmpeg.video_encoder({codec: "h264", width, height, bitrate: 500_000, options});
+    const aenc = ffmpeg.audio_encoder({codec: "aac", format: "f32", rate: 48000, channels: 1, options});
+    const mp4 = new output(`${dir}/generated.mp4`);
+    const video = mp4.add_stream(venc);
+    const audio = mp4.add_stream(aenc);
+    for (let i = 0; i &lt; 60; ++i) {
+        await write_all(mp4, await venc.encodeAsync(grey(i)), video);
+    }
+    await write_all(mp4, await venc.flushAsync(), video);       //  the frames the encoder still holds
+    for (let i = 0; i &lt; 200; ++i) {
+        await write_all(mp4, aenc.encode(tone(i)), audio);
+    }
+    await write_all(mp4, aenc.flush(), audio);
+    await mp4.closeAsync();
+}
+
+//  2. read it back: decode the video, encode it again, copy the audio
+const src = new input(`${dir}/generated.mp4`);
+const streams = src.streams.map(s =&gt; `${s.media} ${s.codec}`);
+console.log(`${src.format}: ${src.duration / 1e6} s, ${streams.join(", ")}`);
+const v = src.streams.find(s =&gt; "video" === s.media);
+const a = src.streams.find(s =&gt; "audio" === s.media);
+const vp9_encoders = ffmpeg.codecs({encoder: true, name: "libvpx-vp9"});
+const codec = 0 &lt; vp9_encoders.length ? "vp9" : "h264";
+const dec = src.decoder(v.index, {threads: 1});
+const enc = ffmpeg.video_encoder({codec, width, height, bitrate: 400_000, options});
+const mkv = new output(`${dir}/transcoded.mkv`);
+const out_video = mkv.add_stream(enc);
+const out_audio = mkv.add_stream(src, a.index);
+let frames = 0;
+for (let p; null !== (p = await src.readAsync());) {
+    if (p.stream === a.index) {
+        await mkv.writeAsync(p.packet, out_audio);              //  as it is
+        continue;
+    }
+    for (const frame of dec.decode(p.packet)) {
+        ++frames;
+        await write_all(mkv, await enc.encodeAsync(frame), out_video);
+    }
+}
+//  the end of the file: first the frames the decoder holds, then the packets of the encoder
+for (const frame of dec.flush()) {
+    await write_all(mkv, enc.encode(frame), out_video);
+}
+await write_all(mkv, enc.flush(), out_video);
+await mkv.closeAsync();
+const result = new input(`${dir}/transcoded.mkv`);
+const codecs = result.streams.map(s =&gt; s.codec);
+console.log(`transcoded ${frames} frames to ${codec}: ${codecs.join(" + ")}`);
+
+//  3. remux the MP4 into MPEG-TS in memory
+src.seek(0);
+const ts = new output(null, {format: "mpegts"});
+for (const s of src.streams) {
+    ts.add_stream(src, s.index);
+}
+for (let p; null !== (p = src.read());) {
+    ts.write(p.packet, p.stream);
+}
+ts.close();
+const bytes = ts.take();
+const remuxed = new input(bytes);
+console.log(`remuxed to mpegts in memory: ${bytes.byteLength} bytes, ${remuxed.streams.length} streams`);
+</code></pre>
+<footer>voda &mdash; transcode.voda</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

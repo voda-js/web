@@ -1,0 +1,12 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+
+const bytes = "caf\xe9\0";
+const encoded = btoa(bytes);
+console.log(encoded); // Y2Fm6QA=
+
+const decoded = atob("Y2Fm6QA\n"); // Padding can be omitted.
+console.log(Array.from(decoded, byte => byte.charCodeAt(0))); // [99, 97, 102, 233, 0]

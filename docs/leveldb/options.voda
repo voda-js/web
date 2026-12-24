@@ -1,0 +1,35 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  leveldb - open options and maintenance calls.
+//
+import {leveldb, destroy} from "leveldb.plugin";
+import * as fs from "voda:fs";
+
+const dir = fs.tempDirectoryPath().toString() + "/voda-leveldb-options-" + Date.now();
+fs.removeAll(dir);
+
+const db = new leveldb(dir, {
+    createIfMissing: true,
+    writeBufferSize: 1024 * 1024,
+    blockSize: 4096,
+    compression: "snappy",
+    cacheSize: 4 * 1024 * 1024,
+    bloomBits: 10,
+});
+
+for (let i = 0; i < 1000; ++i) {
+    db.put(`data/${i}`, "x".repeat(100));
+}
+
+console.log("stats:\n" + db.getProperty("leveldb.stats"));
+console.log("approx bytes:", db.getApproximateSizes("data/", "data/z"));
+
+db.compactRange();
+console.log("compacted:", db.getApproximateSizes("data/", "data/z"));
+
+db.close();
+destroy(dir, {paranoidChecks: true});
+fs.removeAll(dir);

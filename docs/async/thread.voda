@@ -1,0 +1,19 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  Run scripts on dedicated workers. Read worker.js and its JS imports
+//  again on every start so edits are visible during development.
+//
+import {thread} from "voda:async";
+
+const worker = new thread("worker.js", {options: {is_cached: false}});
+worker.onmessage = ({n, sum}, from) => console.log(`instance ${from.id}: 1..${n} = ${sum}`);
+
+const first = worker.start({n: 10});
+const second = worker.start({n: 20});
+console.log(`results: ${(await Promise.all([first.waitAsync(), second.waitAsync()])).join(", ")}`);
+
+// The OS worker can be reused; its new instance has a fresh runtime.
+console.log(`one more: ${await worker.runAsync({n: 5})}`);

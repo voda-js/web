@@ -1,0 +1,40 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  rocksdb - open, read, write, delete, close.
+//
+import {rocksdb, destroy, version} from "rocksdb.plugin";
+import * as fs from "voda:fs";
+
+const dir = fs.tempDirectoryPath().toString() + "/voda-rocksdb-example-" + Date.now();
+fs.removeAll(dir);
+
+console.log("rocksdb", version);
+
+const db = new rocksdb(dir, {createIfMissing: true, bloomBits: 10});
+console.log("open:", db.isOpen, db.path);
+
+db.put("hello", "world");
+db.put("answer", 42);
+db.put("object", {a: 1, list: [true, "two"]});
+db.put("bytes", new Uint8Array([0, 1, 2, 255]).buffer);
+
+console.log("hello:", db.get("hello"));
+console.log("answer:", db.get("answer"));
+console.log("object:", JSON.stringify(db.get("object")));
+console.log("bytes:", new Uint8Array(db.get("bytes")).join(","));
+console.log("missing:", db.get("missing"));
+console.log("has hello:", db.has("hello"));
+console.log("multiGet:", JSON.stringify(db.multiGet(["hello", "answer", "missing"])));
+
+db.del("hello");
+console.log("after del:", db.get("hello"));
+console.log("sequence:", db.sequence);
+
+db.close();
+console.log("closed:", db.isOpen);
+
+destroy(dir);
+fs.removeAll(dir);

@@ -1,0 +1,35 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  rocksdb - checkpoints: a consistent, openable copy of a live database.
+//
+import {rocksdb, destroy} from "rocksdb.plugin";
+import * as fs from "voda:fs";
+
+const dir = fs.tempDirectoryPath().toString() + "/voda-rocksdb-checkpoint-" + Date.now();
+fs.removeAll(dir);
+
+const backup = dir + "-checkpoint";
+fs.removeAll(backup);
+
+const db = new rocksdb(dir);
+for (let i = 0; i < 100; ++i) {
+    db.put(`row/${i}`, i);
+}
+
+//  the directory must not exist yet; files are hard-linked where possible
+await db.createCheckpointAsync(backup);
+db.put("row/0", "changed after the checkpoint");
+db.close();
+
+const copy = new rocksdb(backup);
+console.log("checkpoint row/0:", copy.get("row/0"));
+console.log("checkpoint rows:", copy.entries("row/", "row/z").length);
+copy.close();
+
+destroy(dir);
+destroy(backup);
+fs.removeAll(dir);
+fs.removeAll(backup);

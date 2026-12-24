@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; media.voda</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap viewer">
+<header>
+    <h1>media.voda</h1>
+    <p class="spec">
+        <a href="index.html">&larr; API page</a> &middot;
+        <a href="media.voda">raw script</a> &middot;
+        drag the bottom-right corner of the listing to resize it
+    </p>
+</header>
+<pre class="source"><code class="language-voda">#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  images, video and audio in a prompt. The small model of the tests takes all
+//  three but writes nonsense; a real one needs its projector file as well:
+//
+//    voda media.voda --json '{"model": "model.gguf", "mmproj": "mmproj.gguf", "file": "photo.jpg"}'
+//
+//  Needs FFmpeg.plugin, which makes the samples here. Frames from a decoder, a
+//  camera or skia.plugin work the same way.
+//
+import {model, session} from "llama-cpp.plugin";
+import {ffmpeg} from "FFmpeg.plugin";
+import {file} from "voda:fs";
+
+const tests = script.options.path + "/../../tests/llama-cpp/models";
+
+export default async function (args)
+{
+    const m = args?.model
+        ? new model(args.model, {mmproj: args.mmproj})
+        : new model(tests + "/tinyLFM3-Omni-for-testing-Q2_K.gguf",
+                    {mmproj: tests + "/mmproj-tinyLFM3-Omni-for-testing-Q2_K.gguf", gpu_layers: 0});
+    const ask = async (what, ...content) =&gt; {
+        const s = new session(m, {temperature: 0});
+        const answer = await s.generateAsync({messages: [{role: "user", content}]}, {max_tokens: 60});
+        console.log(`${what}: ${s.used} tokens, ${JSON.stringify(answer.text)}`);
+    };
+
+    //  the bytes of a JPEG, PNG, GIF, BMP, WAV, MP3 or FLAC file
+    if (args?.file) {
+        const bytes = new file(args.file).read();
+        await ask("file", new Uint8Array(bytes), "What is this?");
+    }
+
+    if (m.info.vision) {
+        //  a video sample is an image, an array of them with increasing times is a video
+        const frame = (i) =&gt; {
+            //  red, green or blue: only channel i % 3 of each pixel is on
+            const pixels = new Uint8Array(128 * 96 * 3).map((_, n) =&gt; n % 3 === i % 3 ? 255 : 0);
+            return ffmpeg.video_sample({format: "rgb24", width: 128, height: 96, time: i * 500_000}, pixels);
+        };
+        await ask("image", frame(0), "Which color is this?");
+        await ask("video", [0, 1, 2, 3].map(frame), "Which colors does the video show?");
+    }
+    if (m.info.audio) {
+        //  one sample or an array of chunks, of any rate and format
+        const rate = 48000;
+        const size = rate / 10;
+        const chunk = (n) =&gt; {
+            //  100 ms of a 440 Hz tone
+            const wave = new Float32Array(size).map((_, i) =&gt; {
+                const seconds = (n * size + i) / rate;
+                return 0.3 * Math.sin(2 * Math.PI * 440 * seconds);
+            });
+            return ffmpeg.audio_sample({format: "f32", rate, channels: 1}, size, wave);
+        };
+        const second = Array.from({length: 10}, (_, n) =&gt; chunk(n));
+        await ask("audio", second, "What do you hear?");
+    }
+}
+</code></pre>
+<footer>voda &mdash; media.voda</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

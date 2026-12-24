@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; signaling.voda</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap viewer">
+<header>
+    <h1>signaling.voda</h1>
+    <p class="spec">
+        <a href="index.html">&larr; API page</a> &middot;
+        <a href="signaling.voda">raw script</a> &middot;
+        drag the bottom-right corner of the listing to resize it
+    </p>
+</header>
+<pre class="source"><code class="language-voda">#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  signaling - a WebRTC call set up over a WebSocket. The server side
+//  answers and echoes every data channel message back; the client side
+//  offers, sends video and talks over the data channel. Offer, answer and
+//  candidates travel as JSON messages: {offer}, {answer}, {candidate}.
+//  Both sides run in this script; split them to run on two machines (and
+//  give the peers ice_servers when there is NAT between them).
+//
+//      voda signaling.voda
+//
+import {client, server} from "voda:net:ws";
+import {peer} from "WebRtc.plugin";
+import {libyuv} from "media.plugin";
+import {setTimeout as sleep} from "timers/promises";
+
+//  sends the peer's candidates over the socket; hands everything else to 'on'.
+//  {done, send}: send() queues a message of its own (the offer)
+function signal (pc, ws, on)
+{
+    //  one send at a time on a WebSocket: candidates and the answer queue up
+    let sending = Promise.resolve();
+    const send = (msg) =&gt; {
+        sending = sending.then(() =&gt; ws.sendAsync(JSON.stringify(msg)));
+        return sending;
+    };
+    const out = (async () =&gt; {
+        for (let ev; null !== (ev = await pc.eventAsync());) {
+            if ("candidate" === ev.type) {
+                await send({candidate: ev.candidate});
+            } else {
+                await on(ev);
+            }
+        }
+    })();
+    const inbound = (async () =&gt; {
+        for (let text; null !== (text = await ws.receiveAsync());) {
+            const msg = JSON.parse(text);
+            if (msg.offer) {
+                await pc.set_remoteAsync(msg.offer);
+                await send({answer: await pc.answerAsync()});
+            } else if (msg.answer) {
+                await pc.set_remoteAsync(msg.answer);
+            } else if ("candidate" in msg) {
+                await pc.add_candidateAsync(msg.candidate);
+            }
+        }
+        pc.close();         //  the other side hung up
+    })();
+    return {done: Promise.all([out, inbound]).then(() =&gt; sending), send};
+}
+
+//  waits for an offer on a WebSocket and answers it
+async function answering_side (listener)
+{
+    const ws = await listener.acceptAsync();
+    const pc = new peer();
+
+    const echo = async (chat) =&gt; {
+        await chat.readyAsync();
+        for (let m; null !== (m = await chat.readAsync());) {
+            chat.send(`echo: ${m}`);
+        }
+    };
+    const count = async (track) =&gt; {
+        let frames = 0;
+        while (null !== await track.readAsync()) {
+            ++frames;
+        }
+        console.log(`server: the call ended after ${frames} video frames`);
+    };
+
+    const signals = signal(pc, ws, async (ev) =&gt; {
+        if ("data_channel" === ev.type) {
+            await echo(ev.channel);
+        } else if ("track" === ev.type) {
+            count(ev.track);        //  not awaited: the next events must come through
+        } else if ("state" === ev.type) {
+            console.log(`server: ${ev.state}`);
+        }
+    });
+    await signals.done;
+}
+
+//  connects to the WebSocket and sends the offer
+async function offering_side (url)
+{
+    const ws = await new client({timeout: 5000}).connectAsync(url);
+    const pc = new peer();
+    const video = pc.add_video();
+    const chat = pc.data_channel("chat");
+    const signals = signal(pc, ws, async (ev) =&gt; {
+        if ("state" === ev.type) {
+            console.log(`client: ${ev.state}`);
+        }
+    });
+    signals.send({offer: await pc.offerAsync()});
+
+    await chat.readyAsync();
+    for (const text of ["hello", "how are you?"]) {
+        chat.send(text);
+        console.log(`client got "${await chat.readAsync()}"`);
+    }
+    for (let i = 0; i &lt; 30; ++i) {
+        const pixels = new Uint8Array(160 * 120 * 3 / 2).fill(i * 8);
+        video.write(libyuv.frame({format: "i420", width: 160, height: 120}, pixels));
+        await sleep(33);
+    }
+    pc.close();
+    await ws.closeAsync(1000, "bye");
+    await signals.done;
+}
+
+const listener = new server({timeout: 5000});
+const port = listener.listen(0, "127.0.0.1");
+try {
+    await Promise.all([answering_side(listener), offering_side(`ws://127.0.0.1:${port}/call`)]);
+} finally {
+    listener.close();
+}
+</code></pre>
+<footer>voda &mdash; signaling.voda</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

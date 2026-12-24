@@ -1,0 +1,42 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  sqlite - open options and maintenance calls.
+//
+import {sqlite, destroy} from "sqlite.plugin";
+import * as fs from "voda:fs";
+
+const path = fs.tempDirectoryPath().toString() + "/voda-sqlite-options-" + Date.now();
+fs.removeAll(path);
+
+const db = new sqlite(path, {
+    createIfMissing: true,
+    journalMode: "wal",
+    synchronous: "normal",
+    busyTimeout: 5000,
+    foreignKeys: true,
+    cacheSize: -8000,
+    mmapSize: 64 * 1024 * 1024,
+    tempStore: "memory",
+});
+
+for (let i = 0; i < 1000; ++i) {
+    db.put(`data/${i}`, "x".repeat(100));
+}
+
+console.log("stats:\n" + db.getProperty("sqlite.stats"));
+console.log("journal:", db.getProperty("sqlite.journalMode"));
+console.log("integrity:", db.getProperty("sqlite.integrityCheck"));
+console.log("approx bytes:", db.getApproximateSizes("data/", "data/z"));
+console.log("file bytes:", db.getApproximateSizes());
+
+db.compactRange();
+console.log("after vacuum:", db.getApproximateSizes());
+console.log("optimize:", db.optimize());
+console.log("checkpoint:", db.checkpoint());
+
+db.close();
+destroy(path, {journalMode: "wal"});
+fs.removeAll(path);

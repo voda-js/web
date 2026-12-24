@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; convert</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap">
+<header>
+    <h1>convert</h1>
+    <p class="spec">import &hellip; from <code>"voda:convert"</code> &mdash; json, cbor, msgpack, bson, ubjson, bjdata</p>
+    <p class="lead">
+        Converts JS objects to bytes and back: as UTF-8 JSON text or in one of the binary
+        formats. Use it to store a value in a file or a database, or to send it over a socket.
+        Loaded on first import.
+    </p>
+</header>
+
+<h2>Formats</h2>
+<p>Each export is an object with the same two functions.</p>
+<table>
+    <thead><tr><th>Export</th><th>Format</th></tr></thead>
+    <tbody>
+        <tr><td><code>json</code></td><td>JSON text, UTF-8 encoded (RFC 8259)</td></tr>
+        <tr><td><code>cbor</code></td><td>Concise Binary Object Representation (RFC 8949)</td></tr>
+        <tr><td><code>msgpack</code></td><td>MessagePack</td></tr>
+        <tr><td><code>bson</code></td><td>Binary JSON, as MongoDB stores it; the top level must be an object</td></tr>
+        <tr><td><code>ubjson</code></td><td>Universal Binary JSON</td></tr>
+        <tr><td><code>bjdata</code></td><td>Binary JData, UBJSON with more number types</td></tr>
+    </tbody>
+</table>
+
+<h2>Functions</h2>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>&lt;format&gt;.encode(value)</code></td><td>returns a new <code>ArrayBuffer</code> with <code>value</code> in the format. <code>value</code> must be an object or an array; it is converted as <code>JSON.stringify()</code> does: <code>toJSON()</code> is called (a <code>Date</code> becomes its ISO string), <code>undefined</code>, functions and symbols are left out of objects and become <code>null</code> in arrays, <code>NaN</code> and <code>Infinity</code> become <code>null</code>. The keys of an object are written in sorted order, not in the order of the object. Integers stay integers in the binary formats</td></tr>
+        <tr><td><code>&lt;format&gt;.decode(data)</code></td><td>reads <code>data</code>, an <code>ArrayBuffer</code>, a typed array or a <code>DataView</code>, and returns the value. All bytes must belong to one value. A binary string of CBOR, MessagePack, BSON or BJData becomes <code>{bytes: [...], subtype: n}</code>, with <code>subtype</code> <code>null</code> when the data has none</td></tr>
+    </tbody>
+</table>
+
+<h2>Errors</h2>
+<p>Both functions throw at once; nothing is returned in part.</p>
+<table>
+    <thead><tr><th>Cause</th><th>Error</th></tr></thead>
+    <tbody>
+        <tr><td>no argument</td><td><code>TypeError</code>: the function needs 1 argument</td></tr>
+        <tr><td><code>encode()</code> of a string, number, boolean, <code>null</code> or <code>undefined</code></td><td><code>&lt;format&gt;.encode: the value must be an object or an array</code> (<code>TypeError</code>)</td></tr>
+        <tr><td><code>encode()</code> of a cycle, a <code>BigInt</code>, or objects and arrays nested deeper than 1000 levels</td><td><code>&lt;format&gt;.encode:</code> and the reason (<code>TypeError</code>)</td></tr>
+        <tr><td><code>bson.encode()</code> of an array</td><td><code>bson.encode: to serialize to BSON, top-level type must be object, but is array</code> (<code>TypeError</code>)</td></tr>
+        <tr><td><code>decode()</code> of anything but bytes, or of a <code>SharedArrayBuffer</code></td><td><code>&lt;format&gt;.decode: the data must be an ArrayBuffer, a typed array or a DataView</code> (<code>TypeError</code>)</td></tr>
+        <tr><td><code>decode()</code> of bytes that are not one complete value of the format: cut short, wrong, or followed by more bytes</td><td><code>&lt;format&gt;.decode:</code> and what the reader found, with the byte position (<code>SyntaxError</code>)</td></tr>
+        <tr><td><code>decode()</code> of objects and arrays nested deeper than 1000 levels</td><td><code>&lt;format&gt;.decode: the data is nested deeper than 1000 levels</code> (<code>RangeError</code>); the reader stops there, so no data can exhaust the stack</td></tr>
+        <tr><td><code>decode()</code> of data that declares more values than it has bytes: a UBJSON typed container of <code>null</code>, <code>true</code> or <code>false</code>, which gives a count but no bytes per item (BJData does not allow these containers: <code>SyntaxError</code>)</td><td><code>&lt;format&gt;.decode: the data declares more values than it has bytes</code> (<code>RangeError</code>); the reader stops before it makes them, so a few bytes cannot fill the memory</td></tr>
+    </tbody>
+</table>
+<p class="note">The values are plain JSON: a <code>Map</code>, a <code>Set</code> or a typed array is encoded as JSON.stringify() sees it, and a <code>BigInt</code> throws. Integers beyond 2<sup>53</sup> lose precision when they are decoded to a JS number. To pass values with all their types to another script, use the messages of <code>voda:async</code>.</p>
+
+<h2>Examples</h2>
+<table>
+    <thead><tr><th>Script</th><th>Shows</th></tr></thead>
+    <tbody>
+        <tr><td><a href="convert.voda.html">convert.voda</a></td><td>one object in every format, sizes, decoding from a typed array, errors</td></tr>
+    </tbody>
+</table>
+
+<footer>voda &mdash; convert module documentation.</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

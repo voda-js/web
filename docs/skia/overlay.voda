@@ -1,0 +1,35 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  skia plugin - a lower third recorded once and blended on a YUV frame
+//  (overlay mode: only the lower third's pixels are touched), saved as
+//  overlay.png.
+//
+import {canvas, recorder, font, shader} from "skia.plugin";
+import {image, libyuv} from "media.plugin";
+
+//  once: record the graphic
+const box = [24, 200, 456, 250];
+const r = recorder.begin(box);
+r.draw_rrect({rect: box, r: 10}, {color: "rgba(10, 30, 80, 0.85)"});
+r.draw_rect([24, 200, 32, 250], {color: "#ffcc00"});
+const label = new font({
+    family: ["Noto Sans", "DejaVu Sans", "Helvetica Neue", "sans-serif"],
+    size: 24,
+    weight: 700,
+});
+r.draw_text("Live from Sofia", [46, 233], label, {color: "white", anti_alias: true});
+const lower_third = r.end();
+
+//  a stand-in for a decoded frame: a gradient, as BT.709 i420
+const bg = canvas.create({width: 480, height: 270});
+bg.draw_paint({shader: shader.linear([0, 0], [480, 270], ["#1b5e20", "#0d47a1"])});
+const frame = libyuv.convert(bg.end(), {format: "i420", space: "bt709"});
+
+//  every frame: blend the picture (drawn once, then cached) into the planes
+await canvas.overlayAsync(frame, lower_third);
+
+image.from_sample(libyuv.convert(frame, {format: "abgr"})).save("overlay.png");
+console.log(`overlay: ${lower_third.op_count} ops in ${JSON.stringify(lower_third.bounds)}`);

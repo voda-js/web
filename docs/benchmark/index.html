@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; benchmark</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap">
+<header>
+    <h1>benchmark</h1>
+    <p class="spec">plugin &mdash; import <code>benchmark</code> from <code>"bench.plugin"</code></p>
+    <p class="lead">Google Benchmark exposed to scripts. Register JavaScript cases, then run them; Google Benchmark prints its usual table. Every script has its own case registry &mdash; cases never leak between scripts or threads.</p>
+</header>
+
+<h2>benchmark</h2>
+<p>The module exports a single <code>benchmark</code> object per script. It is not a class: call its methods directly. The cases registered on it belong to this script only and are freed with its context.</p>
+<table>
+    <thead><tr><th>Call</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>benchmark.add(name, fn[, params])</code></td><td>registers a case on this script's benchmark object. Every iteration calls <code>fn(params)</code>; <code>params</code> is passed as one argument and defaults to <code>undefined</code>. Returns <code>true</code> when the case was registered, <code>false</code> for an empty or already used name.</td></tr>
+        <tr><td><code>benchmark.run([options])</code></td><td>runs the cases registered on this object and prints Google Benchmark's report. <code>options.minTime</code> is Google Benchmark's <code>--benchmark_min_time</code> (<code>"0.01s"</code>, <code>"1x"</code>); without it the library's default applies. Cases from other scripts are never included. It can be called again; the cases stay registered. Runs from different scripts are serialized because Google Benchmark has process-wide state.</td></tr>
+        <tr><td><code>benchmark.count</code></td><td>the number of cases registered on this object.</td></tr>
+        <tr><td><code>benchmark.sleep(ms)</code></td><td>A pool thread for blocking work sleeps <code>ms</code>; returns the milliseconds it really took. Only the calling script waits: the other scripts of its thread keep running.</td></tr>
+        <tr><td><code>benchmark.sleepAsync(ms)</code></td><td>The same, as a Promise: the script keeps running meanwhile.</td></tr>
+    </tbody>
+</table>
+<p class="note">Cases run on the script's own thread, one at a time. The time spent inside the callback is what gets measured; the callback must return a number (the plugin converts it to a 32-bit integer, and a non-numeric return raises <code>Not a number!</code>). If a case throws, the remaining cases are skipped and the exception is rethrown to the script.</p>
+
+<h2>Examples</h2>
+<table>
+    <thead><tr><th>Script</th><th>Shows</th></tr></thead>
+    <tbody>
+        <tr><td><a href="benchmark.voda.html">benchmark.voda</a></td><td>registering cases with and without parameters, then running them</td></tr>
+    </tbody>
+</table>
+
+<footer>voda &mdash; benchmark plugin documentation.</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda documentation</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap">
+<header>
+    <h1>voda documentation</h1>
+    <p class="lead">
+        One folder per module, library, plugin and SDK example, installed next to
+        <code>tests/</code>. Every folder has an <code>index.html</code> with the API
+        and runnable example scripts.
+    </p>
+</header>
+
+<section class="card">
+    <h2>Running an example</h2>
+    <p>From the install tree, where <code>docs/</code> and <code>tests/</code> live together:</p>
+    <pre><code>&lt;prefix&gt;/bin/voda &lt;prefix&gt;/docs/fs/file.voda</code></pre>
+    <p class="note">
+        From the source tree the same script is under
+        <code>src/modules/&lt;name&gt;/docs/</code>, <code>src/modules/voda/&lt;name&gt;/docs/</code>
+        or <code>src/libs/&lt;name&gt;/docs/</code>.
+        The scripts use only the public runtime, so they behave the same in both places.
+    </p>
+    <p class="note">
+        Selecting a script on any page opens it in a syntax-highlighted viewer;
+        drag the bottom-right corner of the listing to resize it. The viewer also
+        links the raw <code>.voda</code> file next to it.
+    </p>
+</section>
+
+<section class="card">
+    <h2>SDK example</h2>
+    <p class="spec">cmake + <code>include/</code> + <code>lib/libvoda.so</code> &mdash; no source tree needed</p>
+    <p>
+        A minimal C++ plugin and a host program built against the installed SDK only, with
+        their own CMake project, test script and page.
+    </p>
+    <table>
+        <thead><tr><th>Project</th><th>Shows</th></tr></thead>
+        <tbody>
+            <tr><td class="file"><a href="cpp_demo/index.html">cpp_demo</a></td>
+                <td>C++ plugin: classes, properties, JavaScript callbacks, typed views, the waiting-call binding matrix, Web IDL bindings and plugin ABI. Host program: two scripts on their own threads that talk through the C API</td></tr>
+        </tbody>
+    </table>
+</section>
+
+
+<section class="card">
+    <h2>global</h2>
+    <p class="spec">always-loaded globals &mdash; console, timers, URL, encoding</p>
+    <p>
+        The <code>console</code> global, Node.js-compatible timers, URL and query
+        handling, and UTF-8 and Base64 encoding.
+    </p>
+    <p class="docs-link"><a href="global/index.html">global API documentation &rarr;</a></p>
+    <table>
+        <thead><tr><th>Example</th><th>Shows</th></tr></thead>
+        <tbody>
+            <tr><td class="file"><a href="global/console.voda.html">console.voda</a></td>
+                <td>log levels, printf placeholders, assert, count, group, table, time, dir, Map/Set formatting</td></tr>
+            <tr><td class="file"><a href="global/timers.voda.html">timers.voda</a></td>
+                <td>setTimeout/setInterval/setImmediate, unref, <code>using</code>, <code>timers/promises</code></td></tr>
+            <tr><td class="file"><a href="global/url.voda.html">url.voda</a></td>
+                <td>relative URLs and live query parameter edits</td></tr>
+            <tr><td class="file"><a href="global/text_encoding.voda.html">text_encoding.voda</a></td>
+                <td>UTF-8 encoding into a buffer and decoding across chunks</td></tr>
+        </tbody>
+    </table>
+</section>
+
+<section class="card">
+    <h2>utils</h2>
+    <p class="spec">import &hellip; from <code>"voda:utils"</code> &mdash; logger, stopwatch</p>
+    <p>
+        The always-loaded module: an spdlog-backed <code>logger</code> and a
+        <code>stopwatch</code>.
+    </p>
+    <p class="docs-link"><a href="utils/index.html">utils API documentation &rarr;</a></p>
+    <table>
+        <thead><tr><th>Example</th><th>Shows</th></tr></thead>
+        <tbody>
+            <tr><td class="file"><a href="utils/logger.voda.html">logger.voda</a></td>
+                <td>named loggers, levels and aliases, custom spdlog pattern, flush</td></tr>
+            <tr><td class="file"><a href="utils/stopwatch.voda.html">stopwatch.voda</a></td>
+                <td>durations in h/m/s/ms/us/ns, reset, start time point</td></tr>
+        </tbody>
+    </table>
+</section>
+
+<section class="card">
+    <h2>test</h2>
+    <p class="spec">import &hellip; from <code>"voda:test"</code> &mdash; test, describe, expect, mock</p>
+    <p>
+        The built-in test runner: <code>voda test &lt;file&gt;</code> or <code>voda &lt;name&gt;.test.voda</code>
+        runs the tests of a file, with hooks, <code>expect</code> matchers, mocks and spies.
+    </p>
+    <p class="docs-link"><a href="test/index.html">test API documentation &rarr;</a></p>
+    <table>
+        <thead><tr><th>Example</th><th>Shows</th></tr></thead>
+        <tbody>
+            <tr><td class="file"><a href="test/test.voda.html">test.voda</a></td>
+                <td>suites, hooks, async tests, each, expect, mocks and spies</td></tr>
+        </tbody>
+    </table>
+</section>
+
+<section class="card">
+    <h2>async</h2>
+    <p class="spec">import &hellip; from <code>"voda:async"</code> &mdash; process, task, source, sink, timer</p>
+    <p>
+        Child processes with line-oriented output, scripts run as task instances
+        on a shared thread pool or as coros inside the calling script, named in-process sources and sinks, and a precise timer.
+    </p>
+    <p class="docs-link"><a href="async/index.html">async API documentation &rarr;</a></p>
+    <table>
+        <thead><tr><th>Example</th><th>Shows</th></tr></thead>
+        <tbody>
+            <tr><td class="file"><a href="async/process.voda.html">process.voda</a></td>
+                <td>stdout/stderr lines, stdin, exit codes, timeouts, onerror</td></tr>
+            <tr><td class="file"><a href="async/task.voda.html">task.voda</a></td>
+                <td><code>runAsync()</code>, <code>start()</code> and <code>waitAsync()</code>, concurrency, a failing instance, <code>stopAsync()</code></td></tr>
+            <tr><td class="file"><a href="async/worker.js.html">worker.js</a></td>
+                <td>helper: one task instance, run by <code>task.voda</code></td></tr>
+            <tr><td class="file"><a href="async/coro.voda.html">coro.voda</a></td>
+                <td>a script inside the calling one: an HTTP server with a page that is loaded once, messages, errors, <code>close()</code></td></tr>
+            <tr><td class="file"><a href="async/coro_page.js.html">coro_page.js</a></td>
+                <td>helper: the page, run by <code>coro.voda</code></td></tr>
+            <tr><td class="file"><a href="async/limits.voda.html">limits.voda</a></td>
+                <td>folder limits: one page for many users, each with a data folder of its own, a shared folder and no plugins</td></tr>
+            <tr><td class="file"><a href="async/limits_page.js.html">limits_page.js</a></td>
+                <td>helper: the page, run by <code>limits.voda</code></td></tr>
+            <tr><td class="file"><a href="async/messages.voda.html">messages.voda</a></td>
+                <td>task messages both ways: <code>post()</code>, <code>sendAsync()</code>, <code>parent.onmessage</code>, replies, <code>close()</code></td></tr>
+            <tr><td class="file"><a href="async/calculator.js.html">calculator.js</a></td>
+                <td>helper: a listening task instance, run by <code>messages.voda</code></td></tr>
+            <tr><td class="file"><a href="async/connections.voda.html">connections.voda</a></td>
+                <td>a server hands each connection and its request to a pool task in one message; a worker hands one back</td></tr>
+            <tr><td class="file"><a href="async/handler.js.html">handler.js</a></td>
+                <td>helper: the pool task of <code>connections.voda</code></td></tr>
+            <tr><td class="file"><a href="async/transfer.voda.html">transfer.voda</a></td>
+                <td>transfer lists: buffers handed to a worker and back, a detached sender</td></tr>
+            <tr><td class="file"><a href="async/filter.js.html">filter.js</a></td>
+                <td>helper: the worker of <code>transfer.voda</code></td></tr>
+            <tr><td class="file"><a href="async/source.voda.html">source.voda</a></td>
+                <td>one named source and two task instances receiving the same values</td></tr>
+            <tr><td class="file"><a href="async/source_worker.js.html">source_worker.js</a></td>
+                <td>helper: a listening sink of <code>source.voda</code></td></tr>
+            <tr><td class="file"><a href="async/timer.voda.html">timer.voda</a></td>
+                <td>frames at an exact period, one tick, stop and restart</td></tr>
+        </tbody>
+    </table>
+</section>
+
+<section class="card">
+    <h2>fs</h2>
+    <p class="spec">import &hellip; from <code>"voda:fs"</code> &mdash; path, file, filesystem functions</p>
+    <p>
+        <code>std::filesystem</code> and file streams, exposed as JS classes and functions.
+        Paths convert to strings with <code>toString()</code>; errors are JS exceptions.
+    </p>
+    <p class="docs-link"><a href="fs/index.html">fs API documentation &rarr;</a></p>
+    <table>
+        <thead><tr><th>Example</th><th>Shows</th></tr></thead>
+        <tbody>
+            <tr><td class="file"><a href="fs/path.voda.html">path.voda</a></td>
+                <td>path parts, flags, replaceExtension/append/concat, lexical operations, queries</td></tr>
+            <tr><td class="file"><a href="fs/file.voda.html">file.voda</a></td>
+                <td>read, write, append, seek, partial reads, JSON values, error handling</td></tr>
+            <tr><td class="file"><a href="fs/filesystem.voda.html">filesystem.voda</a></td>
+                <td>directories, status, permissions, iteration, copy with progress, symlinks, rename, removeAll</td></tr>
+        </tbody>
+    </table>
+</section>
+
+<section class="card">
+    <h2>crypto</h2>
+    <p class="spec"><code>globalThis.crypto</code> &middot; <code>import {certificate, jwt, ssl} from "voda:crypto"</code></p>
+    <p>
+        Web Crypto hashing, encryption, signatures, and key management. X.509 certificates:
+        load, create, sign, verify and export them, share them with tasks, and give them to
+        every TLS server and client. JSON Web Tokens: create, decode and verify them. TLS contexts
+        for native transports.
+    </p>
+    <p class="docs-link"><a href="crypto/index.html">crypto API documentation &rarr;</a></p>
+    <table>
+        <thead><tr><th>Example</th><th>Shows</th></tr></thead>
+        <tbody>
+            <tr><td class="file"><a href="crypto/main.voda.html">main.voda</a></td>
+                <td>verified client and server contexts from a certificate</td></tr>
+            <tr><td class="file"><a href="crypto/web_crypto.voda.html">web_crypto.voda</a></td>
+                <td>hashing, key derivation, authenticated encryption, and wrapping</td></tr>
+            <tr><td class="file"><a href="crypto/web_crypto_keys.voda.html">web_crypto_keys.voda</a></td>
+                <td>Ed25519 signing and X25519 key agreement</td></tr>
+            <tr><td class="file"><a href="crypto/certificate_create.voda.html">certificate_create.voda</a></td>
+                <td>a private CA and a server certificate for HTTPS</td></tr>
+            <tr><td class="file"><a href="crypto/certificate_load.voda.html">certificate_load.voda</a></td>
+                <td>PEM, PKCS#12 and DER, save with the key, every property</td></tr>
+            <tr><td class="file"><a href="crypto/certificate_verify.voda.html">certificate_verify.voda</a></td>
+                <td>chain, hostname, time and purpose checks</td></tr>
+            <tr><td class="file"><a href="crypto/certificate_tasks.voda.html">certificate_tasks.voda</a></td>
+                <td>a certificate shared with a task running a TLS server</td></tr>
+            <tr><td class="file"><a href="crypto/jwt_hmac.voda.html">jwt_hmac.voda</a></td>
+                <td>HS256 tokens: create, decode, verify, and the failures</td></tr>
+            <tr><td class="file"><a href="crypto/jwt_https.voda.html">jwt_https.voda</a></td>
+                <td>an HTTPS API that checks ES256 Bearer tokens</td></tr>
+        </tbody>
+    </table>
+</section>
+
+<section class="card">
+    <h2>convert</h2>
+    <p class="spec">import &hellip; from <code>"voda:convert"</code> &mdash; json, cbor, msgpack, bson, ubjson, bjdata</p>
+    <p>
+        JS objects to bytes and back: UTF-8 JSON text, CBOR, MessagePack, BSON, UBJSON and
+        BJData, each with <code>encode(value)</code> and <code>decode(data)</code>.
+    </p>
+    <p class="docs-link"><a href="convert/index.html">convert API documentation &rarr;</a></p>
+    <table>
+        <thead><tr><th>Example</th><th>Shows</th></tr></thead>
+        <tbody>
+            <tr><td class="file"><a href="convert/convert.voda.html">convert.voda</a></td>
+                <td>one object in every format, sizes, decoding from a typed array, errors</td></tr>
+        </tbody>
+    </table>
+</section>
+
+<section class="card">
+    <h2>net</h2>
+    <p class="spec">import &hellip; from <code>"voda:net:&lt;protocol&gt;"</code></p>
+    <p>Servers and clients for TCP, TLS, UDP, HTTP, HTTPS, WebSocket, secure WebSocket, HTTP/2, QUIC, HTTP/3, WebTransport and gRPC.</p>
+    <p class="docs-link"><a href="net/index.html">Networking API and runnable examples &rarr;</a></p>
+    <p class="docs-link"><a href="https://github.com/voda-js/voda/blob/main/docs/bugs/quic-localhost-crash.md">Project bug report: QUIC localhost test crash &rarr;</a></p>
+</section>
+
+<!-- media-docs:begin -->
+<section class="card">
+    <h2>media</h2>
+    <p class="spec">plugin &mdash; import &hellip; from <code>"media.plugin"</code> &mdash; built with <code>VODA_BUILD_MEDIA_PLUGIN</code> (on by default), also without the other plugins</p>
+    <p>
+        Audio capture and playback (miniaudio), image files (JPEG, PNG, WebP, BMP),
+        audio and video frames and libyuv pixel operations, in one plugin with its
+        libraries linked in.
+    </p>
+    <p class="docs-link"><a href="media/index.html">media API documentation &rarr;</a></p>
+    <table>
+        <thead><tr><th>Example</th><th>Shows</th></tr></thead>
+        <tbody>
+            <tr><td class="file"><a href="media/main.voda.html">main.voda</a></td>
+                <td>frame validity, time in microseconds, reset</td></tr>
+            <tr><td class="file"><a href="media/image.voda.html">image.voda</a></td>
+                <td>image files decoded, edited and saved</td></tr>
+            <tr><td class="file"><a href="media/libyuv.voda.html">libyuv.voda</a></td>
+                <td>an I420 frame converted, scaled, rotated, mirrored and sent through MJPEG</td></tr>
+            <tr><td class="file"><a href="media/microphone.voda.html">microphone.voda</a></td>
+                <td>one second recorded, its level printed</td></tr>
+            <tr><td class="file"><a href="media/speaker.voda.html">speaker.voda</a></td>
+                <td>a chord played with <code>write()</code> and <code>writeAsync()</code></td></tr>
+            <tr><td class="file"><a href="media/loopback.voda.html">loopback.voda</a></td>
+                <td>the microphone straight into the speaker</td></tr>
+        </tbody>
+    </table>
+</section>
+<!-- media-docs:end -->
+
+<section class="card">
+    <h2>core_js</h2>
+    <p class="spec">library &mdash; the JavaScript engine and module loader</p>
+    <p>
+        The engine itself: QuickJS with the voda module system. The examples show
+        the engine and the always-present <code>script</code> global. Its binding
+        layer binds C++ functions returning <code>voda::promise</code> as calls that wait, in a sync and an Async form.
+    </p>
+    <p class="docs-link"><a href="core_js/index.html">core_js documentation &rarr;</a></p>
+    <table>
+        <thead><tr><th>Example</th><th>Shows</th></tr></thead>
+        <tbody>
+            <tr><td class="file"><a href="core_js/hello.voda.html">hello.voda</a></td>
+                <td>values, destructuring, classes, promises, top-level await, Map/Set</td></tr>
+            <tr><td class="file"><a href="core_js/modules.voda.html">modules.voda</a></td>
+                <td>named exports and namespace imports of a local <code>.voda</code> file</td></tr>
+            <tr><td class="file"><a href="core_js/greet.voda.html">greet.voda</a></td>
+                <td>helper module imported by <code>modules.voda</code></td></tr>
+            <tr><td class="file"><a href="core_js/script.voda.html">script.voda</a></td>
+                <td>the <code>script</code> global: identity, build, options, leaks, yield</td></tr>
+        </tbody>
+    </table>
+</section>
+
+<section class="card">
+    <h2>voda_js</h2>
+    <p class="spec">library &mdash; the runtime: scripts, coroutines and the pool</p>
+    <p>
+        The runtime that loads scripts and runs them as coroutines.
+        Tasks that run scripts as instances are provided by <code>voda:async</code>.
+    </p>
+    <p class="docs-link"><a href="voda_js/index.html">voda_js documentation &rarr;</a></p>
+    <table>
+        <thead><tr><th>Example</th><th>Shows</th></tr></thead>
+        <tbody>
+            <tr><td class="file"><a href="voda_js/await.voda.html">await.voda</a></td>
+                <td>top-level await, timers, Promise.all, try/catch</td></tr>
+        </tbody>
+    </table>
+</section>
+
+<!-- plugin-docs:begin -->
+<!-- benchmark-docs:begin -->
+<section class="card">
+    <h2>benchmark</h2>
+    <p class="spec">plugin &mdash; Google Benchmark for scripts</p>
+    <p>
+        Registers JavaScript cases and runs them through Google Benchmark,
+        which prints the timing table. Each script has its own case registry,
+        so cases never leak between scripts.
+    </p>
+    <p class="docs-link"><a href="benchmark/index.html">benchmark documentation &rarr;</a></p>
+    <table>
+        <thead><tr><th>Example</th><th>Shows</th></tr></thead>
+        <tbody>
+            <tr><td class="file"><a href="benchmark/benchmark.voda.html">benchmark.voda</a></td>
+                <td>cases with and without parameters, <code>run()</code></td></tr>
+        </tbody>
+    </table>
+</section>
+<!-- benchmark-docs:end -->
+
+<!-- leveldb-docs:begin -->
+<section class="card">
+    <h2>leveldb</h2>
+    <p class="spec">plugin &mdash; key/value storage</p>
+    <p>
+        LevelDB is fetched and built by the plugin; Snappy is linked
+        statically from third_party. Open, put,
+        get, delete, batches, ordered ranges, iterators, snapshots,
+        properties, compaction, repair and destroy are bound, each long call
+        with an <code>&hellip;Async</code> Promise form.
+    </p>
+    <p class="docs-link"><a href="leveldb/index.html">leveldb documentation &rarr;</a></p>
+    <table>
+        <thead><tr><th>Example</th><th>Shows</th></tr></thead>
+        <tbody>
+            <tr><td class="file"><a href="leveldb/main.voda.html">main.voda</a></td>
+                <td>open, put/get/delete, close and destroy</td></tr>
+            <tr><td class="file"><a href="leveldb/async.voda.html">async.voda</a></td>
+                <td>the Promise forms and a concurrent flood</td></tr>
+            <tr><td class="file"><a href="leveldb/iterators.voda.html">iterators.voda</a></td>
+                <td>ordered ranges and the iterator class</td></tr>
+            <tr><td class="file"><a href="leveldb/snapshots.voda.html">snapshots.voda</a></td>
+                <td>stable reads while writes continue</td></tr>
+            <tr><td class="file"><a href="leveldb/batch.voda.html">batch.voda</a></td>
+                <td>atomic multi-key writes and deletes</td></tr>
+            <tr><td class="file"><a href="leveldb/options.voda.html">options.voda</a></td>
+                <td>open options, properties, sizes and compaction</td></tr>
+        </tbody>
+    </table>
+</section>
+<!-- leveldb-docs:end -->
+
+<!-- sqlite-docs:begin -->
+<section class="card">
+    <h2>sqlite</h2>
+    <p class="spec">plugin &mdash; key/value storage and SQL</p>
+    <p>
+        SQLite 3.55.0 is fetched and built by the plugin. The leveldb-style
+        key/value layer (put, get, delete, batches, ordered ranges, iterators,
+        snapshots) sits next to SQL <code>exec</code>, <code>query</code>,
+        prepared statements, properties, vacuum and integrity checks, each long
+        call with an <code>&hellip;Async</code> Promise form.
+    </p>
+    <p class="docs-link"><a href="sqlite/index.html">sqlite documentation &rarr;</a></p>
+    <table>
+        <thead><tr><th>Example</th><th>Shows</th></tr></thead>
+        <tbody>
+            <tr><td class="file"><a href="sqlite/main.voda.html">main.voda</a></td>
+                <td>open, put/get/delete, close and destroy</td></tr>
+            <tr><td class="file"><a href="sqlite/sql.voda.html">sql.voda</a></td>
+                <td>SQL exec, query, parameters, blobs and a transaction</td></tr>
+            <tr><td class="file"><a href="sqlite/statements.voda.html">statements.voda</a></td>
+                <td>prepared statements, columns and reuse</td></tr>
+            <tr><td class="file"><a href="sqlite/async.voda.html">async.voda</a></td>
+                <td>the Promise forms and a concurrent flood</td></tr>
+            <tr><td class="file"><a href="sqlite/iterators.voda.html">iterators.voda</a></td>
+                <td>ordered ranges and the iterator class</td></tr>
+            <tr><td class="file"><a href="sqlite/snapshots.voda.html">snapshots.voda</a></td>
+                <td>stable reads while writes continue</td></tr>
+            <tr><td class="file"><a href="sqlite/batch.voda.html">batch.voda</a></td>
+                <td>atomic multi-key writes and deletes</td></tr>
+            <tr><td class="file"><a href="sqlite/options.voda.html">options.voda</a></td>
+                <td>open options, properties, sizes and maintenance</td></tr>
+        </tbody>
+    </table>
+</section>
+<!-- sqlite-docs:end -->
+
+<!-- rocksdb-docs:begin -->
+<section class="card">
+    <h2>rocksdb</h2>
+    <p class="spec">plugin &mdash; key/value storage</p>
+    <p>
+        RocksDB 11.14.0 is fetched and built by the plugin; Snappy is linked
+        statically from third_party. The leveldb API (put, get, delete,
+        batches, ordered ranges, iterators, snapshots) plus column families,
+        merge operators, multiGet, deleteRange, flush, checkpoints and
+        read-only access, each long call with an <code>&hellip;Async</code>
+        Promise form.
+    </p>
+    <p class="docs-link"><a href="rocksdb/index.html">rocksdb documentation &rarr;</a></p>
+    <table>
+        <thead><tr><th>Example</th><th>Shows</th></tr></thead>
+        <tbody>
+            <tr><td class="file"><a href="rocksdb/main.voda.html">main.voda</a></td>
+                <td>open, put/get/multiGet/delete, close and destroy</td></tr>
+            <tr><td class="file"><a href="rocksdb/async.voda.html">async.voda</a></td>
+                <td>the Promise forms and a concurrent flood</td></tr>
+            <tr><td class="file"><a href="rocksdb/iterators.voda.html">iterators.voda</a></td>
+                <td>ordered ranges, the iterator class and deleteRange</td></tr>
+            <tr><td class="file"><a href="rocksdb/snapshots.voda.html">snapshots.voda</a></td>
+                <td>stable reads while writes continue</td></tr>
+            <tr><td class="file"><a href="rocksdb/batch.voda.html">batch.voda</a></td>
+                <td>atomic puts, deletes, merges and range deletes</td></tr>
+            <tr><td class="file"><a href="rocksdb/column_families.voda.html">column_families.voda</a></td>
+                <td>separate key spaces in one database</td></tr>
+            <tr><td class="file"><a href="rocksdb/merge.voda.html">merge.voda</a></td>
+                <td>counters and append-only logs</td></tr>
+            <tr><td class="file"><a href="rocksdb/checkpoint.voda.html">checkpoint.voda</a></td>
+                <td>an openable copy of a live database</td></tr>
+            <tr><td class="file"><a href="rocksdb/options.voda.html">options.voda</a></td>
+                <td>open options, read-only handles and maintenance</td></tr>
+        </tbody>
+    </table>
+</section>
+<!-- rocksdb-docs:end -->
+
+<!-- ffmpeg-docs:begin -->
+<section class="card">
+    <h2>FFmpeg</h2>
+    <p class="spec">plugin &mdash; import &hellip; from <code>"FFmpeg.plugin"</code> &mdash; built with <code>VODA_BUILD_FFMPEG_PLUGIN</code></p>
+    <p>FFmpeg 9 loaded at run time: the versions, and the codecs, formats, protocols and filters of the installed build.</p>
+    <p class="docs-link"><a href="FFmpeg/index.html">FFmpeg API documentation &rarr;</a></p>
+    <table>
+        <thead><tr><th>Example</th><th>Shows</th></tr></thead>
+        <tbody>
+            <tr><td class="file"><a href="FFmpeg/load.voda.html">load.voda</a></td>
+                <td>loading FFmpeg, its versions and what the build can encode</td></tr>
+            <tr><td class="file"><a href="FFmpeg/samples.voda.html">samples.voda</a></td>
+                <td>FFmpeg frames made, filled and read by media.plugin</td></tr>
+        </tbody>
+    </table>
+</section>
+<!-- ffmpeg-docs:end -->
+
+<!-- llama-cpp-docs:begin -->
+<section class="card">
+    <h2>llama-cpp</h2>
+    <p class="spec">plugin &mdash; import &hellip; from <code>"llama-cpp.plugin"</code> &mdash; built with <code>VODA_BUILD_LLAMA_PLUGIN</code></p>
+    <p>Language models with llama.cpp, loaded at run time: prompts with text, images, audio and video.</p>
+    <p class="docs-link"><a href="llama-cpp/index.html">llama-cpp API documentation &rarr;</a></p>
+    <table>
+        <thead><tr><th>Example</th><th>Shows</th></tr></thead>
+        <tbody>
+            <tr><td class="file"><a href="llama-cpp/load.voda.html">load.voda</a></td>
+                <td>loading llama.cpp, its devices, the facts about a model and its tokens</td></tr>
+            <tr><td class="file"><a href="llama-cpp/text.voda.html">text.voda</a></td>
+                <td>an answer piece by piece, as a whole, and one that follows a grammar</td></tr>
+            <tr><td class="file"><a href="llama-cpp/media.voda.html">media.voda</a></td>
+                <td>an image, a video, a recording and a media file in a prompt</td></tr>
+            <tr><td class="file"><a href="llama-cpp/film.voda.html">film.voda</a></td>
+                <td>a live feed: questions about each second of a film while it is decoded</td></tr>
+        </tbody>
+    </table>
+</section>
+<!-- llama-cpp-docs:end -->
+
+<!-- webrtc-docs:begin -->
+<section class="card">
+    <h2>WebRtc</h2>
+    <p class="spec">plugin &mdash; import &hellip; from <code>"WebRtc.plugin"</code> &mdash; built with <code>VODA_BUILD_WEBRTC_PLUGIN</code> and a prebuilt WebRTC (<code>VODA_WEBRTC_DIR</code>)</p>
+    <p>WebRTC peer connections that send and receive voda video and audio samples, and data channels; codecs from WebRTC or a codec factory (FFmpeg).</p>
+    <p class="docs-link"><a href="WebRtc/index.html">WebRtc API documentation &rarr;</a></p>
+    <table>
+        <thead><tr><th>Example</th><th>Shows</th></tr></thead>
+        <tbody>
+            <tr><td class="file"><a href="WebRtc/loopback.voda.html">loopback.voda</a></td>
+                <td>two peers in one script: video, audio and a data channel</td></tr>
+            <tr><td class="file"><a href="WebRtc/signaling.voda.html">signaling.voda</a></td>
+                <td>a call set up over a WebSocket: the server answers, the client offers</td></tr>
+            <tr><td class="file"><a href="WebRtc/ffmpeg_h264.voda.html">ffmpeg_h264.voda</a></td>
+                <td>H264 from FFmpeg (NVENC or libx264) through a codec factory</td></tr>
+        </tbody>
+    </table>
+</section>
+<!-- webrtc-docs:end -->
+
+<!-- skia-docs:begin -->
+<section class="card">
+    <h2>skia</h2>
+    <p class="spec">plugin &mdash; import &hellip; from <code>"skia.plugin"</code> &mdash; built with <code>VODA_BUILD_SKIA_PLUGIN</code> and the prebuilt Skia archives (<code>VODA_SKIA_DIR</code>)</p>
+    <p>2D drawing with Skia's CPU raster backend (in progress): text breaking with the embedded ICU data and paragraph layout.</p>
+    <p class="docs-link"><a href="skia/index.html">skia API documentation &rarr;</a></p>
+    <table>
+        <thead><tr><th>Example</th><th>Shows</th></tr></thead>
+        <tbody>
+            <tr><td class="file"><a href="skia/text.voda.html">text.voda</a></td>
+                <td>line, word and Thai breaks, and a paragraph wrapped at two widths</td></tr>
+        </tbody>
+    </table>
+</section>
+<!-- skia-docs:end -->
+
+<!-- plugin-docs:end -->
+
+<footer>
+    voda &mdash; documentation and examples are installed from each project's
+    <code>docs/</code> folder.
+</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

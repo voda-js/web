@@ -1,0 +1,90 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  save and load certificates: PEM with the key, a key in its own file,
+//  PKCS#12 with a password, DER, trust bundles - and every property.
+//
+//      voda docs/crypto/certificate_load.voda
+//
+import {certificate} from "voda:crypto";
+import * as fs from "voda:fs";
+import {file} from "voda:fs";
+
+const dir = `${fs.tempDirectoryPath().toString()}/voda-example-certificates`;
+fs.removeAll(dir);
+fs.createDirectories(dir);
+
+const ca = certificate.create({subject: {CN: "Files CA"}, ca: true});
+const made = certificate.create({
+    subject: {CN: "files.test", O: "Example"},
+    altNames: ["files.test"],
+    issuer: ca,
+});
+
+//  save: leaf and chain as PEM; with the key the file is made owner-only (0600)
+made.save(`${dir}/cert.pem`);
+await made.saveAsync(`${dir}/full.pem`, {privateKey: true});
+const {permissions} = fs.status(`${dir}/full.pem`);
+console.log(`full.pem mode 0${permissions.toString(8)}`);
+
+//  load: one file with everything, or the key from a second file
+const full = certificate.load(`${dir}/full.pem`);
+console.log(`full.pem: ${full.subject}, key: ${full.hasPrivateKey}, chain: ${full.chain.length}`);
+
+const pemText = made.toPEM({privateKey: true});
+const [keyPem] = pemText.match(/-----BEGIN PRIVATE KEY-----[^]*?-----END PRIVATE KEY-----\n/);
+const keyOnly = new file(`${dir}/key.pem`, "wb");
+keyOnly.write(keyPem);
+keyOnly.close();
+const pair = await certificate.loadAsync(`${dir}/cert.pem`, {keyFile: `${dir}/key.pem`});
+console.log(`cert.pem + key.pem: key ${pair.hasPrivateKey}, same: ${pair.fingerprint === made.fingerprint}`);
+
+//  PKCS#12 and DER in memory; from() tells the formats apart
+const p12 = made.toPKCS12({password: "secret"});
+const fromP12 = certificate.from(p12, {password: "secret"});
+console.log(`PKCS#12: ${p12.byteLength} bytes, key ${fromP12.hasPrivateKey}, chain ${fromP12.chain.length}`);
+const fromDer = certificate.from(made.toDER());
+console.log(`DER: ${fromDer.subject}, key ${fromDer.hasPrivateKey}`);
+try {
+    certificate.from(p12, {password: "wrong"});
+} catch (e) {
+    console.log(`wrong password: ${e.message}`);
+}
+
+//  a trust bundle: every certificate in it, on its own
+const bundleFile = new file(`${dir}/bundle.pem`, "wb");
+bundleFile.write(ca.toPEM() + made.toPEM());
+bundleFile.close();
+const bundle = certificate.loadAll(`${dir}/bundle.pem`);
+console.log(`bundle: ${bundle.map(c => c.subject).join(" | ")}`);
+
+//  every property
+const c = full;
+console.log({
+    subject: c.subject,
+    subjectFields: c.subjectFields,
+    issuer: c.issuer,
+    issuerFields: c.issuerFields,
+    serialNumber: c.serialNumber,
+    notBefore: c.notBefore,
+    notAfter: c.notAfter,
+    altNames: c.altNames,
+    isCA: c.isCA,
+    pathLength: c.pathLength,
+    keyUsage: c.keyUsage,
+    extKeyUsage: c.extKeyUsage,
+    selfSigned: c.selfSigned,
+    fingerprint: c.fingerprint,
+    publicKey: {type: c.publicKey.type, namedCurve: c.publicKey.namedCurve, bits: c.publicKey.bits},
+    hasPrivateKey: c.hasPrivateKey,
+    chain: c.chain.map(x => x.subject),
+});
+
+//  the public key goes on to Web Crypto
+const ecdsa = {name: "ECDSA", namedCurve: "P-256"};
+const spki = await crypto.subtle.importKey("spki", c.publicKey.spki, ecdsa, true, ["verify"]);
+console.log(`Web Crypto key: ${spki.type} ${spki.algorithm.name}`);
+
+fs.removeAll(dir);

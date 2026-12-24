@@ -1,0 +1,33 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+import {client, server} from "voda:net:tcp";
+
+//  --json gives the args: voda --json '{"host":"::1"}' tcp.voda
+export default async function (args) {
+    const host = args?.host ?? "127.0.0.1";
+    const listener = new server({timeout: 5000});
+    const port = listener.listen(0, host);
+
+    async function serve() {
+        const peer = await listener.acceptAsync();
+        const line = await peer.readLineAsync();
+        if (line !== null) await peer.writeAsync(`${line}\n`);
+        await peer.closeAsync();
+    }
+
+    async function call() {
+        const conn = await new client({timeout: 5000}).connectAsync(host, port);
+        await conn.writeAsync("hello over TCP\n");
+        console.log(await conn.readLineAsync());
+        await conn.closeAsync();
+    }
+
+    try {
+        await Promise.all([serve(), call()]);
+    } finally {
+        listener.close();
+    }
+}

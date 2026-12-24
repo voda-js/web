@@ -1,0 +1,49 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  a task per connection - server.start(task) makes every accepted
+//  connection on the thread of its own instance, which gets it as the
+//  argument of its default function:
+//
+//      server                                handler.js (pool threads)
+//      srv.start(workers, port)          ->  export default async function (conn)
+//      workers.onmessage(request)        <-  parent.sendAsync(request)
+//
+//  A connection never leaves the script that has it - only data travels
+//  between scripts. Messages are structured clones: Map, Date, typed
+//  arrays arrive as they were sent.
+//
+//      voda examples/async/connections.voda
+//
+import {task} from "voda:async";
+import {client, server} from "voda:net:tcp";
+
+const host = "127.0.0.1";
+const settings = new Map([["greeting", "hello"], ["writable", ["/c"]]]);
+const workers = new task("handler.js");
+
+//  an instance asks the server what to do with a request
+workers.onmessage = (request) => {
+    console.log(`server: a handler asks about ${request.verb} ${request.path} (at ${request.at.toISOString()})`);
+    return settings;
+};
+
+const srv = new server({timeout: 5000});
+const port = srv.start(workers, 0, host);
+
+//  three clients
+async function ask(line)
+{
+    const c = await new client({timeout: 5000}).connectAsync(host, port);
+    await c.writeAsync(`${line}\n`);
+    const answer = await c.readLineAsync();
+    await c.closeAsync();
+    return answer;
+}
+
+for (const line of ["GET /a", "PUT /b", "PUT /c"]) {
+    console.log(`client: ${line} -> ${await ask(line)}`);
+}
+srv.close();

@@ -1,0 +1,29 @@
+#!/usr/bin/env voda
+//
+//  (c) 2025 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  stopwatch - measure durations in h, m, s, ms, us and ns.
+//
+//      voda examples/utils/stopwatch.voda
+//
+import {stopwatch} from "voda:utils";
+
+const sw = new stopwatch();
+
+let sum = 0;
+for (let i = 0; i < 5_000_000; ++i) {
+    sum += i;
+}
+
+console.log(`loop: ${sw.ms} ms (${sw.us} us, ${sw.ns} ns)`);
+console.log(`sum: ${sum}`);
+
+//  reset() starts a new measurement
+sw.reset();
+await new Promise((resolve) => setTimeout(resolve, 25));
+console.log(`sleep: ${sw.ms} ms (${sw.seconds} s)`);
+
+//  the long names and the short ones are the same getters
+console.log(`hours=${sw.h} minutes=${sw.m} seconds=${sw.s}`);
+console.log(`start: ${sw.start} (a steady-clock time point)`);

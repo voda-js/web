@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; FFmpeg</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap">
+<header>
+    <h1>FFmpeg</h1>
+    <p class="spec">plugin &mdash; import &hellip; from <code>"FFmpeg.plugin"</code> &mdash; built with <code>VODA_BUILD_FFMPEG_PLUGIN</code> (on by default)</p>
+    <p class="lead">FFmpeg 9, loaded at run time. The plugin links no FFmpeg library: it loads the
+    FFmpeg that is installed, and offers only what that build has.</p>
+</header>
+
+<h2>Loading</h2>
+<p>FFmpeg is loaded once per process, by <code>ffmpeg.load()</code> or by the first use of anything
+that needs it. Each library must be of the FFmpeg 9 major: libavutil 61, libswresample 7,
+libswscale 10, libavcodec 63, libavformat 63, libavfilter 12, libavdevice 63.</p>
+<table>
+    <thead><tr><th>Where</th><th>Looked for</th></tr></thead>
+    <tbody>
+        <tr><td><code>load({avcodec: file, &hellip;})</code></td><td>the named file only, for that library</td></tr>
+        <tr><td><code>load({dir})</code></td><td>that folder only</td></tr>
+        <tr><td>nothing named</td><td><code>VODA_FFMPEG_DIR</code>, then <code>&lt;plugin folder&gt;/ffmpeg</code>, then the system library path</td></tr>
+    </tbody>
+</table>
+<p>File names: <code>libavcodec.so.63</code> or <code>libavcodec.so</code> (Linux),
+<code>libavcodec.63.dylib</code> or <code>libavcodec.dylib</code> (Apple), <code>avcodec-63.dll</code> (Windows).
+Libraries load in dependency order, avutil first, and find each other among the loaded ones.</p>
+<p>libavutil, libswresample, libswscale and libavcodec are required. libavformat, libavfilter and
+libavdevice are optional: when one is missing, only what needs it fails, with the reason it is missing.</p>
+<p class="note">A missing or wrong library throws with every file it tried, for example
+<code>libavutil 61 (FFmpeg 9) is not found - give its folder with ffmpeg.load({dir}) or VODA_FFMPEG_DIR. Tried: ./libavutil.so.61: not found</code>,
+or <code>libavutil 58 - this plugin needs libavutil 61 (FFmpeg 9)</code>.</p>
+
+<h2>ffmpeg</h2>
+<table>
+    <thead><tr><th>Member</th><th>Type</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>load([options])</code></td><td>function</td><td>loads FFmpeg and returns <code>libraries</code>. <code>options</code>: <code>{dir}</code> and/or one file per library (<code>avutil</code>, <code>swresample</code>, <code>swscale</code>, <code>avcodec</code>, <code>avformat</code>, <code>avfilter</code>, <code>avdevice</code>). Once loaded, a call with nothing named or the loaded files returns again; other files throw (<code>FFmpeg is loaded already &hellip;</code>)</td></tr>
+        <tr><td><code>loaded</code></td><td>boolean</td><td>whether FFmpeg is loaded; never loads it</td></tr>
+        <tr><td><code>libraries</code></td><td>object</td><td>the file of each library, <code>null</code> for an optional one not loaded</td></tr>
+        <tr><td><code>versions</code></td><td>object</td><td><code>ffmpeg</code> (e.g. <code>"9.1"</code>) and each library's <code>"major.minor.micro"</code>, <code>null</code> when not loaded</td></tr>
+        <tr><td><code>configuration</code></td><td>string</td><td>the <code>configure</code> options FFmpeg was built with</td></tr>
+        <tr><td><code>license</code></td><td>string</td><td>the license of the build, e.g. <code>"LGPL version 2.1 or later"</code></td></tr>
+        <tr><td><code>codecs([filter])</code></td><td>function</td><td>the encoders and decoders of the build, see below</td></tr>
+        <tr><td><code>formats([filter])</code></td><td>function</td><td>muxers and demuxers (devices included); needs libavformat</td></tr>
+        <tr><td><code>protocols()</code></td><td>function</td><td><code>[{name, input, output}]</code>; needs libavformat</td></tr>
+        <tr><td><code>filters()</code></td><td>function</td><td><code>[{name, description}]</code>; needs libavfilter</td></tr>
+    </tbody>
+</table>
+
+<h2>Samples</h2>
+<p>FFmpeg's own uncompressed frames, the counterpart of media.plugin's <code>libyuv.frame()</code>. They are
+plain <code>video_sample</code> / <code>audio_sample</code> objects: media.plugin, other plugins and other
+scripts read them, and FFmpeg takes any of theirs. A sample keeps FFmpeg loaded while it exists.</p>
+<table>
+    <thead><tr><th>Function</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>ffmpeg.video_sample(desc[, data])</code></td><td><code>desc</code>: <code>{format, width, height, rotate?, space?, range?, time?, duration?}</code>;
+            <code>format</code> one of <code>i420 i422 i444 i010 i210 i410 nv12 nv21 p010 yuy2 uyvy argb abgr bgra rgba rgb24 raw gray8</code>,
+            sides 1..16384, <code>rotate</code> 0/90/180/270, <code>space</code> <code>bt601</code>/<code>bt709</code>/<code>bt2020</code>,
+            <code>range</code> <code>limited</code>/<code>full</code>, times in microseconds. <code>data</code>: the planes packed one after another,
+            rows tight (the bytes of <code>libyuv.buffer()</code>) &mdash; an ArrayBuffer, a typed array or a voda buffer; without it the frame is zeroed.</td></tr>
+        <tr><td><code>ffmpeg.audio_sample(desc, frames[, data])</code></td><td><code>desc</code>: <code>{format, rate, channels, layout?, time?, duration?}</code>;
+            <code>format</code> one of <code>u8 s16 s32 f32 f64</code> (interleaved) or <code>u8p s16p s32p f32p f64p</code> (planar),
+            1..64 channels, <code>layout</code> a channel mask whose bit count is <code>channels</code> (0: unspecified).
+            <code>frames</code>: samples per channel. <code>data</code>: interleaved, or planar one channel after another; without it, silence.</td></tr>
+    </tbody>
+</table>
+<p>A new sample is writable (<code>time</code> and <code>duration</code> settable). Sending it to another script
+needs <code>{transfer: [sample]}</code>; the sender lets go.</p>
+<p class="note">A wrong description throws and says what is wrong, e.g. <code>video_sample: unknown key "heigth" - use format, width, height, rotate, space, range, time, duration</code>
+or <code>video_sample: 5 bytes, 6 expected for 2x2 i420</code>. FFmpeg's own failures carry FFmpeg's message (category <code>ffmpeg</code>).</p>
+
+<h2>Converters</h2>
+<p>Objects of the core_js kinds <code>video_converter</code> and <code>audio_resampler</code>: their methods are the same for
+every plugin (media.plugin's <code>libyuv.converter()</code> is another <code>video_converter</code>). They take any
+plugin's samples, can be shared with other scripts and tasks, and serialize concurrent calls inside.</p>
+<table>
+    <thead><tr><th>Function</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>ffmpeg.video_converter([{scaler, threads}])</code></td><td>swscale. <code>scaler</code>: <code>bicubic</code> (default), <code>bilinear</code>,
+            <code>fast_bilinear</code>, <code>point</code>, <code>area</code>, <code>lanczos</code>, <code>spline</code>; <code>threads</code> 0 (all cores, default) .. 64.
+            <code>c.convert(frame, {format?, width?, height?, space?, range?})</code> / <code>convertAsync()</code> return a new frame; rotation stays metadata.</td></tr>
+        <tr><td><code>ffmpeg.audio_resampler({format, rate, channels, layout?, frame_size?})</code></td><td>swresample to that output. <code>frame_size</code>:
+            every output has exactly that many samples (an encoder's frame), the last of a stream may be shorter; 0 (default): as they come.
+            <code>r.resample(sample)</code> / <code>resampleAsync()</code> return an array of samples, <code>r.flush()</code> / <code>flushAsync()</code> the rest.
+            Output times count from the first input's; one input format per stream; after <code>flush()</code> a new stream starts.</td></tr>
+    </tbody>
+</table>
+<p class="note">Errors say what is wrong: <code>convert(): unknown key "rotate" - use format, width, height, space, range</code>,
+<code>audio_resampler: "rate" is required</code>. The Async forms reject instead of throwing.</p>
+
+<h2>Codecs</h2>
+<p>Encoders and decoders over libavcodec. They are the core_js kinds <code>video_encoder</code>, <code>video_decoder</code>,
+<code>audio_encoder</code>, <code>audio_decoder</code>: the options, <code>config</code>, <code>info</code> and the methods
+(<code>encode()</code> / <code>encodeAsync()</code>, <code>decode()</code>, <code>flush()</code>, <code>reset()</code> &hellip;) are
+described on the core_js page and are the same for every plugin's codec. Encoding and decoding return arrays: 0..n outputs per input.</p>
+<table>
+    <thead><tr><th>Function</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>ffmpeg.video_encoder(options)</code></td><td>e.g. <code>{codec: "h264", width: 1280, height: 720, bitrate: 2_000_000, realtime: true, options: {preset: "veryfast"}}</code>.
+            Any input frame is taken: one of another format, size or (MJPEG) range is converted; an FFmpeg frame of the right one is used without a copy and frozen.
+            <code>fps</code> defaults to 30 for rate control. <code>realtime</code> sets the implementation's low latency options (libx264/libx265 <code>tune=zerolatency</code>,
+            libvpx <code>deadline=realtime</code>, libaom <code>usage=realtime</code>, nvenc <code>zerolatency</code>). A forced keyframe is an IDR frame.
+            <code>set_rates()</code> works on libx264 (bitrate, not fps).</td></tr>
+        <tr><td><code>ffmpeg.video_decoder(options[, extradata])</code></td><td><code>extradata</code>: the encoder's (SPS/PPS, av1C &hellip;) - an ArrayBuffer, a typed array or a buffer.
+            Frames come out as decoded (no copy, read only) or converted to <code>format</code>. With more than one thread a frame can come out a few packets later
+            (frame threads); <code>threads: 1</code> gives each frame with its packet.</td></tr>
+        <tr><td><code>ffmpeg.audio_encoder(options)</code></td><td>e.g. <code>{codec: "aac", format: "s16", rate: 48000, channels: 2, bitrate: 128000}</code> - the input;
+            it is resampled to what the implementation takes and cut into its <code>frame_size</code>. One input format per stream: <code>flush()</code> before another.
+            <code>set_bitrate()</code> and <code>set_packet_loss()</code> are not supported by FFmpeg's encoders.</td></tr>
+        <tr><td><code>ffmpeg.audio_decoder(options[, extradata])</code></td><td>Samples as decoded, or resampled to <code>format</code> / <code>rate</code> / <code>channels</code>.
+            Raw formats (<code>pcm_*</code>, <code>g711_*</code>) need <code>rate</code> and <code>channels</code>. <code>conceal()</code> is not supported.</td></tr>
+        <tr><td><code>ffmpeg.codec_factory({video_encoders?, video_decoders?, audio_encoders?, audio_decoders?})</code></td><td>an
+            <code>icodec_factory</code> object (<code>name</code>: <code>"ffmpeg.codec_factory"</code>) for a consumer that makes its codecs on demand, such as
+            <code>new peer({}, factory)</code> of WebRtc.plugin. Each key is an array of the options above for one codec, without the stream's own ones,
+            which the consumer gives (<code>width</code>, <code>height</code>, <code>bitrate</code>, <code>max_bitrate</code>, <code>fps</code>; audio <code>format</code>,
+            <code>rate</code>, <code>channels</code>, <code>layout</code>): <code>{video_encoders: [{codec: "h264", implementation: "h264_nvenc"}], video_decoders: [{codec: "h264"}]}</code>.
+            The implementations are checked at once; each codec once per key, at least one entry in all. Errors: an unknown key, a stream key
+            (<code>"width" comes from the stream</code>), a codec named twice, what <code>video_encoder()</code> &hellip; would throw.</td></tr>
+        <tr><td><code>ffmpeg.packet({codec, time?, decode_time?, duration?, keyframe?}, data)</code></td><td>a packet of encoded bytes from elsewhere (a network, a file) to feed
+            a decoder; <code>decode_time</code> defaults to <code>time</code>. Packets the encoders make go to a decoder (and later a muxer) without a copy.</td></tr>
+    </tbody>
+</table>
+<p><b>Choosing the implementation</b>: <code>implementation</code> names one (<code>"libx264"</code>, <code>"h264_nvenc"</code>, <code>"opus"</code>) - that one or an error.
+Without it, the first one of the build that is neither experimental nor hardware and takes a voda format: libx264, libx265, libvpx, libvpx-vp9,
+libaom-av1, mjpeg; aac, libmp3lame, flac &hellip; The native Opus encoder is experimental: <code>implementation: "opus"</code>. Hardware ones (nvenc, v4l2m2m)
+only by name.</p>
+<p class="note">Errors say what the build has: <code>video_encoder: h264_nope is not in this FFmpeg build - h264 encoders: libx264, libx264rgb, h264_nvenc, h264_v4l2m2m</code>,
+<code>video_encoder: libx264 has no option "nope"</code>, <code>audio_encoder: aac has no option "fec"</code> (<code>fec</code>, <code>dtx</code>, <code>application</code> and
+<code>frame_duration</code> need libopus), <code>video_encoder: libx264 takes i420 i422 &hellip;, not abgr</code>. A config FFmpeg refuses
+(an odd size for 4:2:0) fails with <code>does not open with these settings</code> and FFmpeg's reason in the log.</p>
+
+<h2>Input and output</h2>
+<p>Demuxers and muxers over libavformat: the classes <code>input</code> and <code>output</code>. A URL is anything the build's protocols
+open (<code>ffmpeg.protocols()</code>): a file name, <code>file:</code>, <code>http(s):</code>, <code>rtmp:</code>, &hellip; The calls that wait run on the
+pool, one at a time per object, and have both forms: <code>read()</code> suspends the script, <code>readAsync()</code> returns a Promise.
+Times are microseconds, as everywhere in voda.</p>
+<pre><code class="language-js">import {ffmpeg, input, output} from "FFmpeg.plugin";
+
+const src = new input("in.mkv");                          //  opens it now
+const dst = new output("out.mp4");
+for (const s of src.streams) dst.add_stream(src, s.index);  //  remux: no decoding
+for (let p; null !== (p = src.read());) dst.write(p.packet, p.stream);
+dst.close();                                              //  writes the trailer</code></pre>
+<table>
+    <thead><tr><th>input</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new input(source?, {format?, options?, timeout?})</code></td><td><code>source</code>: a URL or file name, or the bytes of a whole file
+            (an ArrayBuffer, a typed array or a buffer - read from memory). Given, it is opened here, on the script's thread - for a network source that this script also feeds, use
+            <code>new input()</code> and <code>await openAsync(url)</code>, which wait on the pool.
+            <code>format</code>: a demuxer name (<code>ffmpeg.formats({demuxer: true})</code>), else FFmpeg probes. <code>options</code>: the demuxer's and
+            protocol's AVOptions - one it does not take fails (<code>demuxer matroska,webm has no option "x"</code>). <code>timeout</code>: milliseconds for
+            each wait (open, read, seek), 0 - none; a call past it fails with <code>timed out</code>.</td></tr>
+        <tr><td><code>open(source, options?)</code> / <code>openAsync</code></td><td>opens (another) source, closing the one before; gives <code>streams</code>.</td></tr>
+        <tr><td><code>read()</code> / <code>readAsync</code></td><td><code>{stream, packet}</code> - the next packet of any stream in file order, <code>null</code> at the end.
+            The packet is the core_js <code>packet</code> kind (<code>codec</code>, <code>time</code>, <code>decode_time</code>, <code>duration</code>,
+            <code>keyframe</code>, <code>size</code>) - it goes to a decoder or an output without a copy, and to other scripts by reference.</td></tr>
+        <tr><td><code>seek(time)</code> / <code>seekAsync</code></td><td>to the keyframe at or before <code>time</code> (microseconds, the times of the packets).</td></tr>
+        <tr><td><code>close()</code> / <code>closeAsync</code></td><td>closes it; a call that waits (network) stops with <code>closed while it waited</code>. Reads after it fail.</td></tr>
+        <tr><td><code>decoder(index, options?)</code></td><td>a <code>video_decoder</code> / <code>audio_decoder</code> for the stream: its codec, size or rate, channels and
+            extradata, plus <code>options</code> (the decoder options, e.g. <code>{threads: 1, format: "nv12"}</code>).</td></tr>
+        <tr><td><code>streams</code></td><td><code>[{index, media, codec, codec_name, duration, frames, bitrate, metadata, ...}]</code>; video adds <code>width</code>,
+            <code>height</code>, <code>format</code>, <code>fps</code>; audio <code>rate</code>, <code>channels</code>, <code>layout</code>, <code>format</code>,
+            <code>frame_size</code>. <code>codec</code> is the voda codec or <code>"unknown"</code> (<code>codec_name</code> is FFmpeg's).</td></tr>
+        <tr><td><code>format</code>, <code>duration</code>, <code>metadata</code>, <code>is_open</code></td><td>the demuxer's name, the length in microseconds (0 - unknown), the tags.</td></tr>
+    </tbody>
+</table>
+<table>
+    <thead><tr><th>output</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new output(url | null, {format?, options?, timeout?})</code></td><td>the format from <code>format</code> (a muxer name) or the URL's extension.
+            <code>null</code>: into memory - <code>format</code> is required. <code>options</code>: the muxer's and protocol's AVOptions
+            (<code>{movflags: "+faststart"}</code>), checked at the first write. MP4/MOV are written with a microsecond movie time scale unless
+            <code>movie_timescale</code> is given.</td></tr>
+        <tr><td><code>add_stream(encoder)</code></td><td>a stream for an encoder's packets: an FFmpeg encoder gives all its parameters, another plugin's its codec,
+            size or rate and extradata. Returns the stream index. Files (matroska, flv, &hellip;) want the codec headers before the first packet: make the
+            encoder with <code>options: {flags: "+global_header"}</code> - without them the first write fails and says so. MP4 and MPEG-TS take either.</td></tr>
+        <tr><td><code>add_stream(input, index)</code></td><td>a copy of an input's stream, for remuxing its packets.</td></tr>
+        <tr><td><code>write(packet, stream)</code> / <code>writeAsync</code></td><td>the first one opens the file and writes the header, so add every stream before it.
+            Packets are interleaved by time; one without bytes is skipped.</td></tr>
+        <tr><td><code>close()</code> / <code>closeAsync</code></td><td>writes the trailer and closes. Streams and no packets still make a file; no streams - no file.
+            An output released without <code>close()</code> writes its trailer then and logs a warning.</td></tr>
+        <tr><td><code>take()</code></td><td>a memory output's bytes written so far, as an ArrayBuffer, taken out. Streaming formats (<code>mpegts</code>, fragmented mp4
+            <code>{movflags: "+frag_keyframe+empty_moov"}</code>) can be taken while writing; the others go back to fill in earlier bytes, so take them after
+            <code>close()</code>.</td></tr>
+        <tr><td><code>format</code>, <code>stream_count</code></td><td>the muxer's name, the streams added.</td></tr>
+    </tbody>
+</table>
+<p class="note">Errors: <code>input.open("x.mp4"): No such file or directory</code>, <code>this FFmpeg has no demuxer "x"</code>, <code>no muxer "x"</code>,
+<code>new output(): no format for "x.nope" - give {format}</code>, <code>output.add_stream: add every stream before the first write()</code>,
+<code>output.write: no stream 2 - there are 1</code>, <code>input.read: the input is not open</code>, <code>input.seek: seek(time) - the time in microseconds, a number</code>.
+A missing libavformat fails every call with its reason.</p>
+
+<h2>Network</h2>
+<p><code>input</code> and <code>output</code> take any URL the build's protocols open (<code>ffmpeg.protocols()</code>); the network
+is started when FFmpeg is loaded. Each side can be the client or the server:</p>
+<table>
+    <thead><tr><th>Protocol</th><th>Send (output)</th><th>Receive (input)</th></tr></thead>
+    <tbody>
+        <tr><td>TCP</td><td><code>new output("tcp://host:port", {format: "mpegts"})</code>, or <code>"tcp://0.0.0.0:port?listen=1"</code> to wait for a reader</td>
+            <td><code>new input("tcp://host:port")</code>, or <code>?listen=1</code> to wait for a sender</td></tr>
+        <tr><td>UDP</td><td><code>"udp://host:port?pkt_size=1316"</code>, <code>format: "mpegts"</code></td>
+            <td><code>"udp://0.0.0.0:port"</code>, <code>format: "mpegts"</code> - there is no end: stop on a <code>timeout</code></td></tr>
+        <tr><td>HTTP</td><td><code>"http://0.0.0.0:port/live.ts"</code>, <code>options: {listen: 1}</code> - serves one client; or a POST/PUT to a server</td>
+            <td><code>"http(s)://host/path"</code>, HLS (<code>.m3u8</code>) and DASH (<code>.mpd</code>) playlists</td></tr>
+        <tr><td>RTMP</td><td><code>"rtmp://host/app/key"</code>, <code>format: "flv"</code> - encoders with <code>flags: "+global_header"</code></td>
+            <td><code>"rtmp://host/app/key"</code> plays; <code>options: {listen: 1}</code> takes one publisher. FFmpeg reads the publisher's
+            disconnect as <code>Input/output error</code>, not the end</td></tr>
+        <tr><td>RTSP</td><td><code>"rtsp://host/path"</code>, <code>format: "rtsp"</code>, <code>options: {rtsp_transport: "tcp"}</code> - publishes (ANNOUNCE/RECORD)</td>
+            <td><code>"rtsp://host/path"</code> plays; <code>options: {listen_timeout: seconds}</code> takes one publisher (give it: FFmpeg's default -1 fails)</td></tr>
+        <tr><td>SRT, &hellip;</td><td colspan="2">when FFmpeg is built with them (libsrt): <code>"srt://host:port?mode=caller|listener"</code></td></tr>
+    </tbody>
+</table>
+<p><b>Waiting</b>: opening, reading and writing wait for the peer on the pool, never on the script's thread. <code>timeout</code> (milliseconds)
+bounds each wait - <code>input.read: no answer within the timeout of 1000 ms</code>. <code>close()</code> stops a call that waits -
+an open for a sender, a read, the first write of a listening output - with <code>closed while it waited</code>; releasing the object does too.
+A refused connection fails at once (<code>Connection refused</code>).</p>
+<p class="note">A live receiver probes the stream before <code>open()</code> returns: with little data (a slow or short stream) give
+<code>options: {analyzeduration: 100000}</code> (microseconds) or a smaller <code>probesize</code>, or <code>open()</code> waits for more.</p>
+
+<h2 id="limits">Folder limits</h2>
+<p>For a script with <a href="../async/index.html#folder-limits">folder limits</a> <code>input</code> reads files in <code>data</code> and <code>shared</code>, and <code>output</code> writes
+in <code>data</code>. Network URLs work as usual. FFmpeg opens files by itself too, so these are refused:</p>
+<ul>
+    <li>protocols that reach or wrap files: <code>concat:</code>, <code>subfile</code>, <code>cache:</code>, <code>pipe:</code>,
+        <code>unix:</code> &hellip;, and local files named by a playlist (HLS, DASH, concat) or another file</li>
+    <li>formats that open several files or a device: <code>image2</code>, <code>lavfi</code>, cameras; for output
+        <code>hls</code>, <code>dash</code>, <code>segment</code>, <code>tee</code></li>
+    <li>options that can name a file, such as <code>passlogfile</code>, <code>stats</code>, <code>x264-params</code>,
+        <code>ca_file</code> and <code>protocol_whitelist</code>, and the two-pass <code>flags</code></li>
+    <li><code>ffmpeg.load()</code> with files outside <code>libs</code> and <code>exec</code></li>
+</ul>
+
+<h2>Capabilities</h2>
+<p>The lists are read from the loaded build. A codec FFmpeg was built without (say <code>libopus</code>)
+is not in them, and nothing else stands in for it.</p>
+<table>
+    <thead><tr><th>Entry</th><th>Fields</th></tr></thead>
+    <tbody>
+        <tr><td>codec</td><td><code>name</code> (the implementation, e.g. <code>"libx264"</code>), <code>long_name</code>,
+            <code>codec</code> (the voda codec: <code>h264</code>, <code>hevc</code>, <code>vp8</code>, <code>vp9</code>, <code>av1</code>, <code>mjpeg</code>,
+            <code>aac</code>, <code>opus</code>, <code>mp3</code>, <code>flac</code>, <code>pcm_s16le</code>, <code>pcm_f32le</code>, <code>g711_alaw</code>, <code>g711_ulaw</code>,
+            <code>png</code>, <code>webp</code>, <code>bmp</code>, or <code>"unknown"</code>), <code>id</code> (FFmpeg's codec name),
+            <code>type</code> (<code>"video"</code>, <code>"audio"</code>, <code>"subtitle"</code>, &hellip;), <code>encoder</code>, <code>decoder</code>,
+            <code>hardware</code>, <code>experimental</code>, <code>formats</code> (the voda pixel or sample formats it takes or gives, <code>null</code> when FFmpeg lists none)</td></tr>
+        <tr><td>format</td><td><code>name</code>, <code>long_name</code>, <code>extensions</code>, <code>mime</code>, <code>muxer</code>, <code>demuxer</code> &mdash; a format that reads and writes is listed twice</td></tr>
+    </tbody>
+</table>
+<p>A filter object keeps the entries whose fields equal all of its keys.
+<code>codecs()</code> takes <code>type</code>, <code>codec</code>, <code>id</code>, <code>name</code> (strings) and
+<code>encoder</code>, <code>decoder</code>, <code>hardware</code>, <code>experimental</code> (booleans);
+<code>formats()</code> takes <code>name</code>, <code>muxer</code>, <code>demuxer</code>.</p>
+<pre><code class="language-js">ffmpeg.codecs({codec: "h264", encoder: true});   // [{name: "libx264", ...}, ...]
+ffmpeg.formats({muxer: true, name: "mp4"});</code></pre>
+<p class="note">An unknown key or a value of the wrong type throws, e.g. <code>codecs(): unknown filter "kind" - use encoder decoder hardware experimental type codec id name</code>.
+A missing optional library throws <code>not supported</code> with its reason, e.g. <code>formats(): libavformat 63 is not loaded. Tried: &hellip;</code>.</p>
+
+<h2>Logging</h2>
+<p>FFmpeg's log goes to the voda logger with an <code>ffmpeg: </code> prefix: its errors as errors,
+warnings as warnings, info and verbose as debug, debug as trace.</p>
+
+<h2>Examples</h2>
+<table>
+    <thead><tr><th>Example</th><th>Shows</th></tr></thead>
+    <tbody>
+        <tr><td class="file"><a href="load.voda.html">load.voda</a></td><td>loading FFmpeg, its versions and what the build can encode</td></tr>
+        <tr><td class="file"><a href="samples.voda.html">samples.voda</a></td><td>FFmpeg frames made, filled and read by media.plugin</td></tr>
+        <tr><td class="file"><a href="converters.voda.html">converters.voda</a></td><td>scaling and converting frames, resampling audio into 20 ms frames</td></tr>
+        <tr><td class="file"><a href="codecs.voda.html">codecs.voda</a></td><td>H.264 and AAC: encoding, decoding, keyframes, a packet from bytes</td></tr>
+        <tr><td class="file"><a href="stream.voda.html">stream.voda</a></td><td>live streaming on loopback: an HTTP server output and a reader, a TCP receiver that waits, a timeout</td></tr>
+        <tr><td class="file"><a href="transcode.voda.html">transcode.voda</a></td><td>an MP4 written from generated frames and audio, read back, transcoded to Matroska and remuxed in memory</td></tr>
+    </tbody>
+</table>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

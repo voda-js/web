@@ -1,0 +1,34 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+const subtle = crypto.subtle;
+const text = new TextEncoder();
+const message = text.encode("Web Crypto in Voda");
+const hex = data => new Uint8Array(data).toHex();
+
+console.log("Message ID:", crypto.randomUUID());
+console.log("SHA3-256:", hex(await subtle.digest("SHA3-256", message)));
+
+//  a key from a passphrase; store the salt with the data, it is not secret
+const password = await subtle.importKey("raw", text.encode("demo passphrase"), "PBKDF2", false, ["deriveKey"]);
+const derivation = {
+    name: "PBKDF2",
+    hash: "SHA-256",
+    salt: crypto.getRandomValues(new Uint8Array(16)),
+    iterations: 200000,
+};
+const aes = {name: "AES-GCM", length: 256};
+const key = await subtle.deriveKey(derivation, password, aes, true, ["encrypt", "decrypt"]);
+
+//  a new iv for every message: the same iv twice breaks AES-GCM
+const params = {name: "AES-GCM", iv: crypto.getRandomValues(new Uint8Array(12))};
+const ciphertext = await subtle.encrypt(params, key, message);
+
+//  wrap the key to store it, and take it back
+const wrapping = await subtle.generateKey({name: "AES-KW", length: 256}, false, ["wrapKey", "unwrapKey"]);
+const wrapped = await subtle.wrapKey("raw", key, wrapping, "AES-KW");
+const recovered = await subtle.unwrapKey("raw", wrapped, wrapping, "AES-KW", "AES-GCM", false, ["decrypt"]);
+const decrypted = await subtle.decrypt(params, recovered, ciphertext);
+console.log("Decrypted:", new TextDecoder().decode(decrypted));

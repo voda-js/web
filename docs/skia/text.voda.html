@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; text.voda</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap viewer">
+<header>
+    <h1>text.voda</h1>
+    <p class="spec">
+        <a href="index.html">&larr; API page</a> &middot;
+        <a href="text.voda">raw script</a> &middot;
+        drag the bottom-right corner of the listing to resize it
+    </p>
+</header>
+<pre class="source"><code class="language-voda">#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  skia plugin - fonts, a shaped line and a styled paragraph, saved as
+//  text.png; then text breaking with the embedded ICU data.
+//
+import {skia, canvas, font, paragraph} from "skia.plugin";
+import {image} from "media.plugin";
+
+const c = canvas.create({width: 480, height: 270});
+c.clear("#10161c");
+
+//  one shaped line in the system's sans-serif (kerning, ligatures, fallback)
+const title = new font({
+    family: ["Inter", "Noto Sans", "DejaVu Sans", "Helvetica Neue", "sans-serif"],
+    size: 34,
+    weight: 700,
+});
+c.draw_text("Live from Sofia", [24, 52], title, {color: "#ffcc00", anti_alias: true});
+const m = title.measure("Live from Sofia");
+c.draw_rect([24, 60, 24 + m.width, 63], {color: "#ffcc00"});
+
+//  a paragraph: styled spans, wrapping, centered, three lines at most
+const style = {
+    align: "center",
+    max_lines: 3,
+    ellipsis: "…",
+    style: {family: ["Noto Sans", "DejaVu Sans", "Helvetica Neue"], size: 20, color: "#e0e0e0"},
+};
+const shadow = {color: "#000a", offset: [0, 2], blur: 3};
+const underlined = {decoration: "underline", decoration_color: "#40c4ff"};
+const p = paragraph.build(style, [
+    {text: "Breaking: ", style: {weight: 700, color: "white", shadows: [shadow]}},
+    {text: "Skia lays out text with HarfBuzz and ICU, ", style: underlined},
+    {text: "wraps it, ", style: {background: "#c62828"}},
+    "and cuts it off when it does not fit the lines it is given, however long it is.",
+]);
+p.layout(420);
+c.draw_paragraph(p, [30, 90]);
+console.log(
+    `paragraph: ${p.line_metrics.length} lines, ${p.height.toFixed(1)} px high, cut: ${p.did_exceed_max_lines}`);
+
+image.from_sample(c.end()).save("text.png");
+
+//  text breaking with the embedded ICU data
+const s = new skia();
+console.log("line breaks:", s.breaks("hello wide world", "line"));
+//  Thai has no spaces between words: the dictionary finds them
+console.log("thai words: ", s.breaks("สวัสดีครับ", "word"));
+</code></pre>
+<footer>voda &mdash; text.voda</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

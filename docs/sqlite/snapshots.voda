@@ -1,0 +1,37 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  sqlite - a snapshot stays still while writes continue.
+//
+import {sqlite, snapshot, destroy} from "sqlite.plugin";
+import * as fs from "voda:fs";
+
+const path = fs.tempDirectoryPath().toString() + "/voda-sqlite-snapshot-" + Date.now();
+fs.removeAll(path);
+
+const db = new sqlite(path, {journalMode: "wal"});
+db.put("counter", 0);
+db.put("note", "before");
+
+const snap = new snapshot(db);
+
+const writers = [];
+for (let i = 1; i <= 100; ++i) {
+    writers.push(db.putAsync("counter", i));
+}
+await Promise.all(writers);
+
+console.log("snapshot counter:", snap.get("counter"));
+console.log("live counter:", db.get("counter"));
+console.log("snapshot note:", snap.get("note"));
+console.log("snapshot entries:", snap.entries("", undefined).length);
+console.log("snapshot getAsync:", await snap.getAsync("note"));
+
+snap.release();
+console.log("valid after release:", snap.isValid);
+
+db.close();
+destroy(path);
+fs.removeAll(path);

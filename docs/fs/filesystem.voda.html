@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; filesystem.voda</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap viewer">
+<header>
+    <h1>filesystem.voda</h1>
+    <p class="spec">
+        <a href="index.html">&larr; API page</a> &middot;
+        <a href="filesystem.voda">raw script</a> &middot;
+        drag the bottom-right corner of the listing to resize it
+    </p>
+</header>
+<pre class="source"><code class="language-voda">#!/usr/bin/env voda
+//
+//  (c) 2025 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  filesystem - directories, status, copy, symlinks and the rest.
+//
+//      voda examples/fs/filesystem.voda
+//
+import * as fs from "voda:fs";
+import {file} from "voda:fs";
+
+const root = "/tmp/voda-example-fs";
+
+fs.removeAll(root);
+fs.createDirectories(root + "/docs");
+
+for (const name of ["one.txt", "two.txt", "three.bin"]) {
+    const f = new file(`${root}/docs/${name}`, "wb");
+    f.write("0123456789");
+    f.close();
+}
+
+//  where are we, and how much space is left
+console.log(`current: ${fs.currentPath().toString()}`);
+console.log(`temp: ${fs.tempDirectoryPath().toString()}`);
+console.log(`space: ${fs.space(root).free} bytes free`);
+
+//  status is a JSON object
+const status = fs.status(root + "/docs/one.txt");
+console.log(`file: size=${fs.fileSize(root + "/docs/one.txt")} type=${status.typeName} ` +
+            `regular=${status.isRegularFile} ownerRead=${status.ownerRead}`);
+
+//  permissions are flags
+fs.permissions(root + "/docs/one.txt", fs.ownerRead | fs.ownerWrite, fs.permReplace);
+console.log(`permissions: 0${fs.status(root + "/docs/one.txt").permissions.toString(8)}`);
+
+//  iterate a directory; return false to stop early
+fs.directory(root + "/docs", (entry) =&gt; {
+    console.log(`entry: ${entry.filename.toString()} directory=${entry.isDirectory}`);
+}, false);
+
+//  copy with progress
+fs.fileCopy(root + "/docs/one.txt", root + "/docs/copy.txt", (copied, total) =&gt; {
+    console.log(`copied ${copied}/${total}`);
+});
+
+//  rename and resize
+fs.rename(root + "/docs/copy.txt", root + "/docs/moved.txt");
+fs.resizeFile(root + "/docs/moved.txt", 4);
+console.log(`resized: ${fs.fileSize(root + "/docs/moved.txt")} bytes`);
+
+//  symlinks
+fs.createSymlink(root + "/docs/one.txt", root + "/docs/link.txt");
+console.log(`link: ${fs.readSymlink(root + "/docs/link.txt").toString()}`);
+console.log(`equivalent: ${fs.equivalent(root + "/docs/one.txt", root + "/docs/link.txt")}`);
+
+//  absolute, canonical, relative
+console.log(`absolute: ${fs.absolute("docs").toString()}`);
+console.log(`canonical: ${fs.canonical(root + "/docs/../docs").toString()}`);
+console.log(`relative: ${fs.relative(root + "/docs/one.txt", root).toString()}`);
+
+//  removeAll returns how many entries it removed
+console.log(`removed: ${fs.removeAll(root)} entries`);
+console.log(`gone: ${!fs.exists(root)}`);
+</code></pre>
+<footer>voda &mdash; filesystem.voda</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

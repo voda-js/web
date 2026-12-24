@@ -1,0 +1,84 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  folder limits - one server, many users, the same page: each user's page is a
+//  coro with a data folder of its own. The page uses plain names like
+//  "notes.txt" and cannot reach the files of another user.
+//
+//      voda examples/async/limits.voda
+//
+import {coro} from "voda:async";
+import {client, server} from "voda:net:http";
+import {createDirectories, exists, file, removeAll, tempDirectoryPath} from "voda:fs";
+
+//  the folders: users/<name> can be written, shared is read only
+const root = `${tempDirectoryPath()}/voda-limits-demo-${Date.now()}`;
+createDirectories(`${root}/shared`);
+const greeting = new file(`${root}/shared/greeting.txt`, "wb");
+greeting.write("Welcome");
+greeting.close();
+
+//  one page per user, made at the first request. The name must come from the login of the
+//  user: voda cannot know that a folder that exists is the wrong one
+const users = new Map([["ada-token", "ada"], ["bob-token", "bob"]]);
+const pages = new Map();
+//  the page of a user: made on the first visit, then kept
+function page_of(user)
+{
+    if (!pages.has(user)) {
+        createDirectories(`${root}/users/${user}`);
+        pages.set(user, new coro("limits_page.js", {options: {
+            data: `${root}/users/${user}`,          //  this alone turns the limits on
+            shared: `${root}/shared`,
+            allow_plugins: [],                      //  the page needs none
+        }}));
+    }
+    return pages.get(user);
+}
+
+const listener = new server({timeout: 5000});
+const port = listener.listen(0, "127.0.0.1");
+//  answers count requests, each with the page of its user
+async function serve(count)
+{
+    for (let i = 0; i < count; ++i) {
+        const conn = await listener.acceptAsync();
+        const request = await conn.readAsync();
+        const query = new URL(request.target, "http://localhost").searchParams;
+        const user = users.get(query.get("token"));
+        if (undefined === user) {
+            await conn.respondAsync(403, "who are you?");
+        } else {
+            await page_of(user).runAsync(conn, request.path, query);
+        }
+        await conn.closeAsync();
+    }
+}
+
+const requests = [
+    ["ada-token", "/add?text=buy%20milk"],
+    ["bob-token", "/add?text=call%20Ada"],
+    ["ada-token", "/add?text=sleep"],
+    ["ada-token", "/notes"],
+    ["bob-token", "/notes"],
+    ["bob-token", "/read?name=../ada/notes.txt"],   //  refused
+    ["bob-token", "/plugin"],                       //  refused
+    ["eve-token", "/notes"],
+];
+const serving = serve(requests.length);
+for (const [token, target] of requests) {
+    const conn = await new client({timeout: 5000}).connectAsync("127.0.0.1", port);
+    const separator = target.includes("?") ? "&" : "?";
+    const response = await conn.requestAsync({target: `${target}${separator}token=${token}`});
+    const answer = response.text.trim().replaceAll("\n", " | ");
+    console.log(`${token.slice(0, 3)} ${target}: ${response.status} ${answer}`);
+    await conn.closeAsync();
+}
+await serving;
+
+console.log("files apart:", exists(`${root}/users/ada/notes.txt`) && exists(`${root}/users/bob/notes.txt`));
+for (const page of pages.values()) page.close();
+listener.close();
+removeAll(root);

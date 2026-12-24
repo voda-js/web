@@ -1,0 +1,43 @@
+#!/usr/bin/env voda
+//
+//  (c) 2025 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  microphone - record one second from the default capture device and
+//  print its level, ten times a second.
+//
+//      voda examples/media/microphone.voda
+//
+import {microphone} from "media.plugin";
+
+const mic = new microphone({format: "f32", rate: 48000, channels: 1, period: 20});
+console.log(`recording from "${mic.name}" (${mic.backend}), ${mic.period} frames per sample`);
+
+mic.start();
+
+let peak = 0;
+let frames = 0;
+while (frames < mic.rate)
+{
+    //  read() suspends this script - not the thread - until a sample is in
+    const sample = mic.read();
+    if (null === sample) {
+        break;
+    }
+
+    for (const v of new Float32Array(sample.plane(0).data)) {
+        peak = Math.max(peak, Math.abs(v));
+    }
+
+    frames += sample.frames;
+    if (0 === (frames % (mic.rate / 10))) {
+        const ms = (sample.time / 1000).toFixed(0);
+        const bar = "#".repeat(Math.round(peak * 50));
+        console.log(`${ms.padStart(5)} ms  ${bar}`);
+        peak = 0;
+    }
+}
+
+mic.stop();
+console.log(`dropped ${mic.dropped} samples`);
+mic.close();

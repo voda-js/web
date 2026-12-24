@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; media</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap">
+<header>
+    <h1>media</h1>
+    <p class="spec">plugin &mdash; import &hellip; from <code>"media.plugin"</code></p>
+    <p class="lead">Audio capture and playback with <a href="https://miniaud.io/">miniaudio</a>,
+    plus image files, audio and video frames and <a href="https://chromium.googlesource.com/libyuv/libyuv/">libyuv</a>
+    pixel operations. One library, <code>lib/media.plugin</code>, with miniaudio, libyuv, libjpeg-turbo,
+    libspng and libwebp linked into it; libvoda itself has no media code, so scripts that do not import
+    it do not load it.</p>
+</header>
+
+<h2>Platforms</h2>
+<table>
+    <thead><tr><th>Platform</th><th>Backends</th></tr></thead>
+    <tbody>
+        <tr><td>Linux</td><td>PulseAudio (also PipeWire's), ALSA, JACK &mdash; loaded at run time, nothing to install to build</td></tr>
+        <tr><td>Android</td><td>AAudio, OpenSL|ES</td></tr>
+        <tr><td>macOS, iOS</td><td>Core Audio</td></tr>
+        <tr><td>Windows</td><td>WASAPI, DirectSound, WinMM</td></tr>
+        <tr><td>all</td><td><code>"null"</code> &mdash; no hardware, runs on a real time clock; for tests</td></tr>
+    </tbody>
+</table>
+
+<h2>Waiting: coroutine or Promise</h2>
+<p>
+    Every call that waits for the device comes twice. <code>read()</code>, <code>write()</code> and
+    <code>drain()</code> suspend only the calling script &mdash; the other scripts on its thread keep
+    running. <code>readAsync()</code>, <code>writeAsync()</code> and <code>drainAsync()</code> return a
+    Promise. Both forms are the same native call, settled from the audio thread.
+    A stop of the script ends its wait at once: a waiting <code>read()</code> takes no sample, and the
+    audio of a waiting <code>write()</code> is not played.
+</p>
+
+<h2>Module functions</h2>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>devices(backend?)</code></td><td><code>{backend, playback: [{index, name, default}], capture: [&hellip;]}</code></td></tr>
+        <tr><td><code>backends()</code></td><td>the backends built for this platform, best first: <code>["pulseaudio", "alsa", "jack", "null"]</code></td></tr>
+        <tr><td><code>audio_sample({format, rate, channels, time?}, data)</code></td><td>an <code>audio_sample</code> from an ArrayBuffer or typed array; planar formats hold one plane after the other</td></tr>
+        <tr><td><code>miniaudio</code></td><td>the miniaudio version</td></tr>
+    </tbody>
+</table>
+
+<h2>Device options</h2>
+<table>
+    <thead><tr><th>Option</th><th>Meaning</th></tr></thead>
+    <tbody>
+        <tr><td><code>backend</code></td><td>a name from <code>backends()</code>; default: the first that works</td></tr>
+        <tr><td><code>device</code></td><td>an index from <code>devices()</code> or (part of) its name; default: the system default</td></tr>
+        <tr><td><code>format</code></td><td><code>"u8"</code>, <code>"s16"</code>, <code>"s32"</code> or <code>"f32"</code> (default)</td></tr>
+        <tr><td><code>rate</code></td><td>samples per second, default 48000</td></tr>
+        <tr><td><code>channels</code></td><td>default 1 for the microphone, 2 for the speaker</td></tr>
+        <tr><td><code>period</code></td><td>ms per device callback, default 10</td></tr>
+        <tr><td><code>queue</code></td><td>microphone: samples kept while nobody reads, default 100 &mdash; then the oldest are dropped</td></tr>
+        <tr><td><code>buffer</code></td><td>speaker: ms queued before <code>write()</code> waits, default 100</td></tr>
+    </tbody>
+</table>
+
+<h2>microphone</h2>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new microphone(options?)</code></td><td>opens the capture device</td></tr>
+        <tr><td><code>.start()</code>, <code>.stop()</code>, <code>.close()</code></td><td>stop and close wake every waiting read</td></tr>
+        <tr><td><code>.read()</code></td><td>the next <code>audio_sample</code> (one period), suspending the script; <code>null</code> when stopped and nothing is queued</td></tr>
+        <tr><td><code>.readAsync()</code></td><td>the same as a Promise</td></tr>
+        <tr><td><code>.clear()</code></td><td>drop the queued samples</td></tr>
+        <tr><td><code>.running</code>, <code>.open</code>, <code>.name</code>, <code>.backend</code></td><td>state of the device</td></tr>
+        <tr><td><code>.format</code>, <code>.rate</code>, <code>.channels</code>, <code>.period</code></td><td>what the samples hold; <code>period</code> in frames</td></tr>
+        <tr><td><code>.available</code>, <code>.dropped</code></td><td>samples queued; samples lost to a full queue</td></tr>
+    </tbody>
+</table>
+<p>A sample's <code>time</code> is its position since capture started, in microseconds.
+Calling <code>start()</code> again while running leaves the timeline unchanged.
+A restart after <code>stop()</code> drops the old queued samples and starts at time zero.</p>
+
+<h2>speaker</h2>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new speaker(options?)</code></td><td>opens the playback device</td></tr>
+        <tr><td><code>.start()</code>, <code>.stop()</code>, <code>.close()</code></td><td>stop and close wake every waiting write and drain</td></tr>
+        <tr><td><code>.write(sample)</code></td><td>waits for playback room, then queues the converted sample and returns the frames queued</td></tr>
+        <tr><td><code>.writeAsync(sample)</code></td><td>resolves when admitted to the playback queue. Up to 128 requests and 8 MiB of converted audio can wait for room; further writes reject</td></tr>
+        <tr><td><code>.drain()</code>, <code>.drainAsync()</code></td><td>wait until the queue is played</td></tr>
+        <tr><td><code>.clear()</code></td><td>drop the queued audio</td></tr>
+        <tr><td><code>.queued</code>, <code>.buffer</code></td><td>frames queued; frames queued before write() waits</td></tr>
+        <tr><td><code>.played</code>, <code>.time</code>, <code>.underruns</code></td><td>frames played, the same in microseconds; callbacks that ran out of audio</td></tr>
+        <tr><td><code>.running</code>, <code>.open</code>, <code>.name</code>, <code>.backend</code>, <code>.format</code>, <code>.rate</code>, <code>.channels</code>, <code>.period</code></td><td>as for the microphone</td></tr>
+    </tbody>
+</table>
+<p>One sample larger than the playback buffer can be admitted when the queue is empty.
+Before <code>start()</code>, and while stopped, writes queue without waiting.
+While running, <code>drainAsync()</code> waits until all admitted and pending writes have played.</p>
+
+<h2>audio / video</h2>
+<div class="wip">
+    <p>
+        <code>audio</code> and <code>video</code> wrap native frames. A JavaScript
+        object starts invalid, so there is no sample or pixel data to read until a
+        frame is created on the C++ side. Writes to an invalid frame are ignored.
+    </p>
+</div>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new audio()</code>, <code>new video()</code></td><td>an invalid frame</td></tr>
+        <tr><td><code>.is_valid</code></td><td>true when the frame holds data</td></tr>
+        <tr><td><code>.time</code></td><td>presentation time in microseconds</td></tr>
+        <tr><td><code>.reset()</code></td><td>clear the frame</td></tr>
+    </tbody>
+</table>
+
+<h2>libyuv</h2>
+<p>
+    <code>libyuv</code> works on <code>video_sample</code> frames in CPU memory: format conversion,
+    scaling, rotation, mirroring and MJPEG. A frame is backed by a <code>buffer</code>; the
+    operations return new frames or read-only buffers. Formats: <code>i420</code>,
+    <code>i422</code>, <code>i444</code>, <code>i010</code>, <code>i210</code>, <code>i410</code>,
+    <code>nv12</code>, <code>nv21</code>, <code>p010</code>, <code>yuy2</code>, <code>uyvy</code>,
+    <code>argb</code>, <code>abgr</code>, <code>bgra</code>, <code>rgba</code>, <code>rgb24</code>,
+    <code>raw</code> and <code>gray8</code>. Planes are packed in the order Y, U, V
+    (or one plane for the packed formats); interleaved chroma and packed 4:2:2 rows
+    are padded to a whole pixel pair when the width is odd.
+</p>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>libyuv.version</code></td><td>the libyuv version</td></tr>
+        <tr><td><code>libyuv.frame({format, width, height, rotate?, space?, range?, time?}, data)</code></td>
+            <td>a <code>video_sample</code> from an ArrayBuffer or typed array; an empty buffer makes a zeroed frame</td></tr>
+        <tr><td><code>libyuv.buffer(frame)</code></td><td>the frame bytes as one packed, read-only <code>buffer</code></td></tr>
+        <tr><td><code>libyuv.convert(frame, {format?, width?, height?, rotate?, space?, range?})</code></td>
+            <td>another format and/or size; defaults come from the frame</td></tr>
+        <tr><td><code>libyuv.scale(frame, width, height)</code></td><td>the same format at another size, bilinear</td></tr>
+        <tr><td><code>libyuv.rotate(frame, degrees)</code></td><td>0, 90, 180 or 270 clockwise; 90 and 270 swap the dimensions</td></tr>
+        <tr><td><code>libyuv.mirror(frame, horizontal)</code></td><td><code>true</code> mirrors left/right, <code>false</code> top/bottom</td></tr>
+        <tr><td><code>libyuv.encode_jpeg(frame, quality)</code></td><td>MJPEG bytes as a read-only <code>buffer</code>; quality 1&ndash;100</td></tr>
+        <tr><td><code>libyuv.decode_jpeg(buffer)</code></td><td>an <code>i420</code> frame from a <code>buffer</code>, ArrayBuffer or typed array</td></tr>
+        <tr><td><code>libyuv.converter()</code></td><td>a <code>video_converter</code> object (core_js): <code>convert(frame[, to])</code> / <code>convertAsync()</code>
+            with the conversions of <code>libyuv.convert()</code>, without <code>rotate</code>; any plugin's <code>video_sample</code> in, thread safe</td></tr>
+    </tbody>
+</table>
+<p>
+    Geometry changes keep the pixel format, timestamp and duration. A quarter turn of
+    a 4:2:2 format also resamples its chroma to fit the rotated frame. Conversion and scaling
+    carry <code>rotation</code> metadata. RGB/YUV conversions honor the YUV color space
+    and range, defaulting to BT.601 limited when unspecified. For YUV-to-YUV results,
+    <code>space</code> and <code>range</code> overrides set metadata.
+    Dimensions must be integers from 1 to 32767 and the packed frame must fit in a
+    signed 32-bit byte count. Native 10-bit planes must hold aligned 16-bit elements
+    and have an even byte stride. Padded input rows are supported when the plane
+    contains the last row. Output from <code>libyuv.buffer()</code> is still tightly packed.
+</p>
+
+<h2>image</h2>
+<p>An <code>image</code> is an immutable still image. Its pixels are packed, top-down R,G,B,A bytes
+with straight alpha, called <code>abgr</code> in Voda's libyuv pixel formats.</p>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new image({width, height, color?, maxPixels?}, pixels?)</code></td>
+            <td>Create transparent black, fill with a number in <code>0xRRGGBBAA</code> order, or copy an exact
+                <code>width × height × 4</code> byte raster. Use either <code>color</code> or <code>pixels</code>.</td></tr>
+        <tr><td><code>image.open(path, {maxPixels?}?)</code></td>
+            <td>Load a regular file. Recognizes the format from the bytes, including when the extension is missing or different.</td></tr>
+        <tr><td><code>image.decode(bytes, {maxPixels?}?)</code></td>
+            <td>Decode a complete file from memory. A native packet also supplies its timestamp and duration.</td></tr>
+        <tr><td><code>image.info(pathOrBytes, {maxPixels?}?)</code></td>
+            <td>Read <code>{format, width, height}</code> from the source header without allocating pixels.
+                A readable header does not guarantee that the full image decodes.</td></tr>
+        <tr><td><code>image.from_sample(frame, {maxPixels?}?)</code></td>
+            <td>Copy a supported <code>video_sample</code>, apply its clockwise rotation, and preserve its timestamp and duration.
+                Use the <code>libyuv</code> operations to scale or otherwise transform the pixels.</td></tr>
+        <tr><td><code>.width</code>, <code>.height</code>, <code>.format</code>, <code>.size</code>,
+                <code>.time</code>, <code>.duration</code></td>
+            <td>Read-only. <code>format</code> is <code>"abgr"</code>; <code>size</code> is the decoded byte count;
+                time and duration are microseconds, zero for files and raw pixels.</td></tr>
+        <tr><td><code>.sample()</code></td>
+            <td>Share the read-only <code>video_sample</code>, with a single plane of stride <code>4 × width</code>.
+                Reading the plane's bytes in JavaScript returns a copy.</td></tr>
+        <tr><td><code>.encode(format, options?)</code></td>
+            <td>Return a read-only <code>packet</code> containing a complete image file.
+                It implements <code>voda.packet</code> and <code>voda.buffer</code>, with <code>media: "data"</code>
+                and codec <code>mjpeg</code>, <code>png</code>, <code>webp</code> or <code>bmp</code>.
+                <code>buffer()</code> returns a copy of the bytes as an ArrayBuffer.</td></tr>
+        <tr><td><code>.save(path, options?)</code></td>
+            <td>Write a complete image and return the encoded byte count. An explicit <code>options.format</code>
+                overrides the extension. After writing a temporary sibling file and flushing it to disk, replace the destination
+                in one rename. A failure leaves the existing file intact. A replaced file keeps its permissions
+                and, where the saving user may set it, its group; otherwise the group gets no rights. Its owner,
+                extended attributes and hard links are not kept. A new file gets <code>0644</code>
+                less the umask on POSIX.</td></tr>
+    </tbody>
+</table>
+<table>
+    <thead><tr><th>Format</th><th>Reading and writing</th><th>Encoding options</th></tr></thead>
+    <tbody>
+        <tr><td><code>jpeg</code>, <code>jpg</code></td><td>8-bit grayscale, RGB or YCbCr JPEG, including progressive input.
+            Encoding discards alpha.</td><td><code>quality</code> 1&ndash;100, default 90</td></tr>
+        <tr><td><code>png</code></td><td>PNG including palette transparency and interlacing. 16-bit input becomes 8-bit.
+            APNG returns the default PNG image, which may be a poster.</td><td><code>level</code> 0&ndash;9, default 6</td></tr>
+        <tr><td><code>webp</code></td><td>Still images with alpha. Lossless mode preserves all four bytes per pixel.
+            Encoding supports up to 16383 pixels on either side.</td><td><code>quality</code> 1&ndash;100, default 80;
+            <code>lossless</code> is a Boolean, default false. In lossless mode quality controls encoding effort.</td></tr>
+        <tr><td><code>bmp</code></td><td>Uncompressed 24- and 32-bit Windows BMP with 40-, 108-, or 124-byte image headers,
+            either row order. The fourth input byte is unused. Output is 24-bit and discards alpha.</td><td>None</td></tr>
+    </tbody>
+</table>
+<p>Paths accept strings and <code>voda:fs</code> paths. Byte inputs accept ordinary ArrayBuffers, typed-array views
+or read-only native buffers. The limits are 32767 pixels per side, 32 million pixels by default
+(<code>maxPixels</code> can be 1 to 64 million), and 128 MiB per encoded file. PNG also limits individual metadata
+chunks to 16 MiB and cached chunks to 32 MiB. Unsupported variants, malformed input, invalid options and I/O
+errors throw. Image files do not store Voda timing; EXIF orientation and color profiles are not applied.</p>
+<p>These calls are synchronous. Pass a sample or packet directly to a <code>voda:async</code> task to do codec
+work on a pool thread.</p>
+
+<h2 id="limits">Folder limits</h2>
+<p>For a script with <a href="../async/index.html#folder-limits">folder limits</a> <code>image.open()</code> and <code>image.info()</code> read files in <code>data</code> and
+<code>shared</code>, and <code>save()</code> writes in <code>data</code>. Microphone, speaker and camera are not limited.</p>
+
+<h2>Examples</h2>
+<table>
+    <thead><tr><th>Script</th><th>Shows</th></tr></thead>
+    <tbody>
+        <tr><td><a href="microphone.voda.html">microphone.voda</a></td><td>recording with <code>read()</code>, the level of the samples</td></tr>
+        <tr><td><a href="speaker.voda.html">speaker.voda</a></td><td>playing generated tones with <code>write()</code>, <code>writeAsync()</code> and <code>drainAsync()</code></td></tr>
+        <tr><td><a href="loopback.voda.html">loopback.voda</a></td><td>listing devices, the microphone into the speaker with Promises</td></tr>
+        <tr><td><a href="main.voda.html">main.voda</a></td><td>frame validity, time in microseconds, reset</td></tr>
+        <tr><td><a href="libyuv.voda.html">libyuv.voda</a></td><td>an I420 frame converted, scaled, rotated, mirrored and sent through MJPEG</td></tr>
+        <tr><td><a href="image.voda.html">image.voda</a></td><td>create pixels in memory, save and open a file, and pass a sample through a WebP packet</td></tr>
+    </tbody>
+</table>
+
+<footer>voda &mdash; media module documentation.</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

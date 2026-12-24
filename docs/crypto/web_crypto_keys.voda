@@ -1,0 +1,31 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+const subtle = crypto.subtle;
+const message = new TextEncoder().encode("Signed in Voda");
+const [signer, alice, bob] = await Promise.all([
+    subtle.generateKey("Ed25519", false, ["sign", "verify"]),
+    subtle.generateKey("X25519", false, ["deriveKey"]),
+    subtle.generateKey("X25519", false, ["deriveKey"])
+]);
+const jwk = await subtle.exportKey("jwk", signer.publicKey);
+const verifyKey = await subtle.importKey("jwk", jwk, "Ed25519", false, ["verify"]);
+const signature = await subtle.sign("Ed25519", signer.privateKey, message);
+console.log("Verified:", await subtle.verify("Ed25519", verifyKey, signature, message));
+
+const [aliceSecret, bobSecret] = await Promise.all([
+    subtle.deriveKey({name: "X25519", public: bob.publicKey}, alice.privateKey, "HKDF", false, ["deriveKey"]),
+    subtle.deriveKey({name: "X25519", public: alice.publicKey}, bob.privateKey, "HKDF", false, ["deriveKey"])
+]);
+const kdf = {name: "HKDF", hash: "SHA-256", salt: crypto.getRandomValues(new Uint8Array(32)),
+    info: new TextEncoder().encode("voda demo AES key")};
+const target = {name: "AES-GCM", length: 256};
+const [sendKey, receiveKey] = await Promise.all([
+    subtle.deriveKey(kdf, aliceSecret, target, false, ["encrypt"]),
+    subtle.deriveKey(kdf, bobSecret, target, false, ["decrypt"])
+]);
+const params = {name: "AES-GCM", iv: crypto.getRandomValues(new Uint8Array(12))};
+const encrypted = await subtle.encrypt(params, sendKey, message);
+console.log("Agreement:", new TextDecoder().decode(await subtle.decrypt(params, receiveKey, encrypted)));

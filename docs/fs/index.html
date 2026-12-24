@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; fs</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap">
+<header>
+    <h1>fs</h1>
+    <p class="spec">import * as fs from <code>"voda:fs"</code> &mdash; or <code>import {file, path} from "voda:fs"</code></p>
+    <p class="lead">
+        <code>std::filesystem</code> and file streams, exposed as JS classes and
+        functions. Paths convert to strings with <code>toString()</code>; errors are
+        thrown as JS exceptions.
+    </p>
+</header>
+<p><code>voda:fs</code> loads on first import. A native binding can return a
+<code>path</code> before that; it has the same prototype as paths made through
+the module.</p>
+
+<h2>Functions</h2>
+<table>
+    <thead><tr><th>Group</th><th>Functions</th></tr></thead>
+    <tbody>
+        <tr><td>paths</td><td><code>absolute</code>, <code>canonical</code>, <code>weaklyCanonical</code>, <code>relative</code>, <code>proximate</code>, <code>currentPath</code>, <code>tempDirectoryPath</code>, <code>readSymlink</code></td></tr>
+        <tr><td>queries</td><td><code>exists</code>, <code>equivalent</code>, <code>fileSize</code>, <code>hardLinkCount</code>, <code>lastWriteTime</code>, <code>fileTimeNow</code>, <code>space</code>, <code>status</code>, <code>symlinkStatus</code></td></tr>
+        <tr><td>create</td><td><code>createDirectory</code>, <code>createDirectories</code>, <code>createHardLink</code>, <code>createSymlink</code>, <code>createDirectorySymlink</code></td></tr>
+        <tr><td>copy</td><td><code>copy</code>, <code>copyFile</code>, <code>copySymlink</code>, <code>fileCopy(from, to, cb(copied, total))</code></td></tr>
+        <tr><td>modify</td><td><code>remove</code>, <code>removeAll</code>, <code>rename</code>, <code>resizeFile</code>, <code>permissions</code></td></tr>
+        <tr><td>iterate</td><td><code>directory(path, cb, recursive)</code> &mdash; return <code>false</code> from <code>cb</code> to stop early</td></tr>
+    </tbody>
+</table>
+<p class="note"><code>space()</code> returns <code>{available, capacity, free}</code>. <code>status()</code> returns the file type, size, timestamps and permission flags.</p>
+<p><code>fileCopy()</code> rejects a destination that names the source, including hard-link
+and symlink aliases. It streams to the destination; a later write error or throwing
+progress callback can leave a partial destination.</p>
+<p><code>copy()</code> refuses to copy a folder into itself. <code>directory()</code> lists everything before it
+calls <code>cb</code>, and throws when it cannot read a folder to its end.</p>
+
+<h2 id="limits">Folder limits</h2>
+<p>For a script with <a href="../async/index.html#folder-limits">folder limits</a> every function, <code>path</code> property and <code>file</code> that touches the disk checks its
+names. Relative names start in <code>data</code>, and <code>currentPath()</code> and <code>tempDirectoryPath()</code> return
+it. Reading works in <code>data</code> and <code>shared</code>, writing in <code>data</code>. Functions that create links
+throw, and a recursive <code>copy()</code> refuses a folder that has links in it.</p>
+
+<h2>Permissions</h2>
+<p>
+    <code>ownerRead</code>, <code>ownerWrite</code>, <code>ownerExec</code>,
+    <code>groupRead</code>, <code>groupWrite</code>, <code>groupExec</code>,
+    <code>othersRead</code>, <code>othersWrite</code>, <code>othersExec</code>,
+    <code>setUid</code>, <code>setGid</code>, <code>stickyBit</code>. Combine with <code>|</code> and pass
+    <code>permReplace</code> to replace the mode, <code>permAdd</code> to add the bits or
+    <code>permRemove</code> to remove them.
+</p>
+
+<h2>path</h2>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new path(value)</code></td><td>construct from a string or another path</td></tr>
+        <tr><td><code>.toString()</code></td><td>the path as a string</td></tr>
+        <tr><td><code>.isAbsolute</code>, <code>.isRelative</code>, <code>.empty</code></td><td>flags</td></tr>
+        <tr><td><code>.rootPath</code>, <code>.parentPath</code>, <code>.filename</code>, <code>.stem</code>, <code>.extension</code></td><td>parts (path objects; call <code>toString()</code>)</td></tr>
+        <tr><td><code>.hasRootPath</code>, <code>.hasParentPath</code>, <code>.hasFilename</code>, <code>.hasExtension</code></td><td>part flags</td></tr>
+        <tr><td><code>.lexicallyNormal()</code>, <code>.lexicallyRelative(base)</code>, <code>.lexicallyProximate(base)</code></td><td>lexical operations</td></tr>
+        <tr><td><code>.replaceExtension(ext)</code>, <code>.removeFilename()</code>, <code>.append(p)</code>, <code>.concat(p)</code></td><td>modifiers</td></tr>
+        <tr><td><code>.assign(p)</code>, <code>.compare(p)</code></td><td>assign / compare</td></tr>
+        <tr><td><code>.exists()</code>, <code>.isDirectory()</code>, <code>.fileSize()</code>, <code>.lastWriteTime()</code></td><td>queries</td></tr>
+    </tbody>
+</table>
+
+<h2>file</h2>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new file(path[, mode])</code></td><td>open for reading (<code>"rb"</code>, the default), writing with truncation (<code>"wb"</code>), exclusive creation (<code>"wbx"</code>), or appending (<code>"ab"</code>)</td></tr>
+        <tr><td><code>.open(path[, mode])</code></td><td>close the current file and open another using the same modes</td></tr>
+        <tr><td><code>.isOpen</code>, <code>.pos</code>, <code>.size</code></td><td>state</td></tr>
+        <tr><td><code>.seek(offset, origin)</code></td><td><code>0</code> begin, <code>1</code> current, <code>2</code> end</td></tr>
+        <tr><td><code>.read([length])</code></td><td>read into an <code>ArrayBuffer</code></td></tr>
+        <tr><td><code>.write(value[, length])</code></td><td>write a string, an <code>ArrayBuffer</code>, or an object as JSON; return the byte count</td></tr>
+        <tr><td><code>.close()</code></td><td>close the file</td></tr>
+    </tbody>
+</table>
+<p><code>read()</code> and <code>write()</code> return their results directly. With Asio file support
+(Linux with io_uring, or Windows with IOCP), the calling script suspends during transfers so
+other scripts on its thread can run. Transfers on other builds, and open, close, seek and
+metadata operations on all builds, use synchronous I/O.</p>
+<p class="note">A missing file throws, for example <code>Cannot open file "...": No such file or directory</code>.</p>
+
+<h2>Examples</h2>
+<table>
+    <thead><tr><th>Script</th><th>Shows</th></tr></thead>
+    <tbody>
+        <tr><td><a href="path.voda.html">path.voda</a></td><td>parts, flags, replaceExtension/append/concat, lexical operations, queries</td></tr>
+        <tr><td><a href="file.voda.html">file.voda</a></td><td>read, write, append, seek, partial reads, JSON values, error handling</td></tr>
+        <tr><td><a href="filesystem.voda.html">filesystem.voda</a></td><td>directories, status, permissions, iteration, copy with progress, symlinks, rename, removeAll</td></tr>
+    </tbody>
+</table>
+
+<footer>voda &mdash; fs module documentation.</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

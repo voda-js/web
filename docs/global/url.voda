@@ -1,0 +1,33 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  URL and URLSearchParams: resolve, edit linked params, sort, iterate and
+//  validate without exceptions.
+//
+
+const url = new URL("../search?q=hello%20world", "https://example.org/articles/10/");
+url.searchParams.append("tag", "C++");
+url.searchParams.append("tag", "café");
+console.log(url.href);
+console.log(url.searchParams.getAll("tag"));
+
+url.search = "?q=unicode";
+for (const [name, value] of url.searchParams) {
+    console.log(name, value);
+}
+
+// sort() is stable and orders names by UTF-16 code units
+const form = new URLSearchParams({b: "2", a: "1", c: "3"});
+form.append("a", "0");
+form.sort();
+console.log(form.toString());
+form.forEach((value, name) => console.log(`${name}=${value}`));
+// keys() is an iterator with map(), filter() ... of its own
+const names = form.keys().map(name => name.toUpperCase());
+console.log(names.toArray());
+
+// validate without try/catch
+console.log(URL.canParse("not a url"), URL.parse("/x", "https://example.org/a/")?.href);
+console.log(Object.prototype.toString.call(url), Object.prototype.toString.call(form));

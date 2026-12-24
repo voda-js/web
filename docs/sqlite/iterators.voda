@@ -1,0 +1,37 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  sqlite - ordered ranges and the iterator class.
+//
+import {sqlite, iterator, destroy} from "sqlite.plugin";
+import * as fs from "voda:fs";
+
+const path = fs.tempDirectoryPath().toString() + "/voda-sqlite-iter-" + Date.now();
+fs.removeAll(path);
+
+const db = new sqlite(path);
+for (let i = 0; i < 10; ++i) {
+    db.put(`key/${String(i).padStart(2, "0")}`, i * 10);
+}
+
+//  end is exclusive
+const range = db.entries("key/02", "key/06");
+console.log("range:", range.map(e => `${e.key}=${e.value}`).join(", "));
+
+const reverse = db.entries("key/02", "key/06", {reverse: true, limit: 3});
+console.log("reverse:", reverse.map(e => e.key).join(", "));
+
+const it = new iterator(db);
+for (let ok = it.seek("key/03"); ok; ok = it.next()) {
+    console.log("iterator:", it.key, "=", it.value);
+    if (it.key === "key/05") {
+        break;
+    }
+}
+it.close();
+
+db.close();
+destroy(path);
+fs.removeAll(path);

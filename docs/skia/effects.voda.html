@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; effects.voda</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap viewer">
+<header>
+    <h1>effects.voda</h1>
+    <p class="spec">
+        <a href="index.html">&larr; API page</a> &middot;
+        <a href="effects.voda">raw script</a> &middot;
+        drag the bottom-right corner of the listing to resize it
+    </p>
+</header>
+<pre class="source"><code class="language-voda">#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  skia plugin - shaders, filters, path effects and shadows, saved as a PNG.
+//
+import {canvas, paint, path, shader, color_filter, image_filter, path_effect} from "skia.plugin";
+import {image} from "media.plugin";
+
+const c = canvas.create({width: 480, height: 270});
+
+//  a gradient background and a noise texture over it
+c.draw_paint({shader: shader.linear([0, 0], [480, 270], ["#0f2027", "#2c5364"])});
+c.draw_paint({shader: shader.noise({base_frequency: 0.02, octaves: 3}), alpha: 0.15});
+
+//  a card with a material shadow
+const card = new path();
+card.add_rrect({rect: [30, 30, 220, 150], r: 14});
+c.draw_shadow(card, {z: 12, light_pos: [240, -100, 300], light_radius: 200});
+c.draw_path(card, {color: "#fafafa"});
+
+//  a sample drawn as a pattern, then as a picture through a color filter
+const tile_canvas = canvas.create({width: 24, height: 24});
+//  the first color again at the end, so the sweep closes without a seam
+const rainbow = ["#ff5252", "#ffd740", "#69f0ae", "#40c4ff", "#ff5252"];
+tile_canvas.draw_paint({shader: shader.sweep([12, 12], 0, 360, rainbow)});
+const tile = tile_canvas.end();
+c.draw_rrect({rect: [45, 45, 205, 135], r: 8},
+             {shader: shader.image(tile, {tile_x: "mirror", tile_y: "repeat"})});
+c.draw_image_rect(tile, null, [250, 30, 370, 150], {paint: {color_filter: color_filter.sepia()}});
+
+//  a glow: a layer with a blur and a drop shadow
+c.save_layer({paint: {image_filter: image_filter.drop_shadow(0, 0, 6, 6, "#00e5ff")}});
+c.draw_circle([420, 90], 34, {color: "#e0f7fa", style: "stroke", stroke_width: 5});
+c.restore();
+
+//  path effects: a dashed wave with round caps, and a blurred mask
+const wave = path.from_svg("M30 220 C110 160 190 280 270 220 S410 160 450 220");
+const dashed = new paint({
+    color: "#ffd740",
+    style: "stroke",
+    stroke_width: 5,
+    stroke_cap: "round",
+    path_effect: path_effect.dash([18, 12]),
+});
+c.draw_path(wave, dashed);
+c.draw_circle([400, 215], 22, {color: "#ff4081", mask_filter: {blur: {sigma: 8, style: "solid"}}});
+
+const frame = c.end();
+image.from_sample(frame).save("effects.png");
+console.log(`effects.png: ${frame.width}x${frame.height}`);
+</code></pre>
+<footer>voda &mdash; effects.voda</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

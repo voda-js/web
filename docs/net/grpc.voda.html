@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; grpc.voda</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap viewer">
+<header>
+    <h1>grpc.voda</h1>
+    <p class="spec">
+        <a href="index.html">&larr; API page</a> &middot;
+        <a href="grpc.voda">raw script</a> &middot;
+        drag the bottom-right corner of the listing to resize it
+    </p>
+</header>
+<pre class="source"><code class="language-voda">#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  gRPC: a service and a channel over HTTP/2 with TLS - a unary call, a stream in both directions,
+//  metadata, a status that is not OK, a deadline, and the same call with the bare name. The
+//  messages are described by grpc.proto; grpc.pb is made from it with protoc:
+//
+//      voda grpc.voda
+//
+import * as h2 from "voda:net:h2";
+import {file} from "voda:fs";
+import {channel, service, schema, status} from "voda:net:grpc";
+import {tlsOptions} from "./tls-options.js";
+
+const types = new schema(new file(`${script.options.path}/grpc.pb`).read());
+let visitors = 0n;
+
+// Answers one call. A real service has one function per method.
+async function answer(call) {
+    if (call.method === "/demo.Greeter/Hello") {
+        const {name, mood} = await call.readAsync();
+        if (!name) {
+            return call.finishAsync(status.INVALID_ARGUMENT, "a guest needs a name");
+        }
+        if (name === "slow") {
+            await new Promise(resolve =&gt; setTimeout(resolve, 300));
+        }
+        const mark = mood === 1 ? "!" : ".";        // 1 is MOOD_HAPPY
+        await call.writeAsync({text: `Hello, ${name}${mark}`, visitor: ++visitors});
+        return call.finishAsync(status.OK, "", {"x-language": call.metadata["x-language"] ?? "en"});
+    }
+    // Party: greet the guests as they come.
+    for (let guest; (guest = await call.readAsync()) !== null; ) {
+        await call.writeAsync({text: `Welcome, ${guest.name}`, visitor: ++visitors});
+    }
+    await call.finishAsync();
+}
+
+async function serve(conn) {
+    const calls = new service(conn, {schema: types});
+    for (let call; (call = await calls.acceptAsync()) !== null; ) {
+        answer(call).catch(ex =&gt; console.log("server:", call.method, "-", ex.message));
+    }
+}
+
+//  --json gives the args: voda --json '{"certFile":"cert.pem","keyFile":"key.pem"}' grpc.voda
+export default async function (args) {
+    const tls = tlsOptions(args);
+    const listener = new h2.server(tls.server);
+    const port = listener.listen(0, "127.0.0.1");
+    const serving = (async () =&gt; serve(await listener.acceptAsync()))();
+    const conn = await new h2.client(tls.client).connectAsync("127.0.0.1", port);
+    const greeter = new channel(conn, {schema: types, timeout: 5000});
+
+    // One request, one reply. An enum value goes by name or number.
+    const hello = await greeter.unaryAsync("/demo.Greeter/Hello", {name: "Ada", mood: "MOOD_HAPPY"});
+    console.log("unary:", hello);
+
+    // A stream in both directions, with metadata.
+    const party = await greeter.openAsync("/demo.Greeter/Party", {metadata: {"x-language": "bg"}});
+    for (const name of ["Bob", "Eve"]) {
+        await party.writeAsync({name});
+        const welcome = await party.readAsync();
+        console.log("party:", welcome.text);
+    }
+    await party.endAsync();
+    console.log("party over:", await party.readAsync(), "status", party.status);
+
+    // A status that is not OK, and a deadline, throw a GrpcError.
+    try {
+        await greeter.unaryAsync("/demo.Greeter/Hello", {});
+    } catch (ex) {
+        console.log("refused:", ex.code, ex.message);
+    }
+    try {
+        await greeter.unaryAsync("/demo.Greeter/Hello", {name: "slow"}, {timeout: 50});
+    } catch (ex) {
+        console.log("late:", ex.code === status.DEADLINE_EXCEEDED, ex.message);
+    }
+
+    await conn.closeAsync();
+    await serving;
+    listener.close();
+}
+</code></pre>
+<footer>voda &mdash; grpc.voda</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+import {client, server} from "voda:net:udp";
+
+//  --json gives the args: voda --json '{"host":"::1"}' udp.voda
+export default async function (args) {
+    const host = args?.host ?? "127.0.0.1";
+    const listener = new server({timeout: 5000});
+    const port = listener.listen(0, host);
+
+    async function serve() {
+        // The first datagram creates the peer and is available in receive().
+        const peer = await listener.acceptAsync();
+        await peer.sendAsync(await peer.receiveAsync());
+        await peer.closeAsync();
+    }
+
+    async function call() {
+        const conn = await new client({timeout: 5000}).connectAsync(host, port);
+        await conn.sendAsync(new Uint8Array([0, 42, 255]));
+        console.log("UDP echo:", [...new Uint8Array(await conn.receiveAsync())]);
+        await conn.closeAsync();
+    }
+
+    try {
+        await Promise.all([serve(), call()]);
+    } finally {
+        listener.close();
+    }
+}

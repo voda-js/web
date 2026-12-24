@@ -1,0 +1,99 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  HTTP/3: whole requests and responses, a streamed upload answered line by
+//  line with trailers, requests in parallel on one connection, an HTTP
+//  datagram, and a GOAWAY. Needs the TLS files - see index.html:
+//
+//      voda --json '{"certFile":"cert.pem","keyFile":"key.pem","caFile":"cert.pem"}' h3.voda
+//
+import {client, server} from "voda:net:h3";
+import {tlsOptions} from "./tls-options.js";
+
+//  --json gives the args: voda --json '{"host":"::1"}' h3.voda
+export default async function (args) {
+    const host = args?.host ?? "127.0.0.1";
+    const tls = tlsOptions(args);
+    const listener = new server({...tls.server, timeout: 5000});
+    const port = listener.listen(0, host);
+
+    // One request: whole messages for most paths, streaming for /upper.
+    async function answer(conn, stream) {
+        const head = await stream.readHeadAsync();
+
+        if (head.path === "/upper") {
+            await stream.writeHeadAsync({status: 200, headers: {"content-type": "text/plain"}});
+            let lines = 0;
+            for (let line; (line = await stream.readLineAsync()) !== null; ++lines) {
+                await stream.writeAsync(line.toUpperCase() + "\n");
+            }
+            await stream.writeTrailersAsync({"x-lines": lines});
+        } else if (head.path === "/datagram") {
+            const dg = await conn.receiveAsync();
+            await stream.sendDatagramAsync(`echo: ${dg.text}`);
+            await stream.respondAsync(204);
+        } else {
+            let body = "";
+            for (let line; (line = await stream.readLineAsync()) !== null; ) {
+                body += line;
+            }
+            await stream.respondAsync(200, {path: head.path, method: head.method, body});
+        }
+    }
+
+    async function serve() {
+        const conn = await listener.acceptAsync();
+        const answering = [];
+
+        for (let stream; (stream = await conn.acceptAsync()) !== null; ) {
+            answering.push(answer(conn, stream));
+            if (5 === conn.requests) {
+                // Enough: GOAWAY, then the connection closes once these are answered.
+                conn.shutdownAsync();
+            }
+        }
+        await Promise.all(answering);
+        console.log("server: answered", conn.requests, "requests");
+    }
+
+    async function call() {
+        const conn = await new client({...tls.client, timeout: 5000})
+            .connect(`https://${host.includes(":") ? `[${host}]` : host}:${port}/`);
+        console.log("client:", conn.protocol, conn.tlsVersion, "ALPN", conn.alpn);
+
+        // A whole request and response.
+        const res = await conn.requestAsync({method: "POST", path: "/hello", body: "hi"});
+        console.log("client:", res.status, res.header("content-type"), res.json);
+
+        // Two at once on the same connection.
+        const both = await Promise.all(["/a", "/b"].map(path => conn.requestAsync({path})));
+        console.log("client: in parallel:", both.map(r => r.json.path).join(", "));
+
+        // A streamed upload, answered as it arrives, with trailers at the end.
+        const upper = await conn.openAsync();
+        upper.setPriority(1);
+        await upper.writeHeadAsync({method: "POST", path: "/upper"});
+        await upper.endAsync("one\ntwo\n");
+        const head = await upper.readHeadAsync();
+        for (let line; (line = await upper.readLineAsync()) !== null; ) {
+            console.log("client: streamed:", line);
+        }
+        console.log("client:", head.status, "trailers", upper.trailers);
+
+        // An HTTP datagram that belongs to a request.
+        const dg = await conn.openAsync();
+        await dg.writeHeadAsync({method: "POST", path: "/datagram"});
+        await dg.sendDatagramAsync("ping");
+        const back = await conn.receiveAsync();
+        console.log("client: datagram for stream", back.streamId, "says:", back.text);
+        console.log("client: datagram request:", (await dg.readMessageAsync()).status);
+
+        // The server sent GOAWAY after five requests: new ones are refused.
+        await conn.openAsync().catch(ex => console.log("client:", ex.message));
+    }
+
+    await Promise.all([serve(), call()]);
+    listener.close();
+}

@@ -1,0 +1,46 @@
+#!/usr/bin/env voda
+//
+//  (c) 2025 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  speaker - play a quiet A major chord, one note after another, with
+//  write() and writeAsync().
+//
+//      voda examples/media/speaker.voda
+//
+import {speaker, audio_sample} from "media.plugin";
+
+const out = new speaker({format: "f32", rate: 48000, channels: 2, buffer: 100});
+console.log(`playing on "${out.name}" (${out.backend})`);
+
+//  10 ms of a sine wave, mono f64 - the speaker converts it to f32 stereo
+const rate = 44100;
+const frames = rate / 100;
+function tone(freq, from)
+{
+    const data = new Float64Array(frames);
+    for (let i = 0; i < frames; ++i) {
+        data[i] = 0.1 * Math.sin(2 * Math.PI * freq * (from + i) / rate);
+    }
+    return audio_sample({format: "f64", rate, channels: 1}, data);
+}
+
+out.start();
+
+//  write() - suspends this script while 'buffer' ms are queued
+let pos = 0;
+for (const freq of [440, 554.37]) {
+    for (let i = 0; i < 50; ++i, pos += frames) {
+        out.write(tone(freq, pos));
+    }
+}
+
+//  writeAsync() - the same with a Promise
+for (let i = 0; i < 50; ++i, pos += frames) {
+    await out.writeAsync(tone(659.25, pos));
+}
+
+//  wait until everything is played
+await out.drainAsync();
+console.log(`played ${out.played} frames (${(out.time / 1e6).toFixed(2)} s), ${out.underruns} underruns`);
+out.close();

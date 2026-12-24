@@ -1,0 +1,40 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  sqlite - atomic multi-key writes and deletes.
+//
+import {sqlite, destroy} from "sqlite.plugin";
+import * as fs from "voda:fs";
+
+const path = fs.tempDirectoryPath().toString() + "/voda-sqlite-batch-" + Date.now();
+fs.removeAll(path);
+
+const db = new sqlite(path);
+
+db.put("old", "value");
+db.put("keep", "value");
+
+const result = db.batch([
+    {type: "put", key: "user/1", value: {name: "Ada", age: 36}},
+    {type: "put", key: "user/2", value: {name: "Grace", age: 45}},
+    {type: "put", key: "user/3", value: new Uint8Array([1, 2, 3]).buffer},
+    {type: "del", key: "old"},
+]);
+
+console.log("batch:", result);
+console.log("user/1:", JSON.stringify(db.get("user/1")));
+console.log("user/3 bytes:", new Uint8Array(db.get("user/3")).join(","));
+console.log("old:", db.get("old"));
+console.log("entries:", db.entries("user/", "user/z").length);
+
+//  batches use a transaction, and nest inside an open one with a savepoint
+db.exec("BEGIN IMMEDIATE");
+db.batch([{type: "put", key: "user/4", value: "inside transaction"}]);
+db.exec("COMMIT");
+console.log("user/4:", db.get("user/4"));
+
+db.close();
+destroy(path);
+fs.removeAll(path);

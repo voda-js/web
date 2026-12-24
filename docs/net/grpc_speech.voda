@@ -1,0 +1,63 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  gRPC with a Google service: streams 16 kHz mono 16-bit audio to Speech-to-Text and prints the
+//  text as it comes back. It needs a service account key and the schema of the service:
+//
+//      git clone --depth 1 https://github.com/googleapis/googleapis
+//      protoc -I googleapis --include_imports --descriptor_set_out=speech.pb \
+//          google/cloud/speech/v1/cloud_speech.proto
+//      voda --json '{"key":"key.json","schema":"speech.pb","audio":"speech.raw"}' grpc_speech.voda
+//
+//  Without them it says so and ends.
+//
+import * as h2 from "voda:net:h2";
+import {file} from "voda:fs";
+import {channel, schema, serviceAccount} from "voda:net:grpc";
+
+const host = "speech.googleapis.com";
+
+export default async function (args) {
+    if (!args?.key || !args?.schema || !args?.audio) {
+        console.log("pass key, schema and audio with --json, see the top of this script");
+        return;
+    }
+    const key = new TextDecoder().decode(new file(args.key).read());
+    const conn = await new h2.client().connectAsync(host, 443);
+    const speech = new channel(conn, {
+        schema: new schema(new file(args.schema).read()),
+        credentials: serviceAccount(key, `https://${host}/`),
+    });
+
+    try {
+        const call = await speech.openAsync("/google.cloud.speech.v1.Speech/StreamingRecognize");
+
+        // The first message has the settings, the others the audio.
+        await call.writeAsync({streamingConfig: {
+            config: {encoding: "LINEAR16", sampleRateHertz: 16000, languageCode: args.language ?? "en-US"},
+            interimResults: true,
+        }});
+        const sending = (async () => {
+            const audio = new file(args.audio);
+            for (let chunk; (chunk = audio.read(3200)).byteLength > 0; ) {
+                await call.writeAsync({audioContent: chunk});
+                // 3200 bytes are 100 ms: the service wants audio at the speed it is spoken.
+                await new Promise(resolve => setTimeout(resolve, 100));
+            }
+            await call.endAsync();
+        })().catch(() => {});       // when the call fails, readAsync() says why
+
+        for (let msg; (msg = await call.readAsync()) !== null; ) {
+            for (const result of msg.results) {
+                console.log(result.isFinal ? "final:  " : "interim:", result.alternatives[0]?.transcript);
+            }
+        }
+        await sending;
+    } catch (ex) {
+        console.log(ex.name, ex.code, ex.message);
+    } finally {
+        await conn.closeAsync();
+    }
+}

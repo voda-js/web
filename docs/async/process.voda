@@ -1,0 +1,50 @@
+#!/usr/bin/env voda
+//
+//  (c) 2025 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  process - start a child process and read its output line by line.
+//
+//      voda examples/async/process.voda
+//
+import {process} from "voda:async";
+
+const windows = "windows" === script.os;
+const shell = windows ? "cmd.exe" : "/bin/sh";
+const command = windows ? "/c" : "-c";
+const cat = windows ? "more" : "/bin/cat";
+const sleep = windows ? "ping -n 11 127.0.0.1 >nul" : "sleep 10";
+
+//  options: cwd, env, input, stdin ("close" or "pipe"), lines, timeout (ms)
+const child = new process(shell, [command, windows
+    ? "echo hello from sh & echo oops 1>&2 & exit /b 3"
+    : "echo hello from sh; echo oops >&2; exit 3"], {lines: true});
+
+//  stream is "stdout" or "stderr"
+child.onmessage = (text, stream) => console.log(`${stream}: ${text}`);
+
+//  a process that cannot be started calls onerror
+child.onerror = (error) => console.log(`error: ${error.message}`);
+
+//  on exit: code is the exit code, signal is set when it was killed
+child.onexit = (code, signal) => console.log(`exit: code=${code} signal=${signal}`);
+
+//  waitAsync() starts the child and resolves with its exit code when it is done
+const code = await child.waitAsync();
+console.log(`waitAsync() resolved with ${code}, running=${child.running}`);
+
+//  feed stdin and close it, so cat sees end-of-file
+const reader = new process(cat, [], {stdin: "pipe", lines: true});
+reader.onmessage = (line) => console.log(`cat: ${line}`);
+
+const done = reader.waitAsync();
+reader.write("first line\n");
+reader.write("second line\n");
+reader.end();
+
+console.log(`cat exited with ${await done}`);
+
+//  a timeout kills the process and sets timed_out
+const slow = new process(shell, [command, sleep], {timeout: 50});
+await slow.waitAsync();
+console.log(`slow: timed_out=${slow.timed_out} signal=${slow.signal}`);

@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; crypto</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap">
+<header>
+    <h1>crypto</h1>
+    <p class="spec"><code>globalThis.crypto</code> &middot; <code>import {certificate, jwt, ssl} from "voda:crypto"</code></p>
+    <p class="lead">Web Crypto, X.509 certificates, JSON Web Tokens and verified TLS contexts backed by BoringSSL. The global
+        <code>crypto</code> is available at startup; <code>voda:crypto</code> loads on first import.</p>
+</header>
+
+<h2 id="web-crypto">Web Crypto</h2>
+<p>Each script and task has a read-only global property <code>crypto</code>. <code>crypto.subtle</code>
+returns the same <code>SubtleCrypto</code> object on each access. <code>Crypto</code>,
+<code>SubtleCrypto</code>, and <code>CryptoKey</code> support brand checks and cannot be directly constructed.</p>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>crypto.getRandomValues(array)</code></td><td>Fill an integer typed array in place and return it.
+            Supports signed, unsigned, clamped, and BigInt typed arrays up to 65,536 bytes.</td></tr>
+        <tr><td><code>crypto.randomUUID()</code></td><td>Return a lowercase version 4 UUID string.</td></tr>
+        <tr><td><code>key.type</code>, <code>key.extractable</code>, <code>key.algorithm</code>, <code>key.usages</code></td>
+            <td>Read-only properties of a <code>CryptoKey</code>. Type is <code>secret</code>, <code>public</code>, or
+            <code>private</code>. Editing the visible algorithm or usages object never changes the key's permissions.
+            Generated public keys are always extractable.</td></tr>
+    </tbody>
+</table>
+
+<h3>SubtleCrypto</h3>
+<p>All methods return promises. Binary inputs take an <code>ArrayBuffer</code> or a typed-array or
+<code>DataView</code> byte range over a fixed-length, non-shared buffer. Input bytes are copied before
+the call returns. Algorithm names are ASCII case-insensitive; format, usage, and named-curve strings
+are case-sensitive. Pass an algorithm name or a dictionary with <code>name</code> and any required parameters.</p>
+<table>
+    <thead><tr><th>Method</th><th>Result</th></tr></thead>
+    <tbody>
+        <tr><td><code>digest(algorithm, data)</code></td><td>Digest in an <code>ArrayBuffer</code>.</td></tr>
+        <tr><td><code>encrypt(algorithm, key, data)</code>, <code>decrypt(algorithm, key, data)</code></td>
+            <td>Ciphertext or plaintext in an <code>ArrayBuffer</code>.</td></tr>
+        <tr><td><code>sign(algorithm, key, data)</code>, <code>verify(algorithm, key, signature, data)</code></td>
+            <td>Signature in an <code>ArrayBuffer</code>, or a boolean indicating a match.</td></tr>
+        <tr><td><code>generateKey(algorithm, extractable, usages)</code></td>
+            <td>A key, or the pair <code>{publicKey, privateKey}</code>.</td></tr>
+        <tr><td><code>importKey(format, data, algorithm, extractable, usages)</code>, <code>exportKey(format, key)</code></td>
+            <td>A key on import; an <code>ArrayBuffer</code> or JWK object on export.</td></tr>
+        <tr><td><code>deriveBits(algorithm, baseKey[, length])</code></td>
+            <td>Derived bits in an <code>ArrayBuffer</code>. Length is in bits. For ECDH and X25519, omitted
+            or <code>null</code> length returns the full secret.</td></tr>
+        <tr><td><code>deriveKey(algorithm, baseKey, derivedKeyType, extractable, usages)</code></td>
+            <td>A derived key, with permissions independent of <code>deriveBits</code>.</td></tr>
+        <tr><td><code>wrapKey(format, key, wrappingKey, wrapAlgorithm)</code></td>
+            <td>Encrypted export of an extractable key, in an <code>ArrayBuffer</code>.</td></tr>
+        <tr><td><code>unwrapKey(format, data, unwrappingKey, unwrapAlgorithm, keyAlgorithm, extractable, usages)</code></td>
+            <td>Decrypt and import a wrapped key without returning its plaintext.</td></tr>
+        <tr><td><code>encapsulateBits(algorithm, encapsulationKey)</code></td>
+            <td><code>{sharedKey, ciphertext}</code>, both <code>ArrayBuffer</code>s: a new 32-byte shared secret
+            and the ciphertext that carries it to the holder of the private key. Needs the public key's
+            <code>encapsulateBits</code> usage.</td></tr>
+        <tr><td><code>encapsulateKey(algorithm, encapsulationKey, sharedKeyAlgorithm, extractable, usages)</code></td>
+            <td><code>{sharedKey, ciphertext}</code> with the secret imported as a <code>raw-secret</code> key of
+            <code>sharedKeyAlgorithm</code> (AES, HMAC, HKDF or PBKDF2, read as for <code>importKey</code>). Needs
+            <code>encapsulateKey</code>.</td></tr>
+        <tr><td><code>decapsulateBits(algorithm, decapsulationKey, ciphertext)</code></td>
+            <td>The shared secret in an <code>ArrayBuffer</code>. Needs the private key's
+            <code>decapsulateBits</code> usage.</td></tr>
+        <tr><td><code>decapsulateKey(algorithm, decapsulationKey, ciphertext, sharedKeyAlgorithm, extractable, usages)</code></td>
+            <td>The shared secret as a key, as for <code>encapsulateKey</code>. Needs <code>decapsulateKey</code>.</td></tr>
+        <tr><td><code>getPublicKey(key, usages)</code></td>
+            <td>The public key of any asymmetric private key, extractable, with <code>usages</code> (which must be
+            valid for a public key of its algorithm). The private key need not be extractable.</td></tr>
+    </tbody>
+</table>
+<p>The key encapsulation methods, <code>getPublicKey</code>, the post-quantum algorithms and the
+<code>raw-public</code>, <code>raw-private</code>, <code>raw-seed</code> and <code>raw-secret</code> formats follow
+the WICG <a href="https://wicg.github.io/webcrypto-modern-algos/">Modern Algorithms in WebCrypto</a> draft, as
+Chromium and Node.js do.</p>
+
+<h3>Algorithms and key formats</h3>
+<table>
+    <thead><tr><th>Algorithm</th><th>Parameters and allowed usages</th><th>Formats</th></tr></thead>
+    <tbody>
+        <tr><td><code>SHA-1</code>, <code>SHA-256</code>, <code>SHA-384</code>, <code>SHA-512</code>,
+            <code>SHA3-256</code>, <code>SHA3-384</code>, <code>SHA3-512</code></td><td>Digest only.</td><td>&mdash;</td></tr>
+        <tr><td><code>HMAC</code></td><td>Generate, import, or derive with <code>{name, hash, length?}</code>.
+            Length is in bits; generation defaults to the hash block size. Usages: <code>sign</code>,
+            <code>verify</code>.</td><td><code>raw</code>, <code>jwk</code></td></tr>
+        <tr><td><code>AES-GCM</code></td><td>Generate or derive with <code>{name, length}</code>, using a 128-, 192-,
+            or 256-bit key. Encrypt/decrypt/wrap/unwrap with <code>{name, iv, additionalData?, tagLength?}</code>.
+            Tags are 32, 64, 96, 104, 112, 120 or 128 bits (default 128) and are appended to ciphertext.
+            Usages: <code>encrypt</code>, <code>decrypt</code>, <code>wrapKey</code>, <code>unwrapKey</code>.</td>
+            <td><code>raw</code>, <code>jwk</code></td></tr>
+        <tr><td><code>AES-CBC</code>, <code>AES-CTR</code></td><td>Same key lengths and usages as AES-GCM. CBC
+            uses a 16-byte <code>iv</code> and PKCS#7 padding. CTR uses a 16-byte <code>counter</code> and a
+            <code>length</code> of 1&ndash;128 bits for the low counter field.</td><td><code>raw</code>, <code>jwk</code></td></tr>
+        <tr><td><code>AES-KW</code></td><td>Same key lengths; <code>wrapKey</code> and <code>unwrapKey</code> only.
+            RFC 3394 requires plaintext of at least 16 bytes and a multiple of 8 bytes. JWK JSON may be space-padded
+            to fit.</td><td><code>raw</code>, <code>jwk</code></td></tr>
+        <tr><td><code>HKDF</code>, <code>PBKDF2</code></td><td>Import a non-extractable base key. HKDF
+            takes <code>{name, hash, salt, info}</code>; PBKDF2 takes <code>{name, hash, salt, iterations}</code>.
+            Output length is a multiple of 8 bits; HKDF is limited to 255 hash output lengths.
+            Usages: <code>deriveKey</code>, <code>deriveBits</code>.</td><td><code>raw</code> import only</td></tr>
+        <tr><td><code>Ed25519</code></td><td>Use the algorithm name for key and signing operations.
+            Usages: private <code>sign</code>, public <code>verify</code>.</td><td rowspan="3">
+            Public: <code>raw</code>, <code>spki</code>, <code>jwk</code>.<br>
+            Private: <code>pkcs8</code>, <code>jwk</code>.</td></tr>
+        <tr><td><code>ECDSA</code></td><td>Generate/import with <code>{name, namedCurve}</code>;
+            sign/verify with <code>{name, hash}</code>. Signatures are fixed-width <code>r || s</code>.
+            Usages: private <code>sign</code>, public <code>verify</code>.</td></tr>
+        <tr><td><code>ECDH</code>, <code>X25519</code></td><td>ECDH generation/import requires
+            <code>namedCurve</code>. Both derive with <code>{name, public: peerKey}</code>.
+            Usages: private <code>deriveKey</code> and <code>deriveBits</code>; public keys have no usages.</td></tr>
+        <tr><td><code>RSA-OAEP</code>, <code>RSA-PSS</code>, <code>RSASSA-PKCS1-v1_5</code></td>
+            <td>Generate with <code>{name, modulusLength, publicExponent, hash}</code>; exponent is a big-endian
+            <code>Uint8Array</code>. Import with <code>{name, hash}</code>. OAEP takes an optional byte <code>label</code>;
+            usages are public <code>encrypt</code>/<code>wrapKey</code> and private <code>decrypt</code>/<code>unwrapKey</code>.
+            PSS requires <code>saltLength</code> in bytes; PSS and PKCS#1 signing use private <code>sign</code>
+            and public <code>verify</code>.</td>
+            <td>Public: <code>spki</code>, <code>jwk</code>.<br>Private: <code>pkcs8</code>, <code>jwk</code>.</td></tr>
+        <tr><td><code>ML-DSA-44</code>, <code>ML-DSA-65</code>, <code>ML-DSA-87</code></td><td>FIPS 204. Use the
+            algorithm name for keys; sign/verify with <code>{name, context?}</code>, where <code>context</code> is a
+            byte string of at most 255 bytes (empty or omitted: none) that a signature is bound to. Signing is
+            hedged, so two signatures of one message differ. Usages: private <code>sign</code>, public
+            <code>verify</code>.</td><td rowspan="2">Public: <code>raw-public</code>, <code>spki</code>,
+            <code>jwk</code>.<br>Private: <code>raw-seed</code> (ML-DSA, ML-KEM) or <code>raw-private</code>
+            (SLH-DSA), <code>pkcs8</code>, <code>jwk</code>.<br>Not <code>raw</code>.</td></tr>
+        <tr><td><code>SLH-DSA-SHA2-128s</code>, <code>SLH-DSA-SHAKE-256f</code></td><td>FIPS 205, the stateless
+            hash-based scheme, with the same parameters and usages as ML-DSA. Signatures are large (7,856 and
+            49,856 bytes) and signing is slow, <code>-128s</code> most of all.</td></tr>
+        <tr><td><code>ML-KEM-768</code>, <code>ML-KEM-1024</code></td><td>FIPS 203 key encapsulation with the
+            methods above. Usages: public <code>encapsulateKey</code>, <code>encapsulateBits</code>; private
+            <code>decapsulateKey</code>, <code>decapsulateBits</code>. A ciphertext of the right size that was
+            changed decapsulates to a different, pseudorandom secret (implicit rejection), so authenticate what
+            the secret protects; a ciphertext of another size fails.</td>
+            <td>Public: <code>raw-public</code>, <code>spki</code>, <code>jwk</code>.<br>Private:
+            <code>raw-seed</code>, <code>pkcs8</code>, <code>jwk</code>.<br>Not <code>raw</code>.</td></tr>
+    </tbody>
+</table>
+<p>Named curves are <code>P-256</code>, <code>P-384</code> and <code>P-521</code>. Hash parameters use SHA-1 or the
+listed SHA-2 variants; SHA-3 is available for <code>digest</code>. SPKI and PKCS#8 are binary DER; JWK uses
+unpadded base64url. RSA private JWK requires the two-prime CRT fields. HKDF/PBKDF2 and agreement can derive AES
+or HMAC keys; agreement can also derive a non-extractable HKDF/PBKDF2 base key. Use a unique AES-GCM IV for each
+encryption under a key.</p>
+<p><code>raw-secret</code> is another name for <code>raw</code> on secret keys, and <code>raw-public</code> on the
+public keys of Ed25519, X25519, ECDSA and ECDH. A post-quantum private key is its FIPS seed (32 bytes for ML-DSA,
+64 for ML-KEM) or, for SLH-DSA, its raw private key; PKCS#8 holds the same seed-only form (RFC 9881, RFC 9935,
+RFC 9909), and a PKCS#8 key in the expanded or "both" form of other libraries is a <code>DataError</code>. A JWK of
+these algorithms is <code>{kty: "AKP", alg: name, pub, priv?}</code> (draft-ietf-cose-dilithium), with
+<code>pub</code> the raw public key and <code>priv</code> the seed or raw private key; on import <code>alg</code>
+must name the algorithm and <code>pub</code> must match <code>priv</code>. ML-KEM-512, the other SLH-DSA
+parameter sets, HashSLH-DSA and X-Wing are not available (<code>NotSupportedError</code>).</p>
+
+<h3>Errors and runtime limits</h3>
+<ul>
+    <li><code>TypeError</code> for incorrect argument types or missing fields; <code>TypeMismatchError</code> for a
+    non-integer view passed to <code>getRandomValues</code>; <code>QuotaExceededError</code> above its byte quota.</li>
+    <li><code>SyntaxError</code> for forbidden or empty secret/private key usages; <code>DataError</code> for invalid
+    key material or incompatible JWK metadata; <code>NotSupportedError</code> for unsupported algorithms, curves,
+    operations, or key formats.</li>
+    <li><code>InvalidAccessError</code> for key algorithm, usage, type, or extractability mismatches, and
+    <code>getPublicKey</code> of a key that is not private;
+    <code>OperationError</code> for invalid cryptographic parameters (a <code>context</code> over 255 bytes, an
+    ML-KEM ciphertext of the wrong size), failed operations, or resource limits.
+    A mismatched signature resolves to <code>false</code>. Voda reports DOM exception names on plain
+    <code>Error</code> objects.</li>
+    <li>At most 64 pending operations and 128 MiB of input snapshots process-wide; at most 64 MiB per buffer,
+    1 MiB per secret key, 16 KiB for DER imports, and 8,192 bits per RSA modulus. RSA generation starts at 512 bits
+    with a public exponent of at most 32 significant bits. PBKDF2 is limited to 1 MiB of output and ten million
+    HMAC rounds per operation.</li>
+    <li>Keys are local to a script runtime. <code>structuredClone</code> rejects them and task messages do not carry
+    live keys. Use explicit export/import for extractable keys, or put the key in a
+    <a href="#certificates">certificate</a>, which other scripts share.</li>
+</ul>
+
+<h2 id="certificates">Certificates</h2>
+<p>A <code>certificate</code> is an X.509 certificate, the chain that comes with it (the intermediates, leaf
+excluded) and optionally its private key. It never changes once made. It goes to other scripts, tasks and
+threads by reference: task arguments, messages, results, <code>structuredClone</code> and transfer lists all
+keep the same certificate, key included, and the sender keeps using it. Give it to the TLS options of every
+secure <code>voda:net</code> module and to <code>ssl</code> wherever PEM text works.</p>
+<pre><code>import {certificate} from "voda:crypto";
+import {server} from "voda:net:https";
+
+const dev = certificate.create({subject: {CN: "localhost"}, altNames: ["localhost", "127.0.0.1"]});
+new server({cert: dev});                        // the key comes with it
+// a client trusts it with {ca: dev}</code></pre>
+
+<h3>Make or read one</h3>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>certificate.from(input[, {password, key}])</code></td>
+            <td>From PEM, DER or PKCS#12 &mdash; told apart by the content &mdash; as text, an
+            <code>ArrayBuffer</code>, a typed array, a <code>DataView</code> or a voda buffer. In PEM the first
+            certificate is the leaf and the rest its chain; at most one private key (PKCS#8, encrypted PKCS#8,
+            RSA or EC, also the encrypted <code>Proc-Type</code> form). <code>key</code> attaches a private key:
+            PEM or DER PKCS#8 text or bytes, or a private Web Crypto <code>CryptoKey</code> (or a key pair).
+            <code>password</code> opens an encrypted key or PKCS#12. A certificate as <code>input</code> is
+            taken as it is.</td></tr>
+        <tr><td><code>certificate.fromAll(input[, {password}])</code></td>
+            <td>Every certificate in the input, each on its own, keys ignored &mdash; a trust bundle.</td></tr>
+        <tr><td><code>certificate.load(path[, {password, keyFile}])</code><br><code>await certificate.loadAsync(...)</code></td>
+            <td><code>from()</code> of a file; <code>keyFile</code> reads the private key from a second file.
+            The file is read off the script's thread. Paths are relative to the current folder.</td></tr>
+        <tr><td><code>certificate.loadAll(path[, {password}])</code><br><code>await certificate.loadAllAsync(...)</code></td>
+            <td><code>fromAll()</code> of a file.</td></tr>
+        <tr><td><code>certificate.create(options)</code></td>
+            <td>A new certificate signed by <code>issuer</code>, or self-signed without one. See
+            <a href="#create">create options</a>.</td></tr>
+        <tr><td><code>new certificate()</code></td><td>Throws: use the functions above.</td></tr>
+    </tbody>
+</table>
+
+<h3 id="create">create options</h3>
+<table>
+    <thead><tr><th>Option</th><th>Meaning</th></tr></thead>
+    <tbody>
+        <tr><td><code>subject</code></td><td>Required. <code>{CN: "name", O: "org", ...}</code> or
+            <code>"CN=name,O=org"</code> (no escapes or multi-valued names in the text form). Fields are short
+            names (<code>CN</code>, <code>O</code>, <code>OU</code>, <code>C</code>, <code>ST</code>,
+            <code>L</code>, <code>emailAddress</code> ...).</td></tr>
+        <tr><td><code>altNames</code></td><td>An array of names: an IP literal becomes an IP name, text with
+            <code>@</code> an email, text with <code>://</code> a URI, anything else a DNS name
+            (<code>*.example.com</code> included). TLS clients check these, never the CN.</td></tr>
+        <tr><td><code>days</code></td><td>Validity from <code>notBefore</code>, 1 to 36500. Default 365.</td></tr>
+        <tr><td><code>notBefore</code>, <code>notAfter</code></td><td>A <code>Date</code> or milliseconds since
+            1970. <code>notBefore</code> defaults to now; give <code>days</code> or <code>notAfter</code>, not both.</td></tr>
+        <tr><td><code>key</code></td><td>The private key: a Web Crypto <code>CryptoKey</code> or key pair
+            (ECDSA P-256/P-384/P-521, Ed25519, RSASSA-PKCS1-v1_5, RSA-PSS, ML-DSA-44/65/87, ML-KEM-768/1024) or
+            PEM / DER PKCS#8. Omitted: a new P-256 key. A key made with <code>extractable: false</code> signs and
+            serves TLS, but is never written out. An ML-KEM key can not sign, so its certificate needs an
+            <code>issuer</code> and can not be a CA: others encapsulate to its public key (RFC 9935). SLH-DSA keys
+            are refused: BoringSSL's X.509 code has no SLH-DSA signatures.</td></tr>
+        <tr><td><code>issuer</code></td><td>The CA that signs it: a certificate with its private key and
+            <code>isCA</code>. The new certificate's chain is the issuer (unless it is a root) and the issuer's
+            chain. Omitted: self-signed.</td></tr>
+        <tr><td><code>ca</code>, <code>pathLength</code></td><td><code>ca: true</code> makes a CA;
+            <code>pathLength</code> (0&ndash;255, needs <code>ca</code>) limits the CAs below it.</td></tr>
+        <tr><td><code>keyUsage</code></td><td><code>digitalSignature</code>, <code>nonRepudiation</code>,
+            <code>keyEncipherment</code>, <code>dataEncipherment</code>, <code>keyAgreement</code>,
+            <code>keyCertSign</code>, <code>cRLSign</code>, <code>encipherOnly</code>, <code>decipherOnly</code>.
+            Default: a CA <code>digitalSignature, keyCertSign, cRLSign</code>; a leaf
+            <code>digitalSignature</code> (+ <code>keyEncipherment</code> for RSA); a self-signed leaf also
+            <code>keyCertSign</code>, so it can be its own trust anchor; an ML-KEM leaf only
+            <code>keyEncipherment</code>.</td></tr>
+        <tr><td><code>extKeyUsage</code></td><td><code>serverAuth</code>, <code>clientAuth</code>,
+            <code>emailProtection</code>, <code>codeSigning</code>, <code>OCSPSigning</code>,
+            <code>timeStamping</code>. Default: none for a CA, <code>serverAuth, clientAuth</code> for a leaf.</td></tr>
+        <tr><td><code>serialNumber</code></td><td>Hex, 1 to 40 digits, not zero. Default 128 random bits.</td></tr>
+        <tr><td><code>hash</code></td><td><code>"SHA-256"</code> (default), <code>"SHA-384"</code> or
+            <code>"SHA-512"</code>. Ed25519 and ML-DSA ignore it: they hash on their own.</td></tr>
+    </tbody>
+</table>
+
+<h3>Properties</h3>
+<table>
+    <thead><tr><th>Property</th><th>Value</th></tr></thead>
+    <tbody>
+        <tr><td><code>subject</code>, <code>issuer</code></td><td>The name as RFC 4514 text: <code>"O=voda,CN=api.test"</code>.</td></tr>
+        <tr><td><code>subjectFields</code>, <code>issuerFields</code></td><td><code>{CN: "api.test", O: "voda"}</code>; a
+            field that repeats is an array.</td></tr>
+        <tr><td><code>serialNumber</code></td><td>Upper-case hex.</td></tr>
+        <tr><td><code>notBefore</code>, <code>notAfter</code></td><td><code>Date</code>s.</td></tr>
+        <tr><td><code>altNames</code></td><td><code>{dns: [], ip: [], email: [], uri: []}</code>.</td></tr>
+        <tr><td><code>isCA</code>, <code>pathLength</code></td><td>The basic constraints; <code>pathLength</code> is
+            <code>null</code> without a limit.</td></tr>
+        <tr><td><code>keyUsage</code>, <code>extKeyUsage</code></td><td>Arrays of the names above, or <code>null</code>
+            when the extension is absent (every use allowed).</td></tr>
+        <tr><td><code>selfSigned</code></td><td>Issued by itself and signed with its own key.</td></tr>
+        <tr><td><code>fingerprint</code></td><td>SHA-256 of the DER, <code>"AB:CD:..."</code>.</td></tr>
+        <tr><td><code>publicKey</code></td><td><code>{type: "EC" | "RSA" | "Ed25519" | "ML-DSA-44" | "ML-DSA-65" |
+            "ML-DSA-87" | "ML-KEM-768" | "ML-KEM-1024", namedCurve?, bits, spki}</code>;
+            <code>spki</code> is an <code>ArrayBuffer</code> for <code>crypto.subtle.importKey("spki", ...)</code>.</td></tr>
+        <tr><td><code>hasPrivateKey</code></td><td>Whether the key came with it.</td></tr>
+        <tr><td><code>chain</code></td><td>The intermediates as certificates (a new array on each read).</td></tr>
+    </tbody>
+</table>
+
+<h3>Verify and export</h3>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>c.verify([{ca, hostname, time, purpose}])</code><br><code>await c.verifyAsync(...)</code></td>
+            <td>Build and check the chain from <code>c</code> through its <code>chain</code> to a trust anchor.
+            <code>ca</code> is a certificate, PEM text or bytes (every certificate in it) or an array of these;
+            omitted, the system trust store (on Linux <code>SSL_CERT_FILE</code> / <code>SSL_CERT_DIR</code>).
+            <code>hostname</code> is a DNS name or an IP checked against <code>altNames</code>; <code>time</code>
+            a <code>Date</code> or milliseconds (default now); <code>purpose</code> <code>"server"</code> or
+            <code>"client"</code>. Returns <code>{valid, code, error, chain}</code>: a failed check is a result
+            &mdash; <code>valid: false</code>, the OpenSSL <code>code</code> and its text in <code>error</code>
+            (<code>"certificate has expired"</code>, <code>"Hostname mismatch"</code>,
+            <code>"unable to get local issuer certificate"</code> ...) &mdash; and <code>chain</code> holds the
+            certificates checked, leaf first. Bad options throw. The work runs off the script's thread.</td></tr>
+        <tr><td><code>c.toPEM([{privateKey}])</code></td><td>The leaf and its chain as PEM text; with
+            <code>privateKey: true</code> the key too (PKCS#8).</td></tr>
+        <tr><td><code>c.toDER()</code></td><td>The leaf's DER in an <code>ArrayBuffer</code>.</td></tr>
+        <tr><td><code>c.toPKCS12([{password}])</code></td><td>Leaf, chain and key as PKCS#12 in an
+            <code>ArrayBuffer</code>; needs the key.</td></tr>
+        <tr><td><code>c.save(path[, {privateKey}])</code><br><code>await c.saveAsync(...)</code></td>
+            <td>Write <code>toPEM()</code> to a file, off the script's thread. With the key the file is made
+            owner-only (0600) before the key is written.</td></tr>
+    </tbody>
+</table>
+
+<h3>Errors</h3>
+<p>Every error throws (or rejects, for the <code>Async</code> forms) an <code>Error</code> whose message names
+the problem:</p>
+<ul>
+    <li>input: <code>not a PEM, DER or PKCS#12 certificate</code>, <code>the input is empty</code>,
+    <code>no certificate in the PEM text</code>, <code>the PEM block "..." has no END line</code>,
+    <code>a PEM "CERTIFICATE" block is damaged</code>, <code>more than one private key</code>,
+    <code>must be text, an ArrayBuffer, a typed array or a voda buffer</code>;</li>
+    <li>keys and passwords: <code>the private key is encrypted - pass its password</code>, <code>wrong password,
+    or the private key is damaged</code>, <code>the PKCS#12 data needs a password</code>, <code>the private key
+    does not match the certificate</code>, <code>the private key is not extractable</code>, <code>it has no
+    private key</code>, <code>the CryptoKey is not a private key</code>, <code>the CryptoKey can not sign</code>,
+    <code>SLH-DSA certificates are not supported</code>;</li>
+    <li>files: <code>can not read "path": reason</code>, <code>is larger than 16 MiB - not a certificate</code>,
+    <code>can not write "path"</code>;</li>
+    <li>options: <code>unknown option "x" - use ...</code>, <code>... must be a string</code>, <code>... must be
+    true or false</code>, <code>... must be a Date or milliseconds since 1970</code>, and for <code>create</code>
+    <code>subject is missing</code>, <code>unknown subject field</code>, <code>is not a DNS name, an IP, an email or
+    a URI</code>, <code>unknown keyUsage</code> / <code>extKeyUsage</code>, <code>days must be a whole number from 1
+    to 36500</code>, <code>give days or notAfter, not both</code>, <code>notAfter must be after notBefore</code>,
+    <code>the issuer has no private key</code>, <code>the issuer is not a CA</code>, <code>an ML-KEM key can not
+    sign its own certificate - give an issuer</code>, <code>an ML-KEM key can not be a CA</code>, <code>pathLength
+    needs ca: true</code>, <code>serialNumber must be 1 to 40 hex digits</code>, <code>hash must be ...</code>.</li>
+</ul>
+
+<h3>In TLS options</h3>
+<p>The secure modules of <code>voda:net</code> (TLS, HTTPS, WSS, QUIC, HTTP/3) and <code>ssl</code> take:</p>
+<table>
+    <thead><tr><th>Option</th><th>Side</th><th>Value</th></tr></thead>
+    <tbody>
+        <tr><td><code>cert</code></td><td>server</td><td>A certificate with its key, or PEM / DER / PKCS#12 text
+            or bytes. The chain goes to clients after the leaf.</td></tr>
+        <tr><td><code>key</code></td><td>server</td><td>The private key when <code>cert</code> has none: PEM or DER
+            text or bytes. Needs <code>cert</code>.</td></tr>
+        <tr><td><code>password</code></td><td>server</td><td>Opens an encrypted <code>key</code> or a PKCS#12
+            <code>cert</code>.</td></tr>
+        <tr><td><code>ca</code></td><td>client</td><td>The trust anchors: a certificate, PEM text or bytes, or an
+            array of these. Omitted: the system trust store.</td></tr>
+    </tbody>
+</table>
+<p>Key exchange is post-quantum by default: BoringSSL offers the hybrid group X25519MLKEM768 first and falls
+back to X25519, P-256 and P-384 for peers without it. A server's certificate may have an ECDSA, RSA, Ed25519 or
+ML-DSA key; every voda client and server accepts ECDSA (P-256/P-384/P-521), RSA, Ed25519 and ML-DSA signatures,
+also with <code>verify: false</code>. ML-DSA needs TLS 1.3 and a peer that offers it, which other TLS stacks
+mostly do not yet: serve the public web with a classical certificate.</p>
+<p>They are read when the server or client is made, so a bad certificate, a missing key or an empty
+<code>ca</code> array throws there. A connection's <code>peerCertificate</code> is the certificate the peer
+sent (without its key), or <code>null</code>.</p>
+
+<p>For a script with <a href="../async/index.html#folder-limits">folder limits</a>, <code>load()</code>, <code>loadAll()</code> and <code>keyFile</code> read from <code>data</code> and
+<code>shared</code>, and <code>save()</code> writes in <code>data</code>.</p>
+
+<h2 id="jwt">JSON Web Tokens</h2>
+<p><code>jwt</code> makes, reads and checks signed JSON Web Tokens (JWS compact form, RFC 7519). It wraps
+<a href="https://github.com/Thalhammer/jwt-cpp">jwt-cpp</a> and keeps its API in camelCase:
+<code>jwt::create().set_issuer()</code> is <code>jwt.create().setIssuer()</code>,
+<code>jwt::verify().allow_algorithm()</code> is <code>jwt.verify().allowAlgorithm()</code> and
+<code>jwt::algorithm::rs256{pub, priv}</code> is <code>jwt.algorithm.rs256(pub, priv)</code>. Everything is
+synchronous: there is no I/O, and one signature takes microseconds.</p>
+<pre><code>import {jwt} from "voda:crypto";
+
+const hs = jwt.algorithm.hs256("secret");
+const token = jwt.create().setIssuer("auth").setSubject("user-42").setIssuedNow().setExpiresIn(3600)
+    .setPayloadClaim("role", "admin").sign(hs);
+
+const verifier = jwt.verify().allowAlgorithm(hs).withIssuer("auth").leeway(30);
+const d = verifier.verify(token);       // throws on any failure, error.code says why
+d.subject, d.getPayloadClaim("role")   // "user-42", "admin"</code></pre>
+
+<h3>Algorithms</h3>
+<p>An algorithm is the algorithm and its key; it never changes. Give it to <code>sign()</code> and to
+<code>allowAlgorithm()</code>. Its <code>name</code> is the JWS <code>alg</code> it signs and verifies.</p>
+<table>
+    <thead><tr><th>API</th><th><code>alg</code></th><th>Key</th></tr></thead>
+    <tbody>
+        <tr><td><code>jwt.algorithm.hs256(secret)</code>, <code>hs384</code>, <code>hs512</code></td>
+            <td><code>HS256</code>, <code>HS384</code>, <code>HS512</code></td>
+            <td>The shared secret: text (its UTF-8 bytes), an <code>ArrayBuffer</code>, a typed array, a
+            <code>DataView</code>, a voda buffer, or an HMAC <code>CryptoKey</code> for the same hash.</td></tr>
+        <tr><td><code>jwt.algorithm.rs256(publicKey[, privateKey, publicKeyPassword, privateKeyPassword])</code>,
+            <code>rs384</code>, <code>rs512</code></td><td><code>RS256</code> ...</td><td>RSA, PKCS#1 v1.5.</td></tr>
+        <tr><td><code>ps256(...)</code>, <code>ps384</code>, <code>ps512</code></td><td><code>PS256</code> ...</td>
+            <td>RSA, PSS with a salt as long as the hash.</td></tr>
+        <tr><td><code>es256(...)</code>, <code>es384</code>, <code>es512</code></td><td><code>ES256</code> ...</td>
+            <td>EC P-256, P-384, P-521 (each algorithm takes only its curve).</td></tr>
+        <tr><td><code>ed25519(...)</code></td><td><code>EdDSA</code></td><td>Ed25519.</td></tr>
+    </tbody>
+</table>
+<p>The asymmetric algorithms take the arguments of jwt-cpp. <code>publicKey</code> and <code>privateKey</code>
+are each one of:</p>
+<ul>
+    <li>PEM text or bytes: for <code>publicKey</code> a public key (SPKI) or a certificate, for
+    <code>privateKey</code> PKCS#8, encrypted PKCS#8, or RSA / EC in the old forms (also encrypted). The passwords
+    open encrypted PEM;</li>
+    <li>a <code>certificate</code>: its public key for <code>publicKey</code>, its private key for
+    <code>privateKey</code>;</li>
+    <li>a Web Crypto <code>CryptoKey</code>: a public or private key for <code>publicKey</code>, a private key for
+    <code>privateKey</code>. A key made with <code>extractable: false</code> works;</li>
+    <li><code>""</code>, <code>null</code> or <code>undefined</code>: none.</li>
+</ul>
+<p>As in jwt-cpp, the private key, when given, is used to verify as well, and <code>publicKey</code> is then not
+read (<code>rs256("", privatePem)</code> signs and verifies). With only a public key the algorithm verifies;
+<code>sign()</code> with it throws. <code>none</code>, <code>ES256K</code> and <code>Ed448</code> are not offered:
+BoringSSL has none of them. A token that uses one is rejected by <code>verify()</code> as
+<code>wrong_algorithm</code>.</p>
+
+<h3>Create</h3>
+<p><code>jwt.create()</code> returns a builder. Each setter returns the builder, so calls chain; the builder can
+sign more than once. Claims set twice keep the last value.</p>
+<table>
+    <thead><tr><th>API</th><th>Sets</th></tr></thead>
+    <tbody>
+        <tr><td><code>setType(text)</code>, <code>setContentType(text)</code>, <code>setKeyId(text)</code></td>
+            <td>Header <code>typ</code>, <code>cty</code>, <code>kid</code>.</td></tr>
+        <tr><td><code>setIssuer(text)</code>, <code>setSubject(text)</code>, <code>setId(text)</code></td>
+            <td><code>iss</code>, <code>sub</code>, <code>jti</code>.</td></tr>
+        <tr><td><code>setAudience(text | [text, ...])</code></td><td><code>aud</code>: a string, or an array of at
+            least one string.</td></tr>
+        <tr><td><code>setExpiresAt(date)</code>, <code>setNotBefore(date)</code>, <code>setIssuedAt(date)</code></td>
+            <td><code>exp</code>, <code>nbf</code>, <code>iat</code> as whole seconds since 1970. Only a
+            <code>Date</code> (1970 to 9999) is taken: a number would be ambiguous between seconds and
+            milliseconds.</td></tr>
+        <tr><td><code>setIssuedNow()</code></td><td><code>iat</code> = now.</td></tr>
+        <tr><td><code>setExpiresIn(seconds)</code></td><td><code>exp</code> = now + seconds (a whole number,
+            0 to 100 years).</td></tr>
+        <tr><td><code>setHeaderClaim(name, value)</code>, <code>setPayloadClaim(name, value)</code></td>
+            <td>Any claim. <code>value</code> is a string, a number, <code>true</code>/<code>false</code>,
+            <code>null</code>, an array or an object (as <code>JSON.stringify</code> writes it), or a
+            <code>Date</code>, written as whole seconds. A whole number up to 2<sup>53</sup> is written without a
+            fraction.</td></tr>
+        <tr><td><code>sign(algorithm)</code></td><td>Returns the token as a string. The header gets
+            <code>alg</code> from the algorithm. Keys are written in sorted order.</td></tr>
+    </tbody>
+</table>
+
+<h3>Decode</h3>
+<p><code>jwt.decode(token)</code> splits and parses a token without checking its signature or claims, and
+returns a decoded token. Use it to read <code>kid</code> before choosing a key; trust nothing in it until
+<code>verify()</code> has passed. A malformed token throws: <code>malformed token: a JWT has 3 parts separated by
+'.', this has N</code>, <code>... it is not base64url JSON (...)</code>, <code>... its header or payload is not a
+JSON object</code>.</p>
+<table>
+    <thead><tr><th>Property / method</th><th>Value</th></tr></thead>
+    <tbody>
+        <tr><td><code>token</code></td><td>The token text.</td></tr>
+        <tr><td><code>signature</code></td><td>The signature bytes, an <code>ArrayBuffer</code>.</td></tr>
+        <tr><td><code>header</code>, <code>payload</code></td><td>The parsed JSON objects (a new object on each
+            read).</td></tr>
+        <tr><td><code>algorithm</code>, <code>type</code>, <code>contentType</code>, <code>keyId</code></td>
+            <td>Header <code>alg</code>, <code>typ</code>, <code>cty</code>, <code>kid</code>.</td></tr>
+        <tr><td><code>issuer</code>, <code>subject</code>, <code>id</code></td><td><code>iss</code>,
+            <code>sub</code>, <code>jti</code>.</td></tr>
+        <tr><td><code>audience</code></td><td><code>aud</code>, always an array (a single string becomes
+            <code>[aud]</code>).</td></tr>
+        <tr><td><code>expiresAt</code>, <code>notBefore</code>, <code>issuedAt</code></td><td><code>exp</code>,
+            <code>nbf</code>, <code>iat</code> as <code>Date</code>s; a value that is not a number is returned as
+            it is.</td></tr>
+        <tr><td><code>getHeaderClaim(name)</code>, <code>getPayloadClaim(name)</code></td><td>Any claim as its JSON
+            value.</td></tr>
+    </tbody>
+</table>
+<p>A claim that is not in the token reads as <code>undefined</code> (jwt-cpp throws instead); a claim that is
+JSON <code>null</code> reads as <code>null</code>.</p>
+
+<h3>Verify</h3>
+<p><code>jwt.verify()</code> returns a verifier. Each setting returns the verifier; set it up once and verify many
+tokens with it. A later setting of the same claim replaces the earlier one.</p>
+<table>
+    <thead><tr><th>API</th><th>Checks</th></tr></thead>
+    <tbody>
+        <tr><td><code>allowAlgorithm(algorithm)</code></td><td>Accept tokens whose header <code>alg</code> is
+            <code>algorithm.name</code>, checked with its key. Call it once per algorithm; the last one of a name
+            wins. With none allowed every token fails.</td></tr>
+        <tr><td><code>withIssuer(text)</code>, <code>withSubject(text)</code>, <code>withId(text)</code></td>
+            <td><code>iss</code>, <code>sub</code>, <code>jti</code> equal the text.</td></tr>
+        <tr><td><code>withType(text)</code></td><td>Header <code>typ</code> equals the text, ignoring case.</td></tr>
+        <tr><td><code>withAudience(text | [text, ...])</code></td><td>Every audience given is in <code>aud</code>
+            (as jwt-cpp: all of them, not one of them).</td></tr>
+        <tr><td><code>withClaim(name, value)</code></td><td>The payload claim has the type and the value of
+            <code>value</code> (any value <code>setPayloadClaim</code> takes, except <code>null</code>); arrays and
+            objects compare as JSON.</td></tr>
+        <tr><td><code>leeway(seconds)</code></td><td>Clock skew allowed for <code>exp</code>, <code>nbf</code> and
+            <code>iat</code>. Default 0.</td></tr>
+        <tr><td><code>expiresAtLeeway(seconds)</code>, <code>notBeforeLeeway(seconds)</code>,
+            <code>issuedAtLeeway(seconds)</code></td><td>The leeway for one of them, in place of
+            <code>leeway</code>.</td></tr>
+        <tr><td><code>verify(token)</code></td><td>Check a token string or a <code>jwt.decode()</code> result:
+            the algorithm, the signature, every claim set above, and <code>exp</code> (now is not after it),
+            <code>nbf</code> and <code>iat</code> (now is not before them) when the token has them. Returns the
+            decoded token (the same object when one was given).</td></tr>
+    </tbody>
+</table>
+<p>A token that fails throws an <code>Error</code> with a <code>code</code>. Every code means the token must not
+be trusted:</p>
+<table>
+    <thead><tr><th><code>error.code</code></th><th>Message (after <code>jwtVerifier.verify: </code>)</th></tr></thead>
+    <tbody>
+        <tr><td><code>malformed_token</code></td><td><code>malformed token: ...</code> as for <code>decode()</code></td></tr>
+        <tr><td><code>wrong_algorithm</code></td><td><code>algorithm "RS256" is not allowed - add it with
+            allowAlgorithm()</code>, <code>the token has no "alg" header</code></td></tr>
+        <tr><td><code>invalid_signature</code></td><td><code>invalid signature</code></td></tr>
+        <tr><td><code>missing_claim</code></td><td><code>claim "iss" is missing</code></td></tr>
+        <tr><td><code>claim_type_mismatch</code></td><td><code>claim "exp" has the wrong type</code></td></tr>
+        <tr><td><code>claim_value_mismatch</code></td><td><code>claim "iss" does not match</code></td></tr>
+        <tr><td><code>audience_mismatch</code></td><td><code>claim "aud" does not contain every expected
+            audience</code></td></tr>
+        <tr><td><code>token_expired</code></td><td><code>token expired (exp)</code></td></tr>
+        <tr><td><code>token_not_yet_valid</code></td><td><code>token is not valid yet (nbf)</code></td></tr>
+        <tr><td><code>token_issued_in_future</code></td><td><code>token was issued in the future (iat)</code></td></tr>
+        <tr><td><code>invalid_token</code></td><td>Any other failure jwt-cpp reports.</td></tr>
+    </tbody>
+</table>
+
+<h3>Errors</h3>
+<p>A bad argument throws an <code>Error</code> without a <code>code</code>. The message starts with the call
+(<code>jwt.algorithm.rs256: </code>, <code>jwtBuilder.setIssuer: </code>, <code>jwtVerifier.withClaim: </code> ...)
+and names the problem:</p>
+<ul>
+    <li>keys: <code>no key - pass a public key to verify, a private key to sign and verify</code>,
+    <code>RS256 needs an RSA key, the key is EC</code>, <code>ES256 needs an EC P-256 key, the key is EC with 384
+    bits</code>, <code>privateKey: not a PEM private key, or a wrong password</code>, <code>publicKey: not a PEM
+    public or certificate key, or a wrong password</code>, <code>privateKey: the certificate has no private
+    key</code>, <code>privateKey: the CryptoKey is a public key</code>, <code>the CryptoKey is a secret key</code>,
+    <code>secret is missing</code>, <code>secret is empty</code>, <code>secret: the CryptoKey is not an HMAC
+    key</code>, <code>secret: the CryptoKey is an HMAC key for SHA-512, not for this algorithm</code>;</li>
+    <li>values: <code>... must be a string</code>, <code>... must be a Date</code>, <code>... must be a valid Date
+    between 1970 and 9999</code>, <code>seconds must be a whole number of seconds from 0 to ...</code>,
+    <code>audience must be a string or an array of strings</code>, <code>name is empty</code>, <code>value must be
+    a JSON value ...</code>, <code>value must be a finite number</code>, <code>value must not be null</code>, a
+    circular object;</li>
+    <li>use: <code>sign needs an algorithm</code>, <code>RS256 has no private key - make it with (publicKey,
+    privateKey)</code>, <code>verify needs a token string or a jwt.decode() result</code>, a missing argument,
+    <code>new jwt()</code> and the other constructors (<code>use jwt.create()</code> ...).</li>
+</ul>
+<p>Algorithms, builders, verifiers and decoded tokens stay in the script that made them:
+<code>structuredClone</code> and task messages refuse them (<code>this object cannot be cloned</code>). Send the
+token string, or the PEM text or certificate the keys come from.</p>
+
+<h2>TLS API</h2>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new ssl({mode: "client", hostname, ca?})</code></td>
+            <td>Verify the server's certificate chain and expected DNS name or IP.
+                The default mode is client; <code>hostname</code> is required. Omit <code>ca</code> for the TLS
+                library's default CA file and directory, or give certificates or PEM as in the
+                <a href="#certificates">TLS options</a>. On Linux the default locations honor
+                <code>SSL_CERT_FILE</code> and <code>SSL_CERT_DIR</code>.</td></tr>
+        <tr><td><code>new ssl({mode: "server", cert, key?, password?})</code></td>
+            <td>A certificate with its key, or the chain (leaf first) and a matching <code>key</code>
+                as PEM / DER / PKCS#12 text or bytes.</td></tr>
+        <tr><td><code>.mode</code>, <code>.hostname</code></td>
+            <td>Read-only context role and expected client-side identity. The hostname
+                is empty on server contexts.</td></tr>
+    </tbody>
+</table>
+<p>Both modes allow TLS 1.2 and 1.3. Construction throws for incomplete or invalid
+credentials and for unknown options. The TLS context configures a transport but does not open a connection
+or listener on its own.</p>
+
+<h2>Native transport integration</h2>
+<p>Resolve the <code>ssl</code> object's <code>ssl_impl</code> in the binding and
+call <code>make_stream(std::move(socket))</code>. This wraps the supplied Asio
+transport and sends the expected DNS name as SNI for clients. Perform the TLS
+handshake with the matching client or server role before transferring data. C++
+callers can also use the <code>make_client_security_context()</code> and
+<code>make_server_security_context()</code> helpers directly; both take PEM text or
+<code>voda::crypto::certificate</code> objects.</p>
+<p>A certificate is the <code>voda::icertificate</code> interface of <code>voda/objects.hpp</code> to native code
+and plugins: the leaf, chain and PKCS#8 key as DER, and whether a script may export the key. A plugin that
+gets one from a script (<code>arg_t&lt;std::shared_ptr&lt;iobject&gt;&gt;</code> and <code>query_cast</code>)
+reads it there; a plugin that makes its own implementation and hands it to a script gets a
+<code>certificate</code> object there, parsed once from the DER.</p>
+
+<h2>Examples</h2>
+<table>
+    <thead><tr><th>Script</th><th>Shows</th></tr></thead>
+    <tbody>
+        <tr><td><a href="main.voda.html">main.voda</a></td><td>verified client context and a server context from a certificate</td></tr>
+        <tr><td><a href="certificate_create.voda.html">certificate_create.voda</a></td><td>a CA and a server certificate it signs, used by an HTTPS server and client</td></tr>
+        <tr><td><a href="certificate_load.voda.html">certificate_load.voda</a></td><td>save with the key, load PEM and PKCS#12, a key in its own file, inspect every property</td></tr>
+        <tr><td><a href="certificate_verify.voda.html">certificate_verify.voda</a></td><td>verify a chain: trust anchors, hostname, time, purpose, and the failures</td></tr>
+        <tr><td><a href="certificate_tasks.voda.html">certificate_tasks.voda</a></td><td>a certificate sent to a task that runs a TLS server with it</td></tr>
+        <tr><td><a href="jwt_hmac.voda.html">jwt_hmac.voda</a></td><td>create, decode and verify HS256 tokens, and each way verification fails</td></tr>
+        <tr><td><a href="jwt_https.voda.html">jwt_https.voda</a></td><td>an HTTPS API that checks ES256 Bearer tokens, the key taken from a certificate</td></tr>
+        <tr><td><a href="web_crypto.voda.html">web_crypto.voda</a></td><td>randomness, SHA-3, PBKDF2, authenticated encryption, and wrapping</td></tr>
+        <tr><td><a href="web_crypto_keys.voda.html">web_crypto_keys.voda</a></td><td>Ed25519 signatures, X25519 agreement, and key import/export</td></tr>
+        <tr><td><a href="web_crypto_pq.voda.html">web_crypto_pq.voda</a></td><td>post-quantum ML-DSA and SLH-DSA signatures with context strings, ML-KEM key encapsulation, and their key formats</td></tr>
+        <tr><td><a href="certificate_pq.voda.html">certificate_pq.voda</a></td><td>an ML-DSA CA and server certificate used by HTTPS, and an ML-KEM certificate for key exchange</td></tr>
+    </tbody>
+</table>
+
+<footer>voda &mdash; crypto module documentation.</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

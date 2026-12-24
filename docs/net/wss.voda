@@ -1,0 +1,38 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+import {client, server} from "voda:net:wss";
+import {tlsOptions} from "./tls-options.js";
+
+//  --json gives the args: voda --json '{"host":"::1"}' wss.voda
+export default async function (args) {
+    const host = args?.host ?? "127.0.0.1";
+    const tls = tlsOptions(args);
+    const listener = new server({timeout: 5000, ...tls.server});
+    const port = listener.listen(0, host);
+    const authority = host.includes(":") ? `[${host}]` : host;
+
+    async function serve() {
+        const peer = await listener.acceptAsync();
+        for (let message; (message = await peer.receiveAsync()) !== null; ) {
+            await peer.sendAsync(message);
+        }
+        await peer.closeAsync();
+    }
+
+    async function call() {
+        const cli = new client({timeout: 5000, ...tls.client});
+        const conn = await cli.connectAsync(`wss://${authority}:${port}/echo`);
+        await conn.sendAsync("hello over secure WebSocket");
+        console.log(`${await conn.receiveAsync()} (${conn.tlsVersion}, verified: ${conn.verified})`);
+        await conn.closeAsync();
+    }
+
+    try {
+        await Promise.all([serve(), call()]);
+    } finally {
+        listener.close();
+    }
+}

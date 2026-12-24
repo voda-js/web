@@ -1,0 +1,47 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  rocksdb - one atomic WriteBatch for many puts, deletes, merges and
+//  range deletes.
+//
+import {rocksdb, destroy} from "rocksdb.plugin";
+import * as fs from "voda:fs";
+
+const dir = fs.tempDirectoryPath().toString() + "/voda-rocksdb-batch-" + Date.now();
+fs.removeAll(dir);
+
+const db = new rocksdb(dir, {mergeOperator: "add"});
+
+db.batch([
+    {type: "put", key: "a", value: 1},
+    {type: "put", key: "b", value: {nested: true}},
+    {type: "put", key: "c", value: new Uint8Array([7, 8, 9]).buffer},
+    {type: "put", key: "tmp/1", value: "x"},
+    {type: "put", key: "tmp/2", value: "y"},
+    {type: "merge", key: "count", value: 5},
+    {type: "del", key: "old"},
+]);
+
+console.log("a:", db.get("a"));
+console.log("b:", JSON.stringify(db.get("b")));
+console.log("c:", new Uint8Array(db.get("c")).join(","));
+console.log("count:", db.get("count"));
+
+//  the async form runs the whole batch on a pool thread; the script goes on
+await db.batchAsync([
+    {type: "put", key: "d", value: "four"},
+    {type: "del", key: "a"},
+    {type: "merge", key: "count", value: 10},
+    {type: "delRange", key: "tmp/", end: "tmp/z"},
+]);
+
+console.log("after async batch:");
+for (const entry of db.entries()) {
+    console.log(" ", entry.key, "=", JSON.stringify(entry.value));
+}
+
+db.close();
+destroy(dir);
+fs.removeAll(dir);

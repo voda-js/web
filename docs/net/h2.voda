@@ -1,0 +1,127 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  HTTP/2: whole requests and responses, a streamed upload answered line by
+//  line with trailers, requests in parallel on one connection, a reset, and a
+//  GOAWAY over TLS; then the same server code in cleartext (h2c). With the
+//  TLS files of index.html, or a one-day certificate made here:
+//
+//      voda h2.voda
+//      voda --json '{"certFile":"cert.pem","keyFile":"key.pem","caFile":"cert.pem"}' h2.voda
+//
+import * as h2 from "voda:net:h2";
+import * as h2c from "voda:net:h2c";
+import {tlsOptions} from "./tls-options.js";
+
+// One request: whole messages for most paths, streaming for /upper, a reset for /refuse.
+async function answer(stream) {
+    const head = await stream.readHeadAsync();
+
+    if (head.path === "/upper") {
+        await stream.writeHeadAsync({status: 200, headers: {"content-type": "text/plain"}});
+        let lines = 0;
+        for (let line; (line = await stream.readLineAsync()) !== null; ++lines) {
+            await stream.writeAsync(line.toUpperCase() + "\n");
+        }
+        await stream.writeTrailersAsync({"x-lines": lines});
+    } else if (head.path === "/refuse") {
+        stream.reset(0x7);      // REFUSED_STREAM: the client may try again elsewhere
+    } else {
+        let body = "";
+        for (let line; (line = await stream.readLineAsync()) !== null; ) {
+            body += line;
+        }
+        await stream.respondAsync(200, {path: head.path, method: head.method, body, version: head.version});
+    }
+}
+
+// Every request of one connection; GOAWAY after the fifth.
+async function serve(listener, name) {
+    const conn = await listener.acceptAsync();
+    const answering = [];
+    let going;
+
+    for (let stream; (stream = await conn.acceptAsync()) !== null; ) {
+        answering.push(answer(stream));
+        if (5 === conn.requests) {
+            // Enough: GOAWAY, then the connection closes once these are answered.
+            going = conn.shutdownAsync();
+        }
+    }
+    await Promise.all(answering);
+    // Resolves once the last answer is out and the connection is closed.
+    await going;
+    console.log(`${name} server: answered`, conn.requests, "requests");
+}
+
+//  the requests of one client
+async function call(conn, name) {
+    const security = conn.secure ? `${conn.tlsVersion} ALPN ${conn.alpn}` : "cleartext";
+    console.log(`${name} client:`, conn.protocol, security,
+        "- the server allows", conn.peerMaxConcurrentStreams, "requests at once");
+
+    // A whole request and response.
+    const res = await conn.requestAsync({method: "POST", path: "/hello", body: "hi"});
+    console.log(`${name} client:`, res.status, res.version, res.json);
+
+    // Two at once on the same connection.
+    const both = await Promise.all(["/a", "/b"].map(path => conn.requestAsync({path})));
+    console.log(`${name} client: in parallel:`, both.map(r => r.json.path).join(", "));
+
+    // A streamed upload, answered as it arrives, with trailers at the end.
+    const upper = await conn.openAsync();
+    await upper.writeHeadAsync({method: "POST", path: "/upper"});
+    console.log(`${name} client: stream`, upper.streamId);
+    await upper.writeAsync("one\ntwo\n");
+    await upper.endAsync();
+    const head = await upper.readHeadAsync();
+    for (let line; (line = await upper.readLineAsync()) !== null; ) {
+        console.log(`${name} client: streamed:`, line);
+    }
+    console.log(`${name} client:`, head.status, "trailers", upper.trailers);
+
+    // A request the server resets.
+    const refused = await conn.openAsync();
+    await refused.writeHeadAsync({path: "/refuse", contentLength: 0});
+    try {
+        await refused.readHeadAsync();
+    } catch (ex) {
+        console.log(`${name} client:`, ex.message, "- code", refused.peerError);
+    }
+
+    // The server sent GOAWAY after five requests: new ones are refused.
+    await conn.openAsync().catch(ex => console.log(`${name} client:`, ex.message));
+}
+
+//  --json gives the args: voda --json '{"host":"::1"}' h2.voda
+export default async function (args) {
+    const host = args?.host ?? "127.0.0.1";
+    const where = host.includes(":") ? `[${host}]` : host;
+    const tls = tlsOptions(args);
+
+    // HTTP/2 over TLS: ALPN "h2".
+    {
+        const listener = new h2.server({...tls.server, timeout: 5000});
+        const port = listener.listen(0, host);
+        // The server accepts while the client connects: the handshake needs both.
+        const serving = serve(listener, "h2");
+        const conn = await new h2.client({...tls.client, timeout: 5000}).connect(`https://${where}:${port}/`);
+
+        await Promise.all([serving, call(conn, "h2")]);
+        listener.close();
+    }
+
+    // HTTP/2 in cleartext with prior knowledge: no TLS, no HTTP/1.1 Upgrade.
+    {
+        const listener = new h2c.server({timeout: 5000});
+        const port = listener.listen(0, host);
+        // The server accepts while the client connects: the handshake needs both.
+        const serving = serve(listener, "h2c");
+        const conn = await new h2c.client({timeout: 5000}).connect(`http://${where}:${port}/`);
+
+        await Promise.all([serving, call(conn, "h2c")]);
+        listener.close();
+    }
+}

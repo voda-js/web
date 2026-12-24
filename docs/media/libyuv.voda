@@ -1,0 +1,54 @@
+#!/usr/bin/env voda
+//
+//  (c) 2025 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  libyuv - an I420 frame converted, scaled, rotated, mirrored and sent
+//  through MJPEG. No camera or sound card is needed.
+//
+//      voda examples/media/libyuv.voda
+//
+import {libyuv} from "media.plugin";
+
+//  a 64x48 gradient, Y plane + U/V planes, 4:2:0
+const w = 64;
+const h = 48;
+const cw = (w + 1) >> 1;
+const ch = (h + 1) >> 1;
+const data = new Uint8Array(w * h + cw * ch * 2);
+
+for (let r = 0; r < h; ++r) {
+    for (let c = 0; c < w; ++c) {
+        data[r * w + c] = (c * 4 + r * 2) & 255;
+    }
+}
+data.fill(96, w * h, w * h + cw * ch);
+data.fill(160, w * h + cw * ch);
+
+const frame = libyuv.frame({format: "i420", width: w, height: h, time: 0}, data);
+console.log(`frame: ${frame.width}x${frame.height} ${frame.format}, ${frame.planes} planes, ` +
+    `${libyuv.buffer(frame).size} bytes`);
+
+//  the same pixels in another layout
+const nv12 = libyuv.convert(frame, {format: "nv12"});
+console.log(`nv12: ${nv12.width}x${nv12.height}, ${nv12.planes} planes`);
+
+const argb = libyuv.convert(frame, {format: "argb"});
+console.log(`argb: ${argb.width}x${argb.height}, ${argb.plane(0).size} bytes`);
+
+//  scale, turn, mirror
+const small = libyuv.scale(frame, 32, 24);
+console.log(`scaled: ${small.width}x${small.height}`);
+
+const turned = libyuv.rotate(frame, 90);
+console.log(`rotated 90: ${turned.width}x${turned.height}`);
+
+const mirrored = libyuv.mirror(frame, true);
+console.log(`mirrored: ${mirrored.width}x${mirrored.height}`);
+
+//  JPEG - encoded with libjpeg-turbo, decoded through libyuv
+const jpeg = libyuv.encode_jpeg(frame, 90);
+console.log(`jpeg: ${jpeg.size} bytes, writable=${jpeg.writable}`);
+
+const back = libyuv.decode_jpeg(jpeg);
+console.log(`decoded: ${back.width}x${back.height} ${back.format}`);

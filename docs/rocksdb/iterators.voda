@@ -1,0 +1,51 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  rocksdb - ordered ranges and the iterator class.
+//
+import {rocksdb, iterator, destroy} from "rocksdb.plugin";
+import * as fs from "voda:fs";
+
+const dir = fs.tempDirectoryPath().toString() + "/voda-rocksdb-iter-" + Date.now();
+fs.removeAll(dir);
+
+const db = new rocksdb(dir);
+for (let i = 0; i < 10; ++i) {
+    db.put(`key/${String(i).padStart(2, "0")}`, i * 10);
+}
+
+//  end is exclusive
+const range = db.entries("key/02", "key/06");
+console.log("range:", range.map(e => `${e.key}=${e.value}`).join(", "));
+
+const reverse = db.entries("key/02", "key/06", {reverse: true, limit: 3});
+console.log("reverse:", reverse.map(e => e.key).join(", "));
+
+const it = new iterator(db);
+for (let ok = it.seek("key/03"); ok; ok = it.next()) {
+    console.log("iterator:", it.key, "=", it.value);
+    if (it.key === "key/05") {
+        break;
+    }
+}
+
+//  seekForPrev lands on the last key at or before the target
+it.seekForPrev("key/07x");
+console.log("seekForPrev:", it.key);
+
+//  an iterator reads a fixed view; refresh() moves it to the latest state
+db.put("key/99", "late");
+console.log("before refresh:", it.seek("key/99") && it.key === "key/99");
+it.refresh();
+console.log("after refresh:", it.seek("key/99") && it.key === "key/99");
+it.close();
+
+//  deleteRange removes [start, end) in one call
+db.deleteRange("key/00", "key/05");
+console.log("left:", db.entries().map(e => e.key).join(", "));
+
+db.close();
+destroy(dir);
+fs.removeAll(dir);

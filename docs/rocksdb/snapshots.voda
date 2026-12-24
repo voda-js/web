@@ -1,0 +1,35 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  rocksdb - a snapshot keeps one consistent view while writes continue.
+//
+import {rocksdb, snapshot, destroy} from "rocksdb.plugin";
+import * as fs from "voda:fs";
+
+const dir = fs.tempDirectoryPath().toString() + "/voda-rocksdb-snap-" + Date.now();
+fs.removeAll(dir);
+
+const db = new rocksdb(dir);
+db.put("counter", 0);
+
+const snap = new snapshot(db);
+console.log("snapshot sequence:", snap.sequence);
+
+for (let i = 1; i <= 10; ++i) {
+    db.put("counter", i);
+}
+
+console.log("snapshot sees:", snap.get("counter"));
+console.log("live sees:    ", db.get("counter"));
+console.log("live sequence:", db.sequence);
+console.log("snapshot range:", snap.entries("counter", "counter0").length);
+console.log("snapshot async:", await snap.getAsync("counter"));
+
+snap.release();
+console.log("released:", snap.isValid);
+
+db.close();
+destroy(dir);
+fs.removeAll(dir);

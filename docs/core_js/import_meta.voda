@@ -1,0 +1,22 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  import.meta - a module knows the file it was loaded from and loads its
+//  neighbours relative to it.
+//
+//      voda examples/core_js/import_meta.voda
+//
+import {where, isMain, load} from "./locate.voda";
+
+console.log(`this script:  ${import.meta.url} (main: ${import.meta.main})`);
+console.log(`locate.voda:  ${where} (main: ${isMain})`);
+
+//  locate.voda resolves "./greet.voda" against its own url
+const greet = await load("./greet.voda");
+console.log(greet.greet("import.meta"));
+
+//  the folder of this script, as a path
+const folder = decodeURIComponent(new URL(".", import.meta.url).pathname);
+console.log(`folder:       ${folder}`);

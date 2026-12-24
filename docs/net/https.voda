@@ -1,0 +1,35 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+import {client, server} from "voda:net:https";
+import {tlsOptions} from "./tls-options.js";
+
+//  --json gives the args: voda --json '{"host":"::1"}' https.voda
+export default async function (args) {
+    const host = args?.host ?? "127.0.0.1";
+    const tls = tlsOptions(args);
+    const listener = new server({timeout: 5000, ...tls.server});
+    const port = listener.listen(0, host);
+    const authority = host.includes(":") ? `[${host}]` : host;
+
+    async function serve() {
+        const peer = await listener.acceptAsync();
+        const request = await peer.readAsync();
+        await peer.respondAsync(200, {message: "hello over HTTPS", path: request.path});
+        await peer.closeAsync();
+    }
+
+    async function call() {
+        const cli = new client({timeout: 5000, ...tls.client});
+        const response = await cli.requestAsync(`https://${authority}:${port}/hello`);
+        console.log(response.status, response.json);
+    }
+
+    try {
+        await Promise.all([serve(), call()]);
+    } finally {
+        listener.close();
+    }
+}

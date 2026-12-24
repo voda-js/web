@@ -1,0 +1,23 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  converters: a 1080p frame to a 360p NV12 thumbnail, and 48 kHz stereo
+//  audio to 16 kHz mono in 20 ms frames (what a speech encoder takes)
+//
+import {ffmpeg} from "FFmpeg.plugin";
+
+const scaler = ffmpeg.video_converter({scaler: "bilinear"});
+const frame = ffmpeg.video_sample({format: "i420", width: 1920, height: 1080, time: 0});
+const thumb = await scaler.convertAsync(frame, {format: "nv12", width: 640, height: 360});
+console.log(`video: ${frame.width}x${frame.height} ${frame.format} -> ${thumb.width}x${thumb.height} ${thumb.format}`);
+
+const resampler = ffmpeg.audio_resampler({format: "s16", rate: 16000, channels: 1, frame_size: 320});
+let frames = 0;
+for (let i = 0; i < 50; ++i) {                                  //  0.5 s in 10 ms pieces
+    const piece = ffmpeg.audio_sample({format: "f32p", rate: 48000, channels: 2, time: i * 10000}, 480);
+    frames += resampler.resample(piece).length;
+}
+frames += resampler.flush().length;
+console.log(`audio: 0.5 s of 48 kHz stereo -> ${frames} frames of 20 ms at 16 kHz mono`);

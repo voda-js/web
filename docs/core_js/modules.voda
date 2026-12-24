@@ -1,0 +1,17 @@
+#!/usr/bin/env voda
+//
+//  (c) 2025 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  modules - import another .voda file: named exports and a namespace import.
+//  the path is relative to this script's folder.
+//
+//      voda examples/core_js/modules.voda
+//
+import {farewell, greet, language} from "greet.voda";
+import * as helpers from "greet.voda";
+
+console.log(greet("voda"));
+console.log(`language: ${language}`);
+console.log(farewell("voda"));
+console.log(`namespace: ${helpers.greet("namespace")}`);

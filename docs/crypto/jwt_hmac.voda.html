@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; jwt_hmac.voda</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap viewer">
+<header>
+    <h1>jwt_hmac.voda</h1>
+    <p class="spec">
+        <a href="index.html">&larr; API page</a> &middot;
+        <a href="jwt_hmac.voda">raw script</a> &middot;
+        drag the bottom-right corner of the listing to resize it
+    </p>
+</header>
+<pre class="source"><code class="language-voda">#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  jwt - an HS256 token: create it, read it with decode(), check it with a
+//  verifier, and see each way a check fails (error.code says why).
+//
+//      voda docs/crypto/jwt_hmac.voda
+//
+import {jwt} from "voda:crypto";
+
+//  one algorithm object: the HMAC secret is shared by the issuer and the checker
+const hs = jwt.algorithm.hs256("a long random secret, not this one");
+
+const token = jwt.create()
+    .setType("JWT")
+    .setIssuer("auth.example")
+    .setSubject("user-42")
+    .setAudience("api")
+    .setIssuedNow()
+    .setExpiresIn(15 * 60)
+    .setPayloadClaim("role", "admin")
+    .setPayloadClaim("scopes", ["read", "write"])
+    .sign(hs);
+console.log(`token: ${token}`);
+
+//  decode() reads without checking: fine for logging or picking a key by kid, never for trust
+const d = jwt.decode(token);
+console.log(`header ${JSON.stringify(d.header)}`);
+console.log(`payload ${JSON.stringify(d.payload)}`);
+const scopes = d.getPayloadClaim("scopes");
+console.log(`expires ${d.expiresAt.toISOString()}, audience ${d.audience}, scopes ${scopes}`);
+
+//  one verifier, set up once, checks every request
+const verifier = jwt.verify()
+    .allowAlgorithm(hs)
+    .withIssuer("auth.example")
+    .withAudience("api")
+    .withClaim("role", "admin")
+    .leeway(30);
+console.log(`verified: ${verifier.verify(token).subject}`);
+
+//  verifies a token and prints whether it was accepted, or why not
+function attempt (what, candidate)
+{
+    try {
+        verifier.verify(candidate);
+        console.log(`${what}: accepted`);
+    } catch (e) {
+        console.log(`${what}: ${e.code} - ${e.message}`);
+    }
+}
+
+//  a token of the right issuer; each case below breaks one thing
+const issued = () =&gt; jwt.create()
+    .setIssuer("auth.example")
+    .setAudience("api")
+    .setPayloadClaim("role", "admin");
+
+const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
+attempt("expired", issued().setExpiresAt(hourAgo).sign(hs));
+attempt("other issuer", issued().setIssuer("evil.example").sign(hs));
+attempt("missing role", jwt.create().setIssuer("auth.example").setAudience("api").sign(hs));
+
+const guessed = jwt.algorithm.hs256("guessed");
+attempt("other secret", issued().sign(guessed));
+
+//  the payload is only encoded, not hidden: anyone can edit it, but not sign it again
+const [header, , signature] = token.split(".");
+const payload = new TextEncoder().encode(JSON.stringify({...d.payload, sub: "user-1"}));
+const forged = payload.toBase64({alphabet: "base64url", omitPadding: true});
+attempt("edited payload", `${header}.${forged}.${signature}`);
+attempt("not a token", "hello");
+</code></pre>
+<footer>voda &mdash; jwt_hmac.voda</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>
