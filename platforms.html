@@ -48,15 +48,15 @@
 <div class="body">
 <section id="download">
 <h2>Download the alpha</h2>
-<p><strong>voda 3.0.2 is an alpha version and not for production use.</strong> Expect bugs, and changes that break your scripts between versions.</p>
+<p><strong>voda 3.0.3 is an alpha version and not for production use.</strong> Expect bugs, and changes that break your scripts between versions.</p>
 <div class="scroll"><table class="wide">
 <thead><tr><th scope="col">Archive</th><th scope="col">For</th><th scope="col">Size</th></tr></thead>
 <tbody>
-<tr><th scope="row"><a href="downloads/voda_3.0.2_linux_amd64.tar.xz" download>voda_3.0.2_linux_amd64.tar.xz</a></th><td>Linux x86_64 with AVX2</td><td>19.6 MB</td></tr>
-<tr><th scope="row"><a href="downloads/voda_3.0.2_linux_arm64.tar.xz" download>voda_3.0.2_linux_arm64.tar.xz</a></th><td>Linux ARM64</td><td>17.8 MB</td></tr>
+<tr><th scope="row"><a href="downloads/voda_3.0.3_linux_amd64.tar.xz" download>voda_3.0.3_linux_amd64.tar.xz</a></th><td>Linux x86_64 with AVX2</td><td>25.2 MB</td></tr>
+<tr><th scope="row"><a href="downloads/voda_3.0.3_linux_arm64.tar.xz" download>voda_3.0.3_linux_arm64.tar.xz</a></th><td>Linux ARM64</td><td>17.8 MB</td></tr>
 </tbody></table></div>
 <p>They use the C and C++ libraries of your system, and need those of Ubuntu 24.04, Debian 13, Fedora 40 or newer. The Skia plugin also needs <code>libfontconfig</code>. On x86_64 the CPU must have AVX2, as Intel Core has since 2013 and AMD Ryzen from the start. The arm64 archive is cross-built and has been tested less. Unpack the one for your machine from the folder you saved it in:</p>
-<figure class="code"><figcaption>terminal</figcaption><pre><code>sudo tar -xf voda_3.0.2_linux_amd64.tar.xz -C /opt
+<figure class="code"><figcaption>terminal</figcaption><pre><code>sudo tar -xf voda_3.0.3_linux_amd64.tar.xz -C /opt
 /opt/voda/bin/voda --version</code></pre></figure>
 <p>The archive has one folder, <code>voda</code>, with the runtime, the plugins, and the documentation with its examples in <code>docs</code>. It runs from any place. To update, delete the old folder first. If you installed the earlier Debian package, remove it with <code>sudo apt remove voda</code>. To check a download, compare it with <a href="downloads/SHA256SUMS">SHA256SUMS</a>.</p>
 </section>
