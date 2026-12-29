@@ -314,8 +314,7 @@ An app is a folder that becomes one signed file. `voda init shop` makes it: `mai
 ```json
 {
     "name": "shop",
-    "version": "1.0.0",
-    "permissions": {"network": true, "plugins": ["sqlite"]}
+    "version": "1.0.0"
 }
 ```
 
@@ -336,7 +335,8 @@ export default function () {
 
 - `script.app.get("img/logo.png")` is a packed file as an `ArrayBuffer`, `undefined` when there is none. `voda:fs` reaches
   only the data folder.
-- It has the network and plugins only when `main.json` asks for them, and never environment variables or child processes.
+- It has the network and plugins only when `main.json` asks for them, and never environment variables or child processes:
+  `"permissions": {"network": true, "plugins": ["sqlite"]}`. Ask only for what the app uses: the user sees the list.
 - Raise `version` with every change that you give to others: voda refuses an older one.
 - `voda pack shop` leaves out tests and hidden files. Never put a secret into an app: everybody who has the file can read it.
 
@@ -2478,7 +2478,7 @@ Packing stops at a file with a private key in PEM form, at a link, and at a name
 | `version` | required: three numbers, `"1.0.0"` |
 | `main` | the script that starts the app, default `"main.voda"` |
 | `permissions` | `{"network": true, "plugins": ["sqlite"]}`: what the app needs. Another permission is an error |
-| `engines` | `{"voda": ">=3.1"}`: the oldest voda that runs it |
+| `engines` | `{"voda": ">=3.0.4"}`: the oldest voda that runs it |
 | `title`, `description`, `icons` | for people. voda does not read them, nor any other field |
 
 ## Keys and signers

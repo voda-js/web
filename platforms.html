@@ -85,7 +85,7 @@ voda --version</code></pre></figure>
 <h3>Safer</h3>
 <ul>
   <li>A client that connects and says nothing no longer holds up the others.</li>
-  <li>JSON with more than 1000 levels is an error. Before, it could end the process.</li>
+  <li>JSON with more than 1000 levels in a request body or a token is an error. Before, it could end the process.</li>
   <li>A port that is too large is an error. Before, some calls used another port.</li>
   <li>A certificate that voda has just made is valid at once.</li>
 </ul>

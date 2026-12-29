@@ -114,12 +114,15 @@ voda test shop           # run its tests
 voda pack shop           # shop.vapp, one signed file
 voda shop.vapp           # run that file
 
+# on another machine: accept the signer that "voda pack" printed
+voda --allow-signers 3b99...832e shop.vapp
+
 voda https://example.com/shop.vapp      # or run it from an address</code></pre></figure>
 <dl class="rows">
   <div><dt>Signed</dt><dd>Every file has two signatures, ML-DSA-87, which also resists quantum computers, and Ed25519. voda checks them at each start. A file that was changed, or whose signer you do not accept, does not run.</dd></div>
   <div><dt>Limited</dt><dd>An app runs only its own scripts and has one folder for its files. It gets the network and plugins only when <code>main.json</code> asks for them, and never environment variables or child processes.</dd></div>
   <div><dt>From an address</dt><dd>Any web server with HTTPS can hold the file. At the first run voda shows the signer and the permissions, and asks you once. It asks again when the app wants more or somebody else signed it.</dd></div>
-  <div><dt>Stored and updated</dt><dd>The app stays on your machine, and <code>voda shop</code> starts it by its name. A new version starts at once and finds the files of the old one. When the site is down, or sends something wrong or older, the stored version starts.</dd></div>
+  <div><dt>Stored and updated</dt><dd>The app stays on your machine, and <code>voda shop</code> starts this stored version by its name. Start it from its address to get a new version, which finds the files of the old one. When the site is down, or sends something wrong or older, the stored version starts.</dd></div>
   <div><dt>In your scripts</dt><dd><code>voda:app</code> makes, packs and opens apps. A <code>task</code>, <code>thread</code> or <code>coro</code> runs them, with arguments and messages as for any script.</dd></div>
 </dl>
 <figure class="code"><figcaption>host.voda</figcaption><pre><code>import {app} from "voda:app";
