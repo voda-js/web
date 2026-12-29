@@ -80,7 +80,11 @@ async function answer(call) {
 async function serve(conn) {
     const calls = new service(conn, {schema: types});
     for (let call; (call = await calls.acceptAsync()) !== null; ) {
-        answer(call).catch(ex =&gt; console.log("server:", call.method, "-", ex.message));
+        answer(call).catch(ex =&gt; {
+            console.log("server:", call.method, "-", ex.message);
+            // A failed call must end too: its client would wait for the status.
+            return call.finishAsync(status.INTERNAL);
+        }).catch(() =&gt; {});     // the call has ended already
     }
 }
 

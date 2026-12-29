@@ -47,7 +47,7 @@
         <tr><td><code>options.cwd</code>, <code>options.env</code></td><td>working directory and environment</td></tr>
         <tr><td><code>options.input</code></td><td>initial stdin data</td></tr>
         <tr><td><code>options.stdin</code></td><td><code>"close"</code> or <code>"pipe"</code></td></tr>
-        <tr><td><code>options.lines</code></td><td>deliver complete lines instead of chunks</td></tr>
+        <tr><td><code>options.lines</code></td><td><code>true</code> (the default) delivers complete lines, without their line ends; <code>false</code> delivers chunks as they come</td></tr>
         <tr><td><code>options.timeout</code></td><td>kill the child after this many milliseconds</td></tr>
         <tr><td><code>onmessage(text, stream)</code></td><td>output; <code>stream</code> is <code>"stdout"</code> or <code>"stderr"</code></td></tr>
         <tr><td><code>oninput(output)</code></td><td>new stdout text. Return a string or buffer to write, <code>null</code> to close stdin, or <code>undefined</code> for no reply.</td></tr>
@@ -129,6 +129,7 @@ await service.runAsync({n: 10});</code></pre>
         <tr><td><code>shared</code></td><td>A folder the script can only read; it turns the folder limits on as well</td></tr>
         <tr><td><code>limited</code></td><td>Boolean. <code>true</code> turns the folder limits on without a folder: no files at all. A limited script cannot use <code>false</code> for its children, and <code>false</code> with <code>data</code> or <code>shared</code> throws</td></tr>
         <tr><td><code>allow_plugins</code>, <code>ban_plugins</code></td><td>Arrays of plugin names, see <a href="#plugin-lists">allowed and banned plugins</a></td></tr>
+        <tr><td><code>app</code>, <code>allow_signers</code></td><td>The signed <a href="../app/index.html">app</a> that has the script, and an array: whose apps the script may open</td></tr>
         <tr><td><code>libs</code>, <code>exec</code></td><td>Existing directories with libraries and binaries, as UTF-8 strings. A relative folder starts in the current folder of the process; with limits it starts in the same folder of the parent and must be in its <code>libs</code> or <code>exec</code></td></tr>
         <tr><td><code>name</code>, <code>file</code>, <code>path</code></td><td>Accepted as strings in a copied options object. The instance gets these values from its actual entry file</td></tr>
     </tbody>
@@ -162,7 +163,8 @@ path, a link &mdash; cannot lead to another user's files.</p>
         by the engine, as in <code>promise.then(fs.exists)</code>, has no calling script and is refused; use
         <code>promise.then(name =&gt; fs.exists(name))</code>.</li>
     <li><b>Links</b> are followed when their target is inside. A limited script cannot create links.</li>
-    <li><b>Not available:</b> <code>process</code>. Another program does not know the limits.</li>
+    <li><b>Not available:</b> <code>process</code>, because another program does not know the limits, and
+        <code>script.env()</code>, because the environment often holds secrets.</li>
     <li><b>Plugins</b> check their file names too, see their own pages.</li>
 </ul>
 <p>The command line has <code>voda --confine &lt;data&gt; [--shared &lt;folder&gt;] script.voda</code>. In a host program
@@ -180,8 +182,9 @@ const other = new task("work.js", {options: {ban_plugins: ["FFmpeg"]}});</code><
 <code>ban_plugins</code> names plugins it may not import, and wins over <code>allow_plugins</code>.
 <code>"sqlite"</code> and <code>"sqlite.plugin"</code> are the same name, and case does not matter. An import that is not
 allowed throws <code>this script may not import &hellip;</code>, also when another script has loaded the plugin already.</p>
-<p>Children inherit both lists. A child can allow only what its parent may import, and its bans are added to those of
-the parent. The lists work with and without folder limits; without limits a script that can copy files could load a
+<p>Children inherit both lists. Only the main script can change them for its children: a child can allow only what the
+main script may import, and its bans are added. A <code>coro</code>, <code>task</code> or <code>thread</code> passes its
+lists on as they are; other lists throw. The lists work with and without folder limits; without limits a script that can copy files could load a
 plugin under another name. The command line has <code>--allow-plugins sqlite,media</code> and
 <code>--ban-plugins FFmpeg</code>.</p>
 
@@ -213,7 +216,7 @@ plugin under another name. The command line has <code>--allow-plugins sqlite,med
         <tr><td><code>parent.sendAsync(message[, {transfer}])</code></td><td>the same; a Promise of the reply of the task's <code>onmessage</code>, rejected with what it throws or when it has none</td></tr>
         <tr><td><code>parent.onmessage = (message) =&gt; reply</code></td><td>the instance's <code>post()</code> and <code>sendAsync()</code>. While it is a function the instance keeps listening until its parent calls <code>close()</code>; set it to <code>null</code> to stop listening</td></tr>
         <tr><td><code>parent</code></td><td>the message link to the script that started this instance. In a main script it is the host
-            program when the script was started with <code>voda_create()</code> (see <a href="../voda_js/index.html#c-api">the C API</a>), and <code>null</code> otherwise (<code>voda_eval()</code>, the <code>voda</code> command line). A server's handler instance (<a href="../net/index.html#start"><code>server.start(taskOrThread)</code></a>) reaches its launcher's <code>onmessage</code> without an instance object as the second argument</td></tr>
+            program when the script was started with <code>voda_create()</code> (see <a href="../voda_js/index.html#c-api">the C API</a>), and <code>null</code> otherwise (<code>voda_eval()</code>, a script on the <code>voda</code> command line; there an app has a <code>parent</code> that takes no messages). A server's handler instance (<a href="../net/index.html#start"><code>server.start(taskOrThread)</code></a>) reaches its launcher's <code>onmessage</code> without an instance object as the second argument</td></tr>
     </tbody>
 </table>
 
@@ -235,8 +238,8 @@ The result crosses back as a message.</p>
 
 <h2 id="coro">coro</h2>
 <p><code>import {coro, coroutine} from "voda:async"</code> &mdash; two names of one class</p>
-<p>A <code>coro</code> runs a script file inside the calling script: on the same thread,
-coroutine and engine, but with globals, modules and options of its own. It is loaded once and
+<p>A <code>coro</code> runs a script file inside the calling script: on the same thread
+and engine, but with globals, modules and options of its own, and a stack for each run. It is loaded once and
 can run many times, for a small part of the price of a new task. Its script can be the one of a
 task: the default function and <code>parent</code> work the same way.</p>
 <pre><code>using page = new coro("page.js", {options: {data: "users/ada"}});
@@ -248,9 +251,9 @@ const answer = await page.sendAsync(msg);</code></pre>
 <table>
     <thead><tr><th>API</th><th>Behavior</th></tr></thead>
     <tbody>
-        <tr><td><code>new coro(file[, {options}])</code></td><td>checks the arguments and finds the file as <code>new task()</code> does; nothing is loaded. <code>options</code> overrides the <a href="#startup-options">startup settings</a>, except <code>stackSize</code>: it has no stack of its own</td></tr>
+        <tr><td><code>new coro(file[, {options}])</code></td><td>checks the arguments and finds the file as <code>new task()</code> does; nothing is loaded. <code>options</code> overrides the <a href="#startup-options">startup settings</a>, except <code>stackSize</code>: the <a href="#coro-runs">stacks of its runs</a> have a fixed size</td></tr>
         <tr><td><code>loadAsync()</code></td><td>loads the script and runs its top level, with top-level <code>await</code>; a Promise of <code>undefined</code>, rejected when it does not load. The first run or message does the same</td></tr>
-        <tr><td><code>runAsync(...args)</code></td><td>calls the default function with all arguments; a Promise of what it returns, rejected with what it throws. A default export that is not a function is the result itself. Runs can overlap; those before the script is loaded wait for it</td></tr>
+        <tr><td><code>runAsync(...args)</code></td><td>calls the default function with all arguments; a Promise of what it returns, rejected with what it throws. A default export that is not a function is the result itself. The run starts after the call has returned. <a href="#coro-runs">Runs can overlap</a>; those before the script is loaded wait for it. Rejected with <code>too many runs wait</code> when 10000 runs of the calling script (500 on 32-bit systems) already pause in a bare call</td></tr>
         <tr><td><code>post(message)</code></td><td>to the script's <code>parent.onmessage</code>, in order; does not wait. An error it throws there is an uncaught error of the calling script</td></tr>
         <tr><td><code>sendAsync(message)</code></td><td>the same; a Promise of the reply. A message waits until the script sets <code>parent.onmessage</code>; at most 1024 can wait, then the call throws</td></tr>
         <tr><td><code>onmessage = (message, from) =&gt; reply</code></td><td>the script's <code>parent.post()</code> and <code>parent.sendAsync()</code>; <code>from</code> is the coro. <code>null</code> when it is not set</td></tr>
@@ -261,13 +264,36 @@ const answer = await page.sendAsync(msg);</code></pre>
 <table>
     <thead><tr><th></th><th>task, thread</th><th>coro</th></tr></thead>
     <tbody>
-        <tr><td>Runs on</td><td>a thread of the pool, or its own</td><td>the caller's thread and coroutine: a loop or a sync call in it stops the caller too</td></tr>
+        <tr><td>Runs on</td><td>a thread of the pool, or its own</td><td>the caller's thread, each run on a stack of its own: a waiting call such as <code>sleep()</code> or <code>read()</code> pauses only its run, a loop stops the caller too</td></tr>
         <tr><td>Globals and modules</td><td>new for every run</td><td>stay from run to run</td></tr>
         <tr><td>Arguments, results, messages</td><td>copied or moved</td><td>passed as they are: functions, connections and class instances too. <code>transfer</code> is ignored</td></tr>
         <tr><td>Errors</td><td>as a copy</td><td>the thrown value itself. An uncaught error ends the calling script</td></tr>
         <tr><td>Stopping it</td><td><code>stop()</code></td><td>only with the calling script</td></tr>
     </tbody>
 </table>
+<h3 id="coro-runs">Runs that wait</h3>
+<p>The default function can use the bare form of a waiting call, without <code>await</code>. It pauses only this
+run: the caller and the other runs go on. So a handler that serves one request at a time in its code serves many
+at once:</p>
+<pre><code>// handler.js - a run for each request
+import {sleep} from "voda:utils";
+
+export default function (stream) {
+    const {path} = stream.readMessage();    // pauses only this run
+    if (path === "/slow") sleep(1000);      // so does this
+    stream.respond(200, {path});
+}</code></pre>
+<ul>
+    <li><b>Use bare calls or <code>await</code> in a function, not both.</b> After an <code>await</code> the function
+        no longer runs on its own stack, and a bare call there holds up the whole script. The same holds for the top level
+        of the script, for <code>onmessage</code> and for the callbacks of timers and promises.</li>
+    <li>The file calls of <code>voda:fs</code> hold up the whole script, also in a run.</li>
+    <li>Runs switch only at waiting calls, never in ordinary code. The runs of one coro share its globals, and those
+        can change while a run waits: store the result of a call before you use it, <code>sum += read()</code> reads
+        <code>sum</code> before the wait.</li>
+    <li>A stack has 1 MB (2 MB in Debug builds, a quarter of that on Windows), half of it for JS. Endless recursion ends
+        the run with an error.</li>
+</ul>
 <ul>
     <li>Close a coro that is no longer needed. Until then it stays in memory with everything it
         started, also when no variable refers to it. The end of the script closes the rest, but a timer
@@ -440,6 +466,8 @@ the sender's promise. When an instance ends or is stopped, the sends it did not 
         <tr><td><a href="task.voda.html">task.voda</a></td><td><code>runAsync()</code>, <code>start()</code> and <code>waitAsync()</code>, concurrency, a failing instance, <code>stopAsync()</code></td></tr>
         <tr><td><a href="thread.voda.html">thread.voda</a></td><td>simultaneous dedicated instances, a subsequent run on an idle worker, and uncached startup options</td></tr>
         <tr><td><a href="worker.js.html">worker.js</a></td><td>helper: one task instance, run by <code>task.voda</code></td></tr>
+        <tr><td><a href="coro.voda.html">coro.voda</a></td><td>a script inside the calling one: an HTTP server with a page that is loaded once, messages, errors, <code>close()</code></td></tr>
+        <tr><td><a href="coro_runs.voda.html">coro_runs.voda</a></td><td>an h2c server that answers each request in a run of its own, with bare waiting calls</td></tr>
         <tr><td><a href="messages.voda.html">messages.voda</a></td><td>messages both ways: <code>post()</code>, <code>sendAsync()</code>, replies, rejections, <code>parent.onmessage</code>, asking back, <code>close()</code></td></tr>
         <tr><td><a href="calculator.js.html">calculator.js</a></td><td>helper: a listening task instance, run by <code>messages.voda</code></td></tr>
         <tr><td><a href="connections.voda.html">connections.voda</a></td><td>a pool task per connection with <code>server.start(task)</code>; each instance asks the server for its settings by message</td></tr>

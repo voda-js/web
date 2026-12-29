@@ -238,6 +238,11 @@ constructor cannot wait; use <code>open()</code> to open it off the thread. The 
 <code>seek</code>, <code>next</code> and <code>prev</code> move a cursor and run on the calling thread.
 Each call holds the database (and its column family) until it settles, so <code>close()</code> or
 <code>dropColumnFamily()</code> while calls are in flight is safe.</p>
+<p>The writes of one database object (<code>put</code>, <code>del</code>, <code>merge</code>, <code>batch</code>, <code>deleteRange</code>, the column family calls,
+<code>flush</code>, <code>createCheckpoint</code>, <code>open</code>, <code>close</code>) run in the order in which you make them, also when you do
+not await each one. Reads run at the same time as other calls: await a write before you read its value.
+Neighbouring <code>put</code>, <code>del</code> and <code>batch</code> calls with the same options that wait for their turn go to the disk together, so many calls with
+<code>{sync: true}</code> at once share one flush.</p>
 
 <h2>Examples</h2>
 <table>

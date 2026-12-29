@@ -1,0 +1,7 @@
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  pong - answers every message until the host closes
+//
+parent.onmessage = (n) => n * 2;

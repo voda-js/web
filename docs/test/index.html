@@ -44,9 +44,10 @@
     <thead><tr><th>Command</th><th>Behavior</th></tr></thead>
     <tbody>
         <tr><td><code>voda test &lt;file&gt;</code></td><td>imports the file, which registers its tests, then runs them and prints a report. Exit code 0 when no test failed, 1 otherwise; an error while importing the file is a failure too</td></tr>
+        <tr><td><code>voda test &lt;folder&gt;</code>, <code>voda test &lt;name&gt;.test.vapp</code></td><td>runs every <code>*.test.voda</code> of an <a href="../app/index.html#tests">app</a></td></tr>
         <tr><td><code>voda &lt;name&gt;.test.voda</code></td><td>the same: a file named <code>*.test.voda</code> always runs as tests</td></tr>
         <tr><td><code>-t, --filter &lt;text&gt;</code></td><td>runs only tests whose full name (<code>suite &gt; test</code>) contains the text, or matches it when it is written <code>/regex/flags</code></td></tr>
-        <tr><td><code>--timeout &lt;ms&gt;</code></td><td>the timeout of each test and hook, default 5000 ms</td></tr>
+        <tr><td><code>--timeout &lt;ms&gt;</code></td><td>the timeout of each test and hook, default 10000 ms</td></tr>
     </tbody>
 </table>
 <p class="note">Tests run one after the other, in the order they were registered. A timeout ends only a test that waits on a Promise; a synchronous loop, or a synchronous <code>sleep()</code>, cannot be interrupted. One process runs one file: <code>run.sh</code> runs the files of a suite. The file is imported, so its <code>import.meta.main</code> is <code>false</code>.</p>

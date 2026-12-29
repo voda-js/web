@@ -2,10 +2,13 @@
 //  (c) 2026 voda.dev, Sofia (BG)
 //  All rights reserved.
 //
-//  cpp_demo host - a program that runs two scripts and passes messages between them
+//  cpp_demo host - a program that runs two signed apps and passes messages between them
 //
-//  "ping" asks the host three times for a number; the host forwards each question to "pong" and
-//  hands its answer back. Each script runs on a thread of its own; all callbacks run on the
+//      voda pack ping && voda pack pong && cpp_demo_host [signers]
+//
+//  It runs ping.vapp and pong.vapp of the current folder when you accept their signer, or when it
+//  is one of [signers], separated by commas. "ping" asks the host three times for a number; the
+//  host forwards each question to "pong" and hands its answer back. Each script runs on a thread of its own; all callbacks run on the
 //  thread of the script that triggers them. Ping's console output comes to the host as events
 //  (voda_options.console_events), which prints it with a prefix. Exit code 0 when ping gets
 //  2 + 4 + 6 = 12.
@@ -17,29 +20,13 @@
 
 namespace
 {
-    /// The two scripts and what ping ended with.
+    /// The two apps and what ping ended with.
     struct demo
     {
         voda_script* ping = nullptr;    ///< asks
         voda_script* pong = nullptr;    ///< answers
         std::string result;             ///< ping's FINISH value
     };
-
-    /// Ping's sources: sendAsync() waits for the host's answer.
-    constexpr char const ping_source[] = R"(
-        export default async function () {
-            let sum = 0;
-            for (let n = 1; n <= 3; ++n) {
-                const answer = await parent.sendAsync(n);
-                console.log(`ping: ${n} -> ${answer}`);
-                sum += answer;
-            }
-            return sum;
-        }
-    )";
-
-    /// Pong's source: it answers every message until the host closes.
-    constexpr char const pong_source[] = "parent.onmessage = (n) => n * 2;";
 
     /// Hands pong's answer to ping's waiting sendAsync().
     void forward_answer(voda_value const* answer, void* param)
@@ -82,12 +69,14 @@ namespace
     }
 }
 
-int main()
+int main(int argc, char const* argv[])
 {
     auto d = demo{};
+    auto const* const signers = 1 < argc ? argv[1] : nullptr;
 
     auto ping_opts = voda_options{};
     ping_opts.name = "ping";
+    ping_opts.allow_signers = signers;
     ping_opts.level = VODA_LOG_LEVEL_WARN;
     ping_opts.event = &on_ping_event;
     ping_opts.console_events = true;
@@ -96,12 +85,13 @@ int main()
 
     auto pong_opts = voda_options{};
     pong_opts.name = "pong";
+    pong_opts.allow_signers = signers;
     pong_opts.level = VODA_LOG_LEVEL_WARN;
 
-    d.ping = voda_create(ping_source, &ping_opts);
-    d.pong = voda_create(pong_source, &pong_opts);
+    d.ping = voda_create("ping.vapp", &ping_opts);
+    d.pong = voda_create("pong.vapp", &pong_opts);
     if (nullptr == d.ping || nullptr == d.pong) {
-        std::fputs("cannot create the scripts\n", stderr);
+        std::fputs("cannot open the apps\n", stderr);
         return 1;
     }
 

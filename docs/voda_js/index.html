@@ -37,8 +37,6 @@
         the <code>script</code> global described in the core_js library. Script
         spawning lives in <code>voda:async</code>.
     </p>
-<!-- native-docs:begin -->
-<!-- native-docs:end -->
 </header>
 
 <h2>Top-level await</h2>
@@ -49,22 +47,24 @@
 </p>
 <h2 id="c-api">The C API: <code>voda_js.h</code></h2>
 <p>A program runs scripts through the C header <code>voda_js.h</code> of the SDK. It is valid C and
-C++, and no exception leaves it. There are two ways to run a script:</p>
+C++, and no exception leaves it. There are two ways:</p>
 <ul>
-    <li><code>voda_eval(source, &amp;opts)</code> runs one script on the calling thread and returns when
+    <li><code>voda_eval(source, &amp;opts)</code> is the simplest form: it runs the text of a script on the calling thread and returns when
     it and everything it started has ended. Its <code>parent</code> is <code>null</code>. The
     <code>voda</code> command line uses it.</li>
-    <li><code>voda_create(source, &amp;opts)</code> makes a handle and <code>voda_run(script)</code>
+    <li><code>voda_create("shop.vapp", &amp;opts)</code> checks a signed <a href="../app/index.html">app</a>
+    and makes a handle, and <code>voda_run(script)</code>
     runs it on the calling thread. The host picks the thread: its main thread, or a thread it starts
-    for each script. Several scripts can run at once, each on its own thread, and they share the
+    for each app. Several apps can run at once, each on its own thread, and they share the
     pool that runs their tasks. While a script runs, any thread may talk to it through the handle.
     The script's <code>parent</code> is the host.</li>
 </ul>
 <pre><code class="language-cpp">voda_options opts = {0};
-opts.name = "worker";
+opts.name = "worker";                      // the app must have this name
+opts.allow_signers = "a1ec...be32";        // voda pack printed it; NULL: whom the user accepts
 opts.message = on_message;                 // parent.post() / parent.sendAsync() of the script
 opts.param = &amp;app;
-voda_script* const s = voda_create("parent.onmessage = (n) =&gt; n * 2;", &amp;opts);
+voda_script* const s = voda_create("worker.vapp", &amp;opts);  // main.voda: parent.onmessage = (n) =&gt; n * 2;
 std::jthread runner{[s] {voda_run(s);}};   // or voda_run(s) on this thread
 
 voda_value const msg = {.type = VODA_TYPE_I32, .i32 = 21};
@@ -72,7 +72,7 @@ voda_send(s, &amp;msg, on_reply, &amp;app);      // on_reply gets 42, on the scr
 voda_close(s);                             // no more messages: the script ends
 runner.join();
 voda_release(s);</code></pre>
-<p>The <a href="../cpp_demo/index.html">cpp_demo</a> host runs two scripts on their own threads and
+<p>The <a href="../cpp_demo/index.html">cpp_demo</a> host runs two apps on their own threads and
 passes messages between them.</p>
 
 <h3>Functions</h3>
@@ -81,7 +81,7 @@ passes messages between them.</p>
     <tbody>
         <tr><td><code>voda_version()</code></td><td>the version text of the library; do not free it</td></tr>
         <tr><td><code>voda_eval(source, opts)</code></td><td>runs a script on the calling thread until it and everything it started has ended. <code>true</code> when it finished, <code>false</code> when it failed or the arguments are invalid. The result comes with <code>VODA_EVENT_FINISH</code></td></tr>
-        <tr><td><code>voda_create(source, opts)</code></td><td>a handle of a script that <code>voda_run()</code> runs, or <code>NULL</code> when the arguments are invalid (the reason is logged). It copies the source and the options and sets the log level of the process</td></tr>
+        <tr><td><code>voda_create(app, opts)</code></td><td>reads and checks a <code>.vapp</code> file, or the stored app of this name, which <a href="../app/index.html#address"><code>voda https://...</code></a> ran before; never text or a folder. A handle of the app that <code>voda_run()</code> runs, or <code>NULL</code> when its signer is not accepted, the file was changed, it is <a href="../app/index.html#versions">older</a> than the last version that ran, it needs more than the options allow or an argument is invalid (the reason is logged). It copies the options and sets the log level of the process</td></tr>
         <tr><td><code>voda_run(script)</code></td><td>runs the script on the calling thread until it has ended. Every callback of the script runs on this thread. A script runs once: a second call returns <code>false</code></td></tr>
         <tr><td><code>voda_post(script, msg)</code></td><td>a message to the script's <code>parent.onmessage</code>, without an answer. Any thread, also before <code>voda_run()</code>: the messages wait and arrive in order. <code>false</code> when the message is invalid, the host has closed or the script has ended</td></tr>
         <tr><td><code>voda_send(script, msg, fn, param)</code></td><td>the same, and <code>fn(answer, param)</code> gets what the handler returned (a promise is awaited) or <code>VODA_TYPE_ERROR</code> with what it threw. When it returns <code>true</code>, <code>fn</code> is called exactly once, also with an error when the script ends without answering; when it returns <code>false</code>, never. The script runs until its handler has answered; a message that no handler took does not keep it running</td></tr>
@@ -97,13 +97,14 @@ passes messages between them.</p>
 <table>
     <thead><tr><th><code>voda_options</code></th><th>Description</th></tr></thead>
     <tbody>
-        <tr><td><code>name</code></td><td>the name of the script; a file of that name in <code>path</code> is its file (<code>import.meta.url</code>)</td></tr>
+        <tr><td><code>name</code></td><td>the name of the script; a file of that name in <code>path</code> is its file (<code>import.meta.url</code>). For <code>voda_create()</code> the name the app must have, or <code>NULL</code></td></tr>
         <tr><td><code>args</code></td><td>JSON text: the argument of the script's default function</td></tr>
         <tr><td><code>path</code>, <code>exec</code>, <code>libs</code></td><td>the script, binaries and libraries folders, UTF-8. <code>NULL</code> is the current folder. A folder that does not exist is an error</td></tr>
-        <tr><td><code>data</code></td><td>the folder for the files of the script: it reads and writes there, and relative names start there. It must not overlap the other folders. <code>NULL</code>: the script has no folder for files</td></tr>
+        <tr><td><code>data</code></td><td>the folder for the files of the script: it reads and writes there, and relative names start there. It must not overlap the other folders. <code>NULL</code>: the script has no folder for files, and an app has <a href="../app/index.html#limits">its own one</a></td></tr>
         <tr><td><code>shared</code></td><td>a folder the script can only read, or <code>NULL</code></td></tr>
-        <tr><td><code>unlimited</code></td><td><code>false</code>: the <a href="../async/index.html#folder-limits">folder limits</a> are on, the script reaches only <code>data</code> and <code>shared</code> and imports code only from <code>path</code>, <code>libs</code> and <code>exec</code>. <code>true</code>: it reaches every file of the process, relative names start in the current folder, and <code>data</code> is the system temp folder when <code>NULL</code></td></tr>
-        <tr><td><code>allow_plugins</code>, <code>ban_plugins</code></td><td>the only plugins the script may import, and those it may not, separated by commas: <code>"sqlite,media"</code>. An empty <code>allow_plugins</code> allows none, <code>NULL</code> all. See <a href="../async/index.html#plugin-lists">allowed and banned plugins</a></td></tr>
+        <tr><td><code>unlimited</code></td><td><code>false</code>: the <a href="../async/index.html#folder-limits">folder limits</a> are on, the script reaches only <code>data</code> and <code>shared</code> and imports code only from <code>path</code>, <code>libs</code> and <code>exec</code>. <code>true</code>: it reaches every file of the process, relative names start in the current folder, and <code>data</code> is the system temp folder when <code>NULL</code>. An app always has limits</td></tr>
+        <tr><td><code>allow_plugins</code>, <code>ban_plugins</code></td><td>the only plugins the script may import, and those it may not, separated by commas: <code>"sqlite,media"</code>. An empty <code>allow_plugins</code> allows none, <code>NULL</code> all. See <a href="../async/index.html#plugin-lists">allowed and banned plugins</a>. An app that needs another plugin does not start</td></tr>
+        <tr><td><code>allow_signers</code></td><td>whose <a href="../app/index.html#signers">apps</a> may run, separated by commas. Empty: nobody's, <code>NULL</code>: whom the user of this machine accepts</td></tr>
         <tr><td><code>event</code></td><td><code>void (voda_event, voda_value const*, void* param)</code>: once <code>VODA_EVENT_START</code> (value null), <code>VODA_EVENT_ERROR</code> for each error that does not end the script, <code>VODA_EVENT_STDOUT</code> / <code>VODA_EVENT_STDERR</code> for console output (with <code>console_events</code>), and once <code>VODA_EVENT_FINISH</code></td></tr>
         <tr><td><code>message</code></td><td><code>void (voda_value const* msg, voda_reply* reply, void* param)</code>: the script's <code>parent.post()</code> (<code>reply</code> is <code>NULL</code>) and <code>parent.sendAsync()</code>. The host answers every reply exactly once with <code>voda_reply_send()</code> or <code>voda_reply_fail()</code>; until then the script's promise waits. Without it, <code>parent.post()</code> and <code>parent.sendAsync()</code> throw</td></tr>
         <tr><td><code>param</code></td><td>the <code>param</code> of <code>event</code> and <code>message</code></td></tr>

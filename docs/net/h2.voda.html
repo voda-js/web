@@ -83,7 +83,11 @@ async function serve(listener, name) {
     let going;
 
     for (let stream; (stream = await conn.acceptAsync()) !== null; ) {
-        answering.push(answer(stream));
+        // A failed request must end too: its client would wait for the answer.
+        answering.push(answer(stream).catch(ex =&gt; {
+            console.log(`${name} server:`, ex.message);
+            stream.reset(0x2);      // INTERNAL_ERROR
+        }));
         if (5 === conn.requests) {
             // Enough: GOAWAY, then the connection closes once these are answered.
             going = conn.shutdownAsync();

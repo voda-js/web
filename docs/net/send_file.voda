@@ -4,17 +4,27 @@
 //  All rights reserved.
 //
 //  serve files from a folder with sendFile: the content type comes from the
-//  file name, a missing file answers 404, HEAD gets the length only. Small
-//  files come from the process-wide cache after their first send (when
+//  file name, a missing file answers 404, HEAD gets the length only. A path
+//  with ".." could leave the folder, so it answers 404 as well. Small files
+//  come from the process-wide cache after their first send (when
 //  script.options.is_cached is set, as in the voda app).
 //
 import {client, server} from "voda:net:http";
-import {createDirectory, file, removeAll} from "voda:fs";
+import {createDirectories, file, removeAll} from "voda:fs";
+
+//  true when a request path has a ".." segment; Windows takes a backslash as a separator
+function leavesFolder(path) {
+    return path.split(/[\\/]/).includes("..");
+}
 
 export default async function () {
     const root = `${script.options.data}/voda-send-file-${crypto.randomUUID()}`;
-    createDirectory(root);
-    const files = {"index.html": "<h1>hello</h1>", "data.json": '{"answer": 42}'};
+    createDirectories(`${root}/public`);
+    const files = {
+        "public/index.html": "<h1>hello</h1>",
+        "public/data.json": '{"answer": 42}',
+        "secret.txt": "not for visitors",
+    };
     for (const [name, text] of Object.entries(files)) {
         const out = new file(`${root}/${name}`, "wbx");
         out.write(text);
@@ -28,8 +38,12 @@ export default async function () {
         const peer = await listener.acceptAsync();
         for (let request; (request = await peer.readAsync()) !== null; ) {
             const name = request.path === "/" ? "/index.html" : request.path;
+            if (leavesFolder(name)) {
+                await peer.respondAsync(404, "not found");
+                continue;
+            }
             try {
-                await peer.sendFileAsync(root + name);
+                await peer.sendFileAsync(`${root}/public${name}`);
             } catch {
                 await peer.respondAsync(404, "not found");
             }
@@ -44,6 +58,7 @@ export default async function () {
             ["GET", "/data.json"],
             ["HEAD", "/data.json"],     // the headers of GET, without the body
             ["GET", "/nope.txt"],
+            ["GET", "/../secret.txt"],  // exists, but outside of public/
         ];
         for (const [method, target] of requests) {
             const res = await conn.requestAsync({method, target});

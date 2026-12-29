@@ -127,15 +127,19 @@ Chromium and Node.js do.</p>
             Output length is a multiple of 8 bits; HKDF is limited to 255 hash output lengths.
             Usages: <code>deriveKey</code>, <code>deriveBits</code>.</td><td><code>raw</code> import only</td></tr>
         <tr><td><code>Ed25519</code></td><td>Use the algorithm name for key and signing operations.
-            Usages: private <code>sign</code>, public <code>verify</code>.</td><td rowspan="3">
-            Public: <code>raw</code>, <code>spki</code>, <code>jwk</code>.<br>
-            Private: <code>pkcs8</code>, <code>jwk</code>.</td></tr>
+            Usages: private <code>sign</code>, public <code>verify</code>.</td>
+            <td>Public: <code>raw</code>, <code>spki</code>, <code>jwk</code>.<br>Private: <code>pkcs8</code>,
+            <code>jwk</code>.</td></tr>
         <tr><td><code>ECDSA</code></td><td>Generate/import with <code>{name, namedCurve}</code>;
             sign/verify with <code>{name, hash}</code>. Signatures are fixed-width <code>r || s</code>.
-            Usages: private <code>sign</code>, public <code>verify</code>.</td></tr>
+            Usages: private <code>sign</code>, public <code>verify</code>.</td>
+            <td>Public: <code>raw</code>, <code>spki</code>, <code>jwk</code>.<br>Private: <code>pkcs8</code>,
+            <code>jwk</code>.</td></tr>
         <tr><td><code>ECDH</code>, <code>X25519</code></td><td>ECDH generation/import requires
             <code>namedCurve</code>. Both derive with <code>{name, public: peerKey}</code>.
-            Usages: private <code>deriveKey</code> and <code>deriveBits</code>; public keys have no usages.</td></tr>
+            Usages: private <code>deriveKey</code> and <code>deriveBits</code>; public keys have no usages.</td>
+            <td>Public: <code>raw</code>, <code>spki</code>, <code>jwk</code>.<br>Private: <code>pkcs8</code>,
+            <code>jwk</code>.</td></tr>
         <tr><td><code>RSA-OAEP</code>, <code>RSA-PSS</code>, <code>RSASSA-PKCS1-v1_5</code></td>
             <td>Generate with <code>{name, modulusLength, publicExponent, hash}</code>; exponent is a big-endian
             <code>Uint8Array</code>. Import with <code>{name, hash}</code>. OAEP takes an optional byte <code>label</code>;
@@ -147,12 +151,14 @@ Chromium and Node.js do.</p>
             algorithm name for keys; sign/verify with <code>{name, context?}</code>, where <code>context</code> is a
             byte string of at most 255 bytes (empty or omitted: none) that a signature is bound to. Signing is
             hedged, so two signatures of one message differ. Usages: private <code>sign</code>, public
-            <code>verify</code>.</td><td rowspan="2">Public: <code>raw-public</code>, <code>spki</code>,
-            <code>jwk</code>.<br>Private: <code>raw-seed</code> (ML-DSA, ML-KEM) or <code>raw-private</code>
-            (SLH-DSA), <code>pkcs8</code>, <code>jwk</code>.<br>Not <code>raw</code>.</td></tr>
+            <code>verify</code>.</td>
+            <td>Public: <code>raw-public</code>, <code>spki</code>, <code>jwk</code>.<br>Private:
+            <code>raw-seed</code>, <code>pkcs8</code>, <code>jwk</code>.<br>Not <code>raw</code>.</td></tr>
         <tr><td><code>SLH-DSA-SHA2-128s</code>, <code>SLH-DSA-SHAKE-256f</code></td><td>FIPS 205, the stateless
             hash-based scheme, with the same parameters and usages as ML-DSA. Signatures are large (7,856 and
-            49,856 bytes) and signing is slow, <code>-128s</code> most of all.</td></tr>
+            49,856 bytes) and signing is slow, <code>-128s</code> most of all.</td>
+            <td>Public: <code>raw-public</code>, <code>spki</code>, <code>jwk</code>.<br>Private:
+            <code>raw-private</code>, <code>pkcs8</code>, <code>jwk</code>.<br>Not <code>raw</code>.</td></tr>
         <tr><td><code>ML-KEM-768</code>, <code>ML-KEM-1024</code></td><td>FIPS 203 key encapsulation with the
             methods above. Usages: public <code>encapsulateKey</code>, <code>encapsulateBits</code>; private
             <code>decapsulateKey</code>, <code>decapsulateBits</code>. A ciphertext of the right size that was
@@ -467,7 +473,8 @@ sign more than once. Claims set twice keep the last value.</p>
 <p><code>jwt.decode(token)</code> splits and parses a token without checking its signature or claims, and
 returns a decoded token. Use it to read <code>kid</code> before choosing a key; trust nothing in it until
 <code>verify()</code> has passed. A malformed token throws: <code>malformed token: a JWT has 3 parts separated by
-'.', this has N</code>, <code>... it is not base64url JSON (...)</code>, <code>... its header or payload is not a
+'.', this has N</code>, <code>... it is not base64url JSON (...)</code>, also for
+objects and arrays nested deeper than 1000 levels, <code>... its header or payload is not a
 JSON object</code>.</p>
 <table>
     <thead><tr><th>Property / method</th><th>Value</th></tr></thead>

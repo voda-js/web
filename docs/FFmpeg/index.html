@@ -160,7 +160,7 @@ only by name.</p>
 <h2>Input and output</h2>
 <p>Demuxers and muxers over libavformat: the classes <code>input</code> and <code>output</code>. A URL is anything the build's protocols
 open (<code>ffmpeg.protocols()</code>): a file name, <code>file:</code>, <code>http(s):</code>, <code>rtmp:</code>, &hellip; The calls that wait run on the
-pool, one at a time per object, and have both forms: <code>read()</code> suspends the script, <code>readAsync()</code> returns a Promise.
+pool, one at a time per object and in the order in which you make them, also when you do not await each one. They have both forms: <code>read()</code> suspends the script, <code>readAsync()</code> returns a Promise.
 Times are microseconds, as everywhere in voda.</p>
 <pre><code class="language-js">import {ffmpeg, input, output} from "FFmpeg.plugin";
 
@@ -234,11 +234,15 @@ is started when FFmpeg is loaded. Each side can be the client or the server:</p>
             <td><code>"rtmp://host/app/key"</code> plays; <code>options: {listen: 1}</code> takes one publisher. FFmpeg reads the publisher's
             disconnect as <code>Input/output error</code>, not the end</td></tr>
         <tr><td>RTSP</td><td><code>"rtsp://host/path"</code>, <code>format: "rtsp"</code>, <code>options: {rtsp_transport: "tcp"}</code> - publishes (ANNOUNCE/RECORD)</td>
-            <td><code>"rtsp://host/path"</code> plays; <code>options: {listen_timeout: seconds}</code> takes one publisher (give it: FFmpeg's default -1 fails)</td></tr>
+            <td><code>"rtsp://host/path"</code> plays; <code>options: {listen_timeout: seconds}</code> takes one publisher (give it: FFmpeg's default -1 fails).
+            On macOS the publisher's disconnect can read as <code>Connection reset by peer</code>, not the end</td></tr>
         <tr><td>SRT, &hellip;</td><td colspan="2">when FFmpeg is built with them (libsrt): <code>"srt://host:port?mode=caller|listener"</code></td></tr>
     </tbody>
 </table>
-<p><b>Waiting</b>: opening, reading and writing wait for the peer on the pool, never on the script's thread. <code>timeout</code> (milliseconds)
+<p><b>Waiting</b>: opening, reading and writing wait for the peer on the pool, never on the script's thread. Each call that waits
+holds a thread of the pool, which has at least one per CPU core (<code>VODA_POOL_THREADS</code>) for such calls. More calls are queued:
+when senders hold every thread, the receivers they wait for do not start.
+<code>timeout</code> (milliseconds)
 bounds each wait - <code>input.read: no answer within the timeout of 1000 ms</code>. <code>close()</code> stops a call that waits -
 an open for a sender, a read, the first write of a listening output - with <code>closed while it waited</code>; releasing the object does too.
 A refused connection fails at once (<code>Connection refused</code>).</p>

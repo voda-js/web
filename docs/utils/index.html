@@ -72,7 +72,7 @@
 </table>
 
 <h2>sleep</h2>
-<p>Suspend the script's coroutine. Other scripts on the same thread keep running; the thread is not blocked. Durations are numbers; fractional values are allowed. Zero, negative and <code>NaN</code> durations return immediately. A stop request ends the sleep at once.</p>
+<p>Suspend the script's coroutine. Other scripts on the same thread keep running; the thread is not blocked. Durations are numbers; fractional values are allowed. Zero, negative and <code>NaN</code> durations return immediately. A stop request ends the sleep at once. In the default function of a <a href="../async/index.html#coro-runs"><code>coro</code></a> it pauses only that run.</p>
 <table>
     <thead><tr><th>API</th><th>Behavior</th></tr></thead>
     <tbody>

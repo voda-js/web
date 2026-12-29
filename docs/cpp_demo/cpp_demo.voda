@@ -40,6 +40,9 @@ check(demo.slow_add(2, 3) === 5, "slow_add");
 check(await demo.slow_addAsync(2, 3) === 5, "slow_addAsync");
 check(demo.boxed(42) === 42 && await demo.boxedAsync(41) === 41, "plugin-defined result");
 check(demo.counter_later() === 11, "counter_later");
+//  a call_queue keeps the order of the calls
+const digits = await Promise.all([1, 2, 3, 4, 5].map(n => demo.append_digitAsync(n)));
+check(digits.join() === "1,12,123,1234,12345", "append_digit");
 check(demo.sleep(10) === undefined, "sleep (voda::promise<void>)");
 check(demo.hello("voda") === "hello, voda", "hello (make_promise)");
 check(demo.file_size(script.options.path + "/cpp_demo.voda") > 0, "file_size (checks the folder limits)");

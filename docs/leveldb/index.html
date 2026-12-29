@@ -188,6 +188,10 @@ waits ends the wait at once; the LevelDB call that has started runs to its end, 
 open until it has. <code>new leveldb(path)</code> opens the database on the calling thread, because a
 constructor cannot wait; use <code>open()</code> to open it off the thread. The iterator's
 <code>seek</code>, <code>next</code> and <code>prev</code> move a cursor and run on the calling thread.</p>
+<p>The writes of one database object (<code>put</code>, <code>del</code>, <code>batch</code>, <code>open</code>, <code>close</code>) run in the order in which you make them, also when you do
+not await each one. Reads run at the same time as other calls: await a write before you read its value.
+Neighbouring writes with the same options that wait for their turn go to the disk together, so many calls with
+<code>{sync: true}</code> at once share one flush.</p>
 
 <h2>Examples</h2>
 <table>

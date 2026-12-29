@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; app</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap">
+<header>
+    <h1>app</h1>
+    <p class="spec">import {app} from <code>"voda:app"</code></p>
+    <p class="lead">
+        An app is a folder with <code>main.json</code> and <code>main.voda</code>. <code>voda pack</code> makes one
+        signed file of it, <code>&lt;name&gt;.vapp</code>, and voda runs it when you accept its signer and nobody
+        changed it.
+    </p>
+</header>
+
+<h2>Commands</h2>
+<table>
+    <thead><tr><th>Command</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>voda init [folder]</code></td><td>makes a new app: <code>main.json</code>, <code>main.voda</code>, <code>lib/</code>, <code>img/</code> and <code>tests/</code> with a first test. The name of the folder becomes the name of the app. Without a folder it uses the current one. It never changes a file that is there</td></tr>
+        <tr><td><code>voda &lt;folder&gt;</code></td><td>runs the app while you write it, with the same limits as later. voda packs the folder into its cache first, with a key that only this machine accepts</td></tr>
+        <tr><td><code>voda &lt;name&gt;.vapp</code></td><td>runs a packed app. <code>--json</code> gives the argument of its default function, as for a script</td></tr>
+        <tr><td><code>voda https://example.com/shop.vapp</code></td><td>downloads the app, checks it, asks you and runs it, see <a href="#address">from an address</a></td></tr>
+        <tr><td><code>voda &lt;name&gt;</code></td><td>runs an app again that ran from an address before, without asking the site for a new version</td></tr>
+        <tr><td><code>--allow-signers &lt;signers&gt;</code></td><td>runs only apps of these signers, separated by commas; without it those you accept, see <a href="#signers">keys and signers</a></td></tr>
+        <tr><td><code>--confine &lt;folder&gt;</code>, <code>--shared &lt;folder&gt;</code></td><td>the data folder, instead of the app's own one, and a folder it can only read</td></tr>
+        <tr><td><code>voda test &lt;folder&gt;</code></td><td>runs the <a href="#tests">tests</a> of the app</td></tr>
+        <tr><td><code>voda pack [folder]</code></td><td>writes <code>&lt;name&gt;.vapp</code> to the current folder and prints what is in it. The first time it also makes your key, see below</td></tr>
+        <tr><td><code>voda pack --tests [folder]</code></td><td>writes <code>&lt;name&gt;.test.vapp</code>, the app with its tests</td></tr>
+        <tr><td><code>--key &lt;file&gt;</code></td><td>signs with the keys of this file, for a build server or a separate review key</td></tr>
+    </tbody>
+</table>
+
+<h2 id="address">From an address</h2>
+<pre><code>voda https://example.com/shop.vapp
+
+shop 1.2.0 wants to run on this machine
+  address:     https://example.com/shop.vapp
+  signer:      a1ecaff5f855ff4b0c21d8c0b54a514b53bf6a3e1412b5e5f10dee352394be32
+  permissions: network
+The signature says who made it, not that somebody checked what it does.
+Run it? [y/N]</code></pre>
+<ul>
+    <li>Any web server can hold the file. The address must begin with <code>https:</code>; <code>http:</code> works only for <code>localhost</code>. voda follows up to 5 redirects.</li>
+    <li><b>One question.</b> Your answer is for this app of this signer. voda asks again when the app wants more permissions than before, when another signer has signed it, and when the stored file is damaged or gone.</li>
+    <li><b>The app stays on this machine,</b> in <code>~/.local/share/voda/installed</code>, and is checked at every start. At each start voda asks the server for a new version; with an <code>ETag</code> from the server the same file is not sent twice.</li>
+    <li><b>A new version</b> starts at once and finds the files of the old one. When the site is down or needs more than a minute, or when what it sends is damaged, older, signed by somebody else or not accepted, voda prints a warning and starts the stored version.</li>
+    <li><b>On a server</b> nobody can answer: <code>voda --allow-signers a1ec...be32 --yes https://...</code>. <code>--yes</code> works only for a signer that you accept, and then also for new permissions.</li>
+    <li>The app itself may open other apps of its signer, and of the signers that you accept.</li>
+</ul>
+
+<h2 id="versions">Older versions</h2>
+<p>An app does not start when a newer version of it has used its data folder: the old one may not understand the files, and somebody could bring back an error that was fixed. This holds for every way to start it, but not for <code>voda shop/</code>, and not when you choose the folder with <code>--confine</code> or <code>options.data</code>. The error names the file to delete when you want to go back.</p>
+
+<h2 id="limits">What an app can reach</h2>
+<p>An app always has <a href="../async/index.html#folder-limits">folder limits</a>, and its parts have the same limits.</p>
+<table>
+    <thead><tr><th>What</th><th>Rule</th></tr></thead>
+    <tbody>
+        <tr><td>code</td><td>only its own scripts. <code>import "./lib/cart.voda"</code> starts at the importing script; <code>"lib/cart.voda"</code>, <code>new task("lib/worker.voda")</code> and <code>new coro()</code> start at the folder of the app. <code>eval()</code> and <code>new Function()</code> throw: only signed text runs. <code>import.meta.url</code> is <code>vapp://shop/lib/cart.voda</code></td></tr>
+        <tr><td>its own files</td><td><code>script.app.get("img/logo.png")</code>; <code>script.app</code> is the object of <code>app.openAsync()</code>, <code>undefined</code> in a script that is no app</td></tr>
+        <tr><td>other files</td><td>one data folder, where relative names of <code>voda:fs</code> start: <code>~/.local/share/voda/apps/&lt;signer&gt;/&lt;name&gt;</code>, or below <code>$XDG_DATA_HOME</code>; on Windows in <code>%LOCALAPPDATA%\voda</code>. A new version of the app finds it again</td></tr>
+        <tr><td>network</td><td><code>"network": true</code> lets it connect and listen everywhere. Without it <code>voda:net:*</code> does not load</td></tr>
+        <tr><td>plugins</td><td>only those in <code>"plugins"</code>. They are native code without a signature, from <code>lib/</code> and <code>bin/</code> of voda</td></tr>
+        <tr><td>never</td><td>environment variables, child processes, your keys</td></tr>
+    </tbody>
+</table>
+
+<h2 id="coro">In a coro</h2>
+<pre><code>const shop = await app.openAsync("shop.vapp");
+using page = new coro(shop);
+const html = await page.runAsync({user: "ada"});</code></pre>
+<p>A <a href="../async/index.html#coro">coro</a> loads the app once and calls it often, on the thread of the calling script. The app has the same limits as in a task, and it cannot run text with the <code>Function</code> of an object it gets. But the two share objects: the app can call every function you give it, which then has the rights of your script, and change your objects and their prototypes. Use a <code>coro</code> for apps you trust, and a <code>task</code> for all others. Once a script has started an app in a coro, <code>Function</code> and <code>eval</code> cannot be callbacks in it, as in <code>promise.then(Function)</code>.</p>
+
+<h2 id="tests">Tests</h2>
+<p><code>voda test shop/</code> runs every <code>*.test.voda</code> of the folder with <a href="../test/index.html">voda:test</a>, each one as a task with the limits of the app and an empty data folder, which is deleted afterwards. <code>-t</code>, <code>--timeout</code> and <code>--json</code> work as for one file. The exit code is 1 when a test fails, or when the app has none. <code>voda pack --tests shop</code> puts the app and its tests into one signed file, and <code>voda test shop.test.vapp</code> runs it on another machine. It is signed as a test, so it never runs as the app.</p>
+
+<h2>What is packed</h2>
+<p>Every file of the folder and its subfolders, except:</p>
+<ul>
+    <li>hidden files and folders, such as <code>.env</code> and <code>.git</code></li>
+    <li><code>node_modules</code>, and <code>package.json</code> and <code>package-lock.json</code> next to <code>main.json</code></li>
+    <li>tests: <code>*.test.voda</code>, and the folder <code>tests</code> next to <code>main.json</code></li>
+    <li><code>*.vapp</code></li>
+</ul>
+<p class="note">Packing stops at a file with a private key in PEM form, at a link, and at a name that some system cannot write. An app has at most 64 MiB. Everybody who has the file can read what is in it: signed is not secret.</p>
+
+<h2>main.json</h2>
+<table>
+    <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+    <tbody>
+        <tr><td><code>name</code></td><td>required: small letters, digits and <code>-</code>, up to 64</td></tr>
+        <tr><td><code>version</code></td><td>required: three numbers, <code>"1.0.0"</code></td></tr>
+        <tr><td><code>main</code></td><td>the script that starts the app, default <code>"main.voda"</code></td></tr>
+        <tr><td><code>permissions</code></td><td><code>{"network": true, "plugins": ["sqlite"]}</code>: what the app needs. Another permission is an error</td></tr>
+        <tr><td><code>engines</code></td><td><code>{"voda": "&gt;=3.1"}</code>: the oldest voda that runs it</td></tr>
+        <tr><td><code>title</code>, <code>description</code>, <code>icons</code></td><td>for people. voda does not read them, nor any other field</td></tr>
+    </tbody>
+</table>
+
+<h2 id="signers">Keys and signers</h2>
+<p>A signature is made with two keys, ML-DSA-87, which also resists quantum computers, and Ed25519. Both must be right. The <strong>signer</strong> is named by a fingerprint of 64 hex digits, which <code>voda pack</code> prints.</p>
+<table>
+    <thead><tr><th>File</th><th>Content</th></tr></thead>
+    <tbody>
+        <tr><td><code>key.pem</code></td><td>your private keys. Only you can read the file. Keep a copy in a safe place: without it you cannot sign a new version of your apps</td></tr>
+        <tr><td><code>local.pem</code></td><td>the keys for apps that run from a folder on this machine. Do not sign apps for others with it</td></tr>
+        <tr><td><code>signers</code></td><td>whose apps you accept: one fingerprint in a line, <code>#</code> starts a comment line. Your own keys are added when they are made. To accept an app of somebody else, add its signer here</td></tr>
+    </tbody>
+</table>
+<p class="note">They are in <code>~/.config/voda</code>, or in <code>voda</code> below <code>$XDG_CONFIG_HOME</code>; on Windows in <code>%APPDATA%\voda</code>. A signature says who made the app, not that somebody checked what it does.</p>
+
+<h2>API</h2>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>app.init([folder])</code></td><td>what <code>voda init</code> does. Returns <code>{name, files}</code></td></tr>
+        <tr><td><code>app.packAsync([folder, options])</code></td><td>what <code>voda pack</code> does. <code>options</code>: <code>key</code>, <code>tests: true</code> and <code>out</code>, the file to write. Resolves <code>{name, version, permissions, file, size, signer, files, leftOut, key, newKey}</code></td></tr>
+        <tr><td><code>app.openAsync(file, [{signers}])</code></td><td>reads and checks a <code>.vapp</code> file and resolves the app. <code>signers</code> is an array of the accepted fingerprints; without it those of <code>script.options.allow_signers</code>, or in your file <code>signers</code>. It rejects when the signer is not accepted, or the file was changed</td></tr>
+        <tr><td><code>new task(shop, [{options}])</code></td><td>starts the app in a <code>task</code>, <code>thread</code> or <a href="#coro"><code>coro</code></a>; <code>runAsync(args)</code> calls its default function with <code>args</code>, and messages go through <code>parent</code>, as for every script. It needs no more than the script that starts it may do, else the call throws. Its data folder is its own, or <code>options.data</code>.</td></tr>
+        <tr><td><code>new task("lib/worker.voda", {options: {app: shop}})</code></td><td>starts another script of the app</td></tr>
+        <tr><td><code>options.allow_signers</code></td><td>an array: whose apps the task may open. It inherits the list of its parent, and only the main script can make it shorter</td></tr>
+        <tr><td><code>.info</code></td><td><code>main.json</code> as an object</td></tr>
+        <tr><td><code>.files</code>, <code>.signer</code></td><td>the names of the files, the fingerprint of the signer</td></tr>
+        <tr><td><code>.get(name)</code></td><td>a file as an <code>ArrayBuffer</code>, <code>undefined</code> when the app has none of this name. The name starts at the folder of the app: <code>"img/logo.png"</code></td></tr>
+    </tbody>
+</table>
+<p class="note">A script with folder limits can pack only with a <code>key</code> in its own folders; it cannot use yours.</p>
+
+<h2>File format</h2>
+<p>A <code>.vapp</code> file is a normal zip without compression, so <code>unzip -l</code> shows its content. The zip comment is 7331 bytes: the label <code>voda app 1</code> filled up with NULs to 16 bytes, the public keys (ML-DSA-87: 2592, Ed25519: 32) and the signatures (4627 and 64). ML-DSA-87 signs the SHA-512 of everything before the signatures, with the label as context string; Ed25519 signs the label, a NUL and that SHA-512. The fingerprint is the SHA-256 of both public keys. voda refuses a zip that another tool wrote or changed.</p>
+
+<h2>Examples</h2>
+<table>
+    <thead><tr><th>Script</th><th>Shows</th></tr></thead>
+    <tbody>
+        <tr><td><a href="app.voda.html">app.voda</a></td><td>makes an app, packs it, opens the file and runs it in a task</td></tr>
+    </tbody>
+</table>
+<footer>voda &mdash; app module documentation.</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

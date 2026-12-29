@@ -1,0 +1,29 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  coro - each run has a stack of its own. An h2c server answers the requests of a
+//  connection in runs of one handler. The handler has bare waiting calls only, and
+//  a slow request does not hold up the others.
+//
+//      voda examples/async/coro_runs.voda
+//
+import {task} from "voda:async";
+import {client, server} from "voda:net:h2c";
+import {stopwatch} from "voda:utils";
+
+const listener = new server();
+const port = listener.start(new task("coro_runs_connection.js"), 0, "127.0.0.1");
+
+const connection = await new client().connectAsync("127.0.0.1", port);
+const clock = new stopwatch();
+
+//  all at once on one connection
+await Promise.all(["/slow", "/a", "/b", "/broken"].map(async path => {
+    const response = await connection.requestAsync({path});
+    console.log(`${path}: ${response.status} after ${clock.ms.toFixed(0)} ms`);
+}));
+
+await connection.closeAsync();
+listener.close();

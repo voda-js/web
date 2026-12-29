@@ -230,6 +230,9 @@ waits ends the wait at once; the SQLite call that has started runs to its end.
 <code>new sqlite(path)</code> opens the database on the calling thread, because a constructor cannot
 wait; use <code>open()</code> to open it off the thread. The iterator's <code>seek</code>,
 <code>next</code> and <code>prev</code> move a cursor and run on the calling thread.</p>
+<p>The calls of one database object, and those of its prepared statements, run in the order in which you
+make them, also when you do not await each one. Constructors, iterators and snapshots do not wait for
+calls that are still queued.</p>
 <p class="note">Await every async call you need the result of. A Promise dropped without being awaited is still safe: when the script ends first its result is discarded, and the plugin stays loaded until the pool thread is done with it.</p>
 
 <h2>Examples</h2>

@@ -1,0 +1,15 @@
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  ping - asks the host three times for a number: sendAsync() waits for its answer
+//
+export default async function () {
+    let sum = 0;
+    for (let n = 1; n <= 3; ++n) {
+        const answer = await parent.sendAsync(n);
+        console.log(`ping: ${n} -> ${answer}`);
+        sum += answer;
+    }
+    return sum;
+}

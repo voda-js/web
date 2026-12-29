@@ -3,7 +3,7 @@
 //  (c) 2025 voda.dev, Sofia (BG)
 //  All rights reserved.
 //
-//  script - information about the running script and the runtime.
+//  script - information about the running script, the runtime and the machine.
 //
 //      voda examples/core_js/script.voda
 //
@@ -14,12 +14,20 @@ console.log(`build: ${script.is_debug ? "debug" : "release"}`);
 console.log(`os: ${script.os}`);
 console.log(`allocator: ${script.allocator}`);
 
+//  the machine and the environment
+console.log(`machine: ${script.hostname}, ${script.arch}, ${script.cpu_count} cores`);
+console.log(`process: ${script.pid}`);
+console.log(`home: ${script.env("HOME") ?? script.env("USERPROFILE") ?? "not set"}`);
+
+//  what the process has used, and what the engine of this script holds
+const {user_msecs, system_msecs, current_rss, peak_rss} = script.process_stats;
+console.log(`CPU time: ${user_msecs + system_msecs} ms, memory: ${current_rss >> 20} MB, at most ${peak_rss >> 20} MB`);
+console.log(`JS memory: ${script.script_stats.memory_used_size >> 10} KB in ${script.script_stats.obj_count} objects`);
+
 console.log(`revision: ${script.revision.revision}`);
 console.log(`branch: ${script.revision.branch}`);
 console.log(`built: ${script.revision.date} ${script.revision.time}`);
 console.log(`compiler: ${script.compilers.cpp} ${script.compilers.cpp_version}`);
-
-console.log(`running as a coroutine: ${script.coroutine}`);
 
 //  the compiler options this script was loaded with
 console.log(`options: ${JSON.stringify(script.options)}`);

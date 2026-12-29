@@ -87,7 +87,11 @@ export default async function (args) {
         const answering = [];
 
         for (let stream; (stream = await conn.acceptAsync()) !== null; ) {
-            answering.push(answer(conn, stream));
+            // A failed request must end too: its client would wait for the answer.
+            answering.push(answer(conn, stream).catch(ex =&gt; {
+                console.log("server:", ex.message);
+                stream.reset(0x102);    // H3_INTERNAL_ERROR
+            }));
             if (5 === conn.requests) {
                 // Enough: GOAWAY, then the connection closes once these are answered.
                 conn.shutdownAsync();

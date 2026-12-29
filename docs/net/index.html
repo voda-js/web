@@ -60,7 +60,7 @@ voda --json '{"host":"::1"}' ws.voda</code></pre>
         <tr><td><code>voda:net:http</code></td><td class="file"><a href="http.voda.html">http.voda</a></td>
             <td>Send two HTTP requests over one connection and return JSON.</td></tr>
         <tr><td><code>sendFile</code></td><td class="file"><a href="send_file.voda.html">send_file.voda</a></td>
-            <td>Serve files from a folder: content type by name, 404 for a missing file, HEAD, cached small files.</td></tr>
+            <td>Serve files from a folder: content type by name, 404 for a missing file and for a path that leaves the folder, HEAD, cached small files.</td></tr>
         <tr><td><code>voda:net:https</code></td><td class="file"><a href="https.voda.html">https.voda</a></td>
             <td>Serve JSON over TLS and make a one-shot HTTPS request.</td></tr>
         <tr><td><code>voda:net:ws</code></td><td class="file"><a href="ws.voda.html">ws.voda</a></td>
@@ -118,11 +118,11 @@ console.log(conn.peerCertificate.subject);                   // "CN=localhost"</
     <thead><tr><th>API</th><th>Behavior</th></tr></thead>
     <tbody>
         <tr><td><code>server.start(handler, port, host)</code></td><td>Bind and give every connection to <code>handler</code>, a function, task or thread; returns the bound port. See <a href="#start">Serving</a>.</td></tr>
-        <tr><td><code>server.listen(port, host)</code></td><td>Bind to a numeric address and return the bound port. Use port <code>0</code> for an available port. The default host is <code>0.0.0.0</code>.</td></tr>
-        <tr><td><code>server.accept()</code>, <code>await server.acceptAsync()</code></td><td>Wait for a connection, or in UDP for a peer's first datagram. A canceled accept can return <code>null</code>. <code>server.close()</code> stops listening.</td></tr>
-        <tr><td><code>client.connect(host, port)</code>, <code>await client.connectAsync(host, port)</code></td><td>Get a connection. All modules except UDP also accept a URL. Pass an IPv6 address as <code>"::1"</code> with a separate port, or put brackets around it in a URL: <code>http://[::1]:8080/</code>.</td></tr>
+        <tr><td><code>server.listen(port, host)</code></td><td>Bind to a numeric address and return the bound port. Use port <code>0</code> for an available port. A port outside 0..65535 throws. The default host is <code>0.0.0.0</code>.</td></tr>
+        <tr><td><code>server.accept()</code>, <code>await server.acceptAsync()</code></td><td>Wait for a connection, or in UDP for a peer's first datagram. A TCP-based server runs up to 256 TLS, WebSocket and HTTP/2 handshakes at once, so a silent client does not hold up the others; the first one that is done is accepted first. A canceled accept can return <code>null</code>. <code>server.close()</code> stops listening.</td></tr>
+        <tr><td><code>client.connect(host, port)</code>, <code>await client.connectAsync(host, port)</code></td><td>Get a connection. All modules except UDP also accept a URL. Pass an IPv6 address as <code>"::1"</code> with a separate port, or put brackets around it in a URL: <code>http://[::1]:8080/</code>. A <code>port</code> outside 0..65535 is an error.</td></tr>
         <tr><td><code>conn.close()</code>, <code>await conn.closeAsync()</code></td><td>Close the connection, with a shutdown handshake where the protocol supports it. <code>conn.abort()</code> closes immediately.</td></tr>
-        <tr><td><code>conn.noDelay</code>, <code>conn.keepAlive</code></td><td>TCP-based connections only (TCP, TLS, HTTP, HTTPS, WS, WSS). <code>noDelay</code> is <code>true</code> by default, so a small write goes out at once instead of waiting up to ~40 ms for the peer's delayed ACK. Set it to <code>false</code> to turn Nagle's algorithm back on for a stream of many tiny writes. <code>keepAlive</code> turns on TCP keep-alive probes and is <code>false</code> by default.</td></tr>
+        <tr><td><code>conn.noDelay</code>, <code>conn.keepAlive</code></td><td>TCP-based connections only (TCP, TLS, HTTP, HTTPS, WS, WSS). <code>noDelay</code> is <code>true</code> by default, so a small write goes out at once instead of waiting up to ~40 ms for the peer's delayed ACK. Set it to <code>false</code> to turn Nagle's algorithm back on for a stream of many tiny writes. <code>keepAlive</code> turns on TCP keep-alive probes: the peer's system answers them, not its program. It is <code>true</code> on the connections of a server, which end about a minute after a client has vanished without closing, and <code>false</code> on those of a client.</td></tr>
     </tbody>
 </table>
 <p>Connection timeouts are in milliseconds. Finish a read or write before starting
@@ -232,7 +232,9 @@ new server({maxConnections: 8}).start(new thread("./worker.voda"), 8082);</code>
     <li>Pass <code>maxConnections</code> to <code>new server({maxConnections: 1024})</code>
         to set the limit from accept until the handler ends. The default is 256,
         or 10000 for QUIC, HTTP/3 and WebTransport, where it also limits the live connections. At the
-        limit a TCP-based server stops accepting and new clients wait in the OS backlog; QUIC refuses them.</li>
+        limit a TCP-based server stops accepting and new clients wait in the OS backlog; QUIC refuses them.
+        A TCP, TLS, WS or WSS client that is connected but quiet keeps its place: set a
+        <code>timeout</code> if your clients have to talk.</li>
     <li><code>server.close()</code> stops accepting and closes connections still in their handshake. Handlers
         that run finish; the script ends once they have. <code>accept()</code> cannot be used on a started
         server.</li>
@@ -275,6 +277,9 @@ new server({maxConnections: 8}).start(new thread("./worker.voda"), 8082);</code>
         a <code>HEAD</code> stays a <code>HEAD</code>. A redirect to another scheme, host or port drops
         <code>Authorization</code>, <code>Proxy-Authorization</code>, <code>Cookie</code> and
         <code>Host</code>. A client skips interim (1xx) responses.
+        <code>request(url, options)</code> rejects when nothing moves for the <code>timeout</code> of
+        the client, 30000 ms unless you set it. <code>0</code> waits forever once it is connected;
+        connecting still ends after 30000 ms.
         The <code>timeout</code> of a server is 30000 ms unless you set it, so silent clients
         cannot hold all of <code>maxConnections</code>; <code>0</code> waits forever. When it passes
         before a request starts, <code>read()</code> returns <code>null</code>; within a request it rejects.
@@ -394,7 +399,7 @@ HTTP datagrams (RFC 9297) and request priorities (RFC 9218). ALPN is <code>"h3"<
     <tbody>
         <tr><td><code>timeout</code></td><td>both</td><td>Milliseconds a pending call (<code>accept()</code>, <code>readHead()</code>, <code>read()</code>, <code>write()</code> and the rest) waits without progress on the connection before it rejects with "timed out". The connection stays open. <code>0</code> (default) waits forever.</td></tr>
         <tr><td><code>bodyLimit</code></td><td>both</td><td>Largest body a request or response may have, default 64 MiB. Each stream can raise or lower it with <code>stream.bodyLimit</code> before reading the body. A negative value throws.</td></tr>
-        <tr><td><code>maxFieldSectionSize</code></td><td>both</td><td>Largest header block accepted, default 65536 bytes. The peer learns it from SETTINGS.</td></tr>
+        <tr><td><code>maxFieldSectionSize</code></td><td>both</td><td>Largest header block accepted, decoded, default 65536 bytes. The peer learns it from SETTINGS. A larger head fails its request with "Message too long".</td></tr>
         <tr><td><code>qpackTableCapacity</code>, <code>qpackBlockedStreams</code></td><td>both</td><td>QPACK dynamic table size the peer may use, default 4096 bytes, and how many streams may wait for it, default 100.</td></tr>
         <tr><td><code>extendedConnect</code></td><td>server</td><td>Announce extended CONNECT (RFC 9220) in SETTINGS. Default <code>false</code>.</td></tr>
     </tbody>
@@ -447,18 +452,28 @@ then the body, then optional trailers; read it the same way.</p>
         <tr><td><code>await write(data)</code>, <code>await end([data])</code></td><td>Body bytes. <code>end()</code> sends the last ones and finishes the message. Writing a body after a 204 or 304 status, a HEAD request's response or the trailers rejects.</td></tr>
         <tr><td><code>await writeTrailers(headers)</code></td><td>Send trailer fields and finish the message.</td></tr>
         <tr><td><code>await respond(status[, body[, headers]])</code></td><td>Server: a whole response in one call, the body as for <code>request()</code>. The <code>server</code> header is <code>voda</code> unless given.</td></tr>
-        <tr><td><code>await sendFile(path[, status[, headers]])</code></td><td>Server: a response whose body is a file, read in chunks. The content type comes from the file name unless given. Resolves with the bytes sent. With <a href="../async/index.html#folder-limits">folder limits</a> the file must be in <code>data</code> or <code>shared</code> of the script that calls. A missing file rejects before anything is sent, so you can still answer with an error status. On Linux a plain <code>http</code> connection sends the file with <code>sendfile(2)</code>: the kernel copies it to the socket, with no buffer and no copy through the script's process. Otherwise (<code>https</code>, HTTP/3, other systems) the file is read asynchronously (io_uring on Linux, IOCP on Windows) in 64&nbsp;KiB chunks, the next chunk while the last one is written; small chunks keep the buffers of many connections in the CPU cache. A directory rejects like a missing file. A response to <code>HEAD</code>, 204 or 304 carries the length and no bytes, and resolves with 0. When the script runs with <code>script.options.is_cached</code> (the <code>voda</code> app does), a file of up to 8&nbsp;KiB is kept in a process-wide cache after it is first sent (up to 1024 files, the least used replaced) and later sends of the same path, as written, come from memory: a change on disk shows only after <code>script.flush(true)</code>.</td></tr>
+        <tr><td><code>await sendFile(path[, status[, headers]])</code></td><td>Server: a response whose body is a file, read in chunks. The content type comes from the file name unless given. Resolves with the bytes sent. The path is opened as given: refuse a request path with a <code>..</code> segment, or use folder limits. With <a href="../async/index.html#folder-limits">folder limits</a> the file must be in <code>data</code> or <code>shared</code> of the script that calls. A missing file rejects before anything is sent, so you can still answer with an error status. On Linux a plain <code>http</code> connection sends the file with <code>sendfile(2)</code>: the kernel copies it to the socket, with no buffer and no copy through the script's process, and the other connections of the thread get their turn after every 2&nbsp;MiB. Otherwise (<code>https</code>, HTTP/3, other systems) the file is read asynchronously (io_uring on Linux, IOCP on Windows) in 64&nbsp;KiB chunks, the next chunk while the last one is written; small chunks keep the buffers of many connections in the CPU cache. A directory rejects like a missing file. A response to <code>HEAD</code>, 204 or 304 carries the length and no bytes, and resolves with 0. When the script runs with <code>script.options.is_cached</code> (the <code>voda</code> app does), a file of up to 8&nbsp;KiB is kept in a process-wide cache after it is first sent (up to 1024 files, the least used replaced) and later sends of the same path, as written, come from memory: a change on disk shows only after <code>script.flush(true)</code>.</td></tr>
         <tr><td><code>await sendDatagram(data)</code></td><td>An HTTP datagram tied to this request. It is not resent if lost. Waits for the peer's SETTINGS. Rejects with "not supported" if the peer does not take datagrams.</td></tr>
         <tr><td><code>urgency</code>, <code>incremental</code>, <code>setPriority(urgency[, incremental])</code></td><td>The request's priority: urgency 0 (highest) to 7, default 3, and whether its response may be interleaved with others. On a client, set it before <code>writeHead()</code> to send it as a <code>priority</code> field. On a server, it changes how the response is scheduled. An urgency outside 0..7 throws.</td></tr>
         <tr><td><code>reset([code])</code>, <code>stopSending([code])</code>, <code>abort()</code></td><td>Abandon sending, reading, or both, with an HTTP/3 error code. <code>abort()</code> uses H3_REQUEST_CANCELLED (<code>0x10c</code>), and the peer's reads reject with "the peer cancelled the request". <code>peerError</code> holds the code the peer used.</td></tr>
     </tbody>
 </table>
+<p>End every request, also when its handler fails: the client waits until the server answers or
+resets the stream. A stream that nothing holds any more is reset, but the variable of an
+<code>accept()</code> loop holds the last one until the next request comes:</p>
+<pre><code>for (let stream; (stream = await conn.acceptAsync()) !== null; ) {
+    answer(stream).catch(ex =&gt; {
+        console.error(ex.message);
+        stream.reset(0x102);        // H3_INTERNAL_ERROR; HTTP/2: 0x2
+    });
+}</code></pre>
 
 <h3>message and datagram</h3>
 <p>A <code>message</code> is the HTTP message object of <code>voda:net:http</code>, with
 <code>version</code> <code>"3.0"</code>: <code>status</code> or <code>method</code>/<code>path</code>,
 <code>headers</code>, <code>header(name)</code>, <code>body</code> (<code>ArrayBuffer</code>),
-<code>text</code>, <code>json</code> and <code>size</code>. A <code>datagram</code> has
+<code>text</code>, <code>json</code> and <code>size</code>. <code>json</code> throws for a body that is not JSON, and a
+<code>RangeError</code> for objects and arrays nested deeper than 1000 levels. A <code>datagram</code> has
 <code>streamId</code> (the request it belongs to), <code>data</code> (<code>ArrayBuffer</code>),
 <code>text</code> and <code>size</code>.</p>
 <p>A connection and its request streams stay in their script; for a task per connection use
@@ -485,7 +500,7 @@ bytes are on the socket.</p>
 <table>
     <thead><tr><th>Option</th><th>Side</th><th>Meaning</th></tr></thead>
     <tbody>
-        <tr><td><code>timeout</code></td><td>both</td><td>Milliseconds a pending call (<code>accept()</code>, <code>readHead()</code>, <code>read()</code>, <code>write()</code> and the rest) waits without progress on the connection before it rejects with "timed out". The connection stays open. It also limits the TCP connect and the TLS handshake. <code>0</code> (default) waits forever.</td></tr>
+        <tr><td><code>timeout</code></td><td>both</td><td>Milliseconds a pending call (<code>accept()</code>, <code>readHead()</code>, <code>read()</code>, <code>write()</code> and the rest) waits without progress on the connection before it rejects with "timed out". The connection stays open. It also limits the TCP connect and the TLS handshake. <code>0</code> (default) waits forever, but a server still closes a client that sends no request within 30 seconds; after its first request a client can stay quiet.</td></tr>
         <tr><td><code>bodyLimit</code></td><td>both</td><td>Largest body a request or response may have, default 64 MiB. Each stream can raise or lower it with <code>stream.bodyLimit</code> before reading the body. A negative value throws.</td></tr>
         <tr><td><code>maxHeaderListSize</code></td><td>both</td><td>Largest header block accepted, decoded, default 65536 bytes. The peer learns it from SETTINGS. A larger head fails its request with "Message too long".</td></tr>
         <tr><td><code>maxConcurrentStreams</code></td><td>both</td><td>Requests the peer may have open at once, default 100. A client's requests over the server's limit wait until earlier ones finish.</td></tr>
@@ -683,7 +698,9 @@ earlier ones. A channel does not connect again: when its connection is gone, cal
 <pre><code>listener.start(async conn =&gt; {
     const calls = new service(conn, {schema: types});
     for (let call; (call = await calls.acceptAsync()) !== null; ) {
-        answer(call).catch(ex =&gt; console.log(ex.message));     // many at once
+        answer(call)                                            // many at once
+            .catch(() =&gt; call.finishAsync(status.INTERNAL))     // a failed call must end too
+            .catch(() =&gt; {});                                   // it has ended already
     }
 }, 8443);
 

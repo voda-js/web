@@ -1,0 +1,38 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  app - make an app, pack it into one signed file, open the file and run it.
+//  It signs with your key, and makes one when you have none.
+//
+//      voda examples/app/app.voda
+//
+import {app} from "voda:app";
+import {task} from "voda:async";
+import {createDirectories, removeAll, tempDirectoryPath} from "voda:fs";
+
+const root = `${tempDirectoryPath()}/voda-example-app`;
+removeAll(root);
+createDirectories(`${root}/shop`);
+
+//  the same as "voda init shop"
+const made = app.init(`${root}/shop`);
+console.log(`${made.name}: ${made.files.join(", ")}`);
+
+//  the same as "voda pack shop"
+const packed = await app.packAsync(`${root}/shop`, {out: `${root}/shop.vapp`});
+console.log(`packed ${packed.files.length} files, ${packed.size} bytes, signed by ${packed.signer}`);
+
+//  opens only an app of an accepted signer that nobody changed
+const shop = await app.openAsync(packed.file, {signers: [packed.signer]});
+console.log(`${shop.info.name} ${shop.info.version}`);
+console.log(new TextDecoder().decode(shop.get("lib/greeting.voda")));
+
+//  the same as "voda shop.vapp"; without "data" it keeps its files in the folder of the user
+createDirectories(`${root}/data`);
+await new task(shop, {options: {data: `${root}/data`}}).runAsync({name: "Ada"});
+
+await app.openAsync(packed.file, {signers: []}).catch((error) => console.log(`refused: ${error.message}`));
+
+removeAll(root);

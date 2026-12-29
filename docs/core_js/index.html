@@ -36,8 +36,6 @@
         QuickJS with the voda module system. The examples show the engine itself
         and the always-present <code>script</code> global.
     </p>
-<!-- native-docs:begin -->
-<!-- native-docs:end -->
 </header>
 
 <h2>Language</h2>
@@ -86,7 +84,7 @@ library &mdash; see <code>docs/cpp_demo</code>.</p>
 <table>
     <thead><tr><th>Property</th><th>Value</th></tr></thead>
     <tbody>
-        <tr><td><code>import.meta.url</code></td><td>the <code>file://</code> URL of the file the module was loaded from: absolute, normalized, percent-encoded. For a <code>.plugin</code> module, the library file. A main script with no file (source passed to <code>voda_eval()</code> or <code>voda_create()</code> under a name that is not a file in its folder) gets its name instead</td></tr>
+        <tr><td><code>import.meta.url</code></td><td>the <code>file://</code> URL of the file the module was loaded from: absolute, normalized, percent-encoded. For a <code>.plugin</code> module, the library file. A main script with no file (source passed to <code>voda_eval()</code> under a name that is not a file in its folder) gets its name instead. In a signed <a href="../app/index.html">app</a>: <code>vapp://shop/lib/cart.voda</code></td></tr>
         <tr><td><code>import.meta.main</code></td><td><code>true</code> in the module a script starts with: the main script, and the file of each <code>task</code> instance. <code>false</code> in every imported module</td></tr>
     </tbody>
 </table>
@@ -114,7 +112,7 @@ cache have it too.</p>
         <tr><td><code>voda::string file_url(voda::path const&amp; file)</code></td><td>the <code>file://</code> URL of <code>file</code>, made absolute and percent-encoded</td></tr>
         <tr><td><code>bool set_import_meta(JSContext*, JSModuleDef*, std::string_view url, bool is_main) noexcept</code></td><td>sets <code>url</code> and <code>main</code> on any module; <code>false</code> with the exception pending in the context on failure</td></tr>
         <tr><td><code>std::optional&lt;voda::string&gt; import_meta_url(JSContext*, JSModuleDef*)</code></td><td>the module's <code>import.meta.url</code>; <code>nullopt</code> when it has none (built-in C++ modules). A binary plugin reads its library's location with it from its module init function or any code that holds its <code>JSModuleDef</code> (<code>plugin::get_module()</code>): the loader sets the URL before the module is initialized</td></tr>
-        <tr><td><code>options::file</code></td><td>the main script's file: its <code>import.meta.url</code>. <code>voda_eval()</code> and <code>voda_create()</code> set it to <code>path/name</code> when that file exists, and <code>task</code> to the started file. When it is empty, the url is <code>options::name</code></td></tr>
+        <tr><td><code>options::file</code></td><td>the main script's file: its <code>import.meta.url</code>. <code>voda_eval()</code> sets it to <code>path/name</code> when that file exists, and <code>task</code> to the started file. In a signed app it is the name in the app. When it is empty, the url is <code>options::name</code></td></tr>
     </tbody>
 </table>
 
@@ -146,6 +144,8 @@ auto const path = allowed_path(ctx, path, file_access::write);     // voda::path
 <p>They throw when the limits do not allow the name; without limits it comes back unchanged.
 <code>calling_options(ctx).limited</code> tells whether the calling script has limits, for a library that opens files by
 itself. Check before looking into a cache that scripts share.</p>
+<p>A signed <a href="../app/index.html">app</a> uses the network only when its <code>main.json</code> says so. A plugin that
+opens connections calls <code>check_network(ctx)</code> first, which throws when the calling script may not.</p>
 
 <h2>C++ calls that wait</h2>
 <p>
@@ -339,7 +339,8 @@ make them with factory functions (<code>ffmpeg.video_sample()</code>, <code>liby
 </table>
 <p>A codec object works the same in every script and task, whichever plugin made it. The JS object sets the
 codec's handler on its first call and collects what it gets: each call returns the outputs of its own input,
-also when scripts share the codec (their calls take turns). A codec fed by native code (another plugin) is
+also when scripts share the codec (their calls take turns). The calls of one codec or resampler run in the order in
+which they were made, also when a script does not await each one; <code>reset()</code> does not wait for calls that are still queued. A codec fed by native code (another plugin) is
 not fed from JS too. A call the implementation can not do (say <code>set_bitrate()</code> on an encoder that does
 not reconfigure) throws <code>Operation not supported</code>.</p>
 <p><b>Codec options</b> - the same object for every plugin's factory (<code>ffmpeg.video_encoder({...})</code>), and what
@@ -423,7 +424,8 @@ symbol keys, <code>key_value()</code> returns a key as a string or symbol, and
 <code>get_own_property()</code> reports <code>enumerable()</code>.</p>
 
 <h2>script global</h2>
-<p>The always-present <code>script</code> object describes the running script.</p>
+<p>The always-present <code>script</code> object describes the running script, its process and the machine.
+Nothing has to be imported.</p>
 <table>
     <thead><tr><th>Member</th><th>Value</th></tr></thead>
     <tbody>
@@ -431,12 +433,18 @@ symbol keys, <code>key_value()</code> returns a key as a string or symbol, and
         <tr><td><code>.revision</code>, <code>.compilers</code></td><td>build and compiler metadata</td></tr>
         <tr><td><code>.is_release</code>, <code>.is_debug</code></td><td>build type flags</td></tr>
         <tr><td><code>.os</code></td><td>the operating system the runtime was built for: <code>"windows"</code>, <code>"macos"</code>, <code>"ios"</code>, <code>"android"</code>, <code>"linux"</code>, <code>"freebsd"</code> or <code>"unknown"</code>; use it instead of inspecting paths</td></tr>
+        <tr><td><code>.arch</code></td><td>the CPU architecture the runtime was built for: <code>"x86_64"</code>, <code>"arm64"</code>, <code>"arm"</code>, <code>"riscv64"</code>, <code>"mips64"</code>, <code>"ppc64"</code> or <code>"unknown"</code></td></tr>
+        <tr><td><code>.hostname</code></td><td>the name of the machine in the network, on every system; do not read <code>/etc/hostname</code></td></tr>
+        <tr><td><code>.cpu_count</code></td><td>the number of CPU cores the process may use, at least 1. A <code>task</code> pool has this many threads by default, so a script does not need it to start tasks</td></tr>
+        <tr><td><code>.pid</code></td><td>the id of the process</td></tr>
+        <tr><td><code>.env(name)</code></td><td>the text of an environment variable, <code>undefined</code> when it is not set. Throws a <code>TypeError</code> when the name is not a string, and an <code>Error</code> in a script with <a href="../async/index.html#folder-limits">folder limits</a></td></tr>
+        <tr><td><code>.process_stats</code></td><td>what the whole process has used so far: <code>elapsed_msecs</code> since the runtime was loaded, CPU time as <code>user_msecs</code> and <code>system_msecs</code>, and physical memory in bytes as <code>current_rss</code> and <code>peak_rss</code>. A value the system does not tell is 0</td></tr>
+        <tr><td><code>.script_stats</code></td><td>what the engine of this script holds, also for its <code>coro</code>s: sizes in bytes (<code>malloc_size</code>, <code>malloc_limit</code>, <code>memory_used_size</code>, <code>atom_size</code>, <code>str_size</code>, <code>obj_size</code>, <code>prop_size</code>, <code>shape_size</code>, <code>js_func_size</code>, <code>js_func_code_size</code>, <code>js_func_pc2line_size</code>, <code>binary_object_size</code>) and counts (<code>malloc_count</code>, <code>memory_used_count</code>, <code>atom_count</code>, <code>str_count</code>, <code>obj_count</code>, <code>prop_count</code>, <code>shape_count</code>, <code>js_func_count</code>, <code>js_func_pc2line_count</code>, <code>c_func_count</code>, <code>array_count</code>, <code>fast_array_count</code>, <code>fast_array_elements</code>, <code>binary_object_count</code>). Each read walks all objects of the script: do not read it in a loop</td></tr>
         <tr><td><code>.allocator</code></td><td>the allocator of QuickJS and the voda containers: <code>"mimalloc"</code>, or <code>"system"</code> (the platform <code>malloc</code>) in a build configured with <code>-DVODA_BUILD_MIMALLOC=OFF</code></td></tr>
-        <tr><td><code>.options</code></td><td>options the script was started with: <code>name</code>, <code>path</code>, <code>file</code> (the script's file, empty when it has none), <code>libs</code>, <code>exec</code>, <code>data</code>, <code>shared</code>, <code>limited</code>, <code>allow_plugins</code>, <code>ban_plugins</code> (<code>shared</code> and the lists only when they are set; see <a href="../async/index.html#folder-limits">folder limits</a>), <code>is_cached</code>, <code>stackSize</code></td></tr>
-        <tr><td><code>.args</code>, <code>.instance</code>, <code>.stopping</code></td><td>task/spawn state; <code>args</code> is built on the first read and is the same value after it</td></tr>
-        <tr><td><code>.coroutine</code></td><td>true when running as a coroutine</td></tr>
+        <tr><td><code>.options</code></td><td>options the script was started with: <code>name</code>, <code>path</code>, <code>file</code> (the script's file, empty when it has none), <code>libs</code>, <code>exec</code>, <code>data</code>, <code>shared</code>, <code>limited</code>, <code>allow_plugins</code>, <code>ban_plugins</code>, <code>allow_signers</code> (<code>shared</code> and the lists only when they are set; see <a href="../async/index.html#folder-limits">folder limits</a>), <code>is_cached</code>, <code>stackSize</code></td></tr>
+        <tr><td><code>.app</code></td><td>the signed <a href="../app/index.html">app</a> the script runs from: <code>.get("img/logo.png")</code>, <code>.info</code>, <code>.files</code>, <code>.signer</code>. <code>undefined</code> in other scripts</td></tr>
         <tr><td><code>.leaks</code></td><td>process-wide counters: <code>runtimes</code>, <code>leaking</code>, <code>objects</code>, <code>functions</code> (counted only in Debug builds, for scripts run with <code>is_cached</code> false; otherwise only <code>runtimes</code> counts and the others stay 0), live pool <code>threads</code> (shared and dedicated), and the <code>dedicated</code> workers among them. Native helper threads such as io_uring's are not counted</td></tr>
-        <tr><td><code>.compile()</code>, <code>.flush()</code>, <code>.yield()</code>, <code>.post()</code></td><td>script utilities</td></tr>
+        <tr><td><code>.compile()</code>, <code>.flush()</code>, <code>.yield()</code></td><td>script utilities</td></tr>
     </tbody>
 </table>
 
@@ -449,7 +457,7 @@ symbol keys, <code>key_value()</code> returns a key as a string or symbol, and
         <tr><td><a href="greet.voda.html">greet.voda</a></td><td>helper module imported by <code>modules.voda</code></td></tr>
         <tr><td><a href="import_meta.voda.html">import_meta.voda</a></td><td><code>import.meta.url</code> and <code>import.meta.main</code>, and a module loading a file relative to itself</td></tr>
         <tr><td><a href="locate.voda.html">locate.voda</a></td><td>helper module imported by <code>import_meta.voda</code></td></tr>
-        <tr><td><a href="script.voda.html">script.voda</a></td><td>the <code>script</code> global: identity, build, options, leaks, yield</td></tr>
+        <tr><td><a href="script.voda.html">script.voda</a></td><td>the <code>script</code> global: identity, build, machine, environment, statistics, options, yield</td></tr>
     </tbody>
 </table>
 

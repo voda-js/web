@@ -79,6 +79,8 @@ public:
 //
 class cpp_demo final : public js_base<"cpp_demo", "minimal C++ plugin", 1> {
   int32_t counter_ = 0;
+  std::shared_ptr<int64_t> number_ = std::make_shared<int64_t>(0); //  only the calls of digits_ touch it
+  voda::call_queue digits_;
 
 public:
   /// Creates a default-initialized object.
@@ -140,6 +142,15 @@ public:
   /// @return The counter.
   voda::promise<int32_t> counter_later() const {
     return voda::blocking([counter = counter_] { return counter; });
+  }
+
+  /// Appends a digit to a number on a pool thread. Two voda::blocking() jobs may run at the same
+  /// time and in any order; the calls of a voda::call_queue run one after the other, in the order
+  /// they were made. Use one for an object whose calls change it.
+  /// @param digit The digit.
+  /// @return The number so far.
+  voda::promise<int64_t> append_digit(int32_t digit) const {
+    return digits_.run([number = number_, digit] { return *number = *number * 10 + digit; });
   }
 
   /// Waits on a pool thread. A voda::promise<void> resolves with undefined.
@@ -344,6 +355,7 @@ public:
         VODA_JS_WAITING("slow_add", &cpp_demo::slow_add),
         VODA_JS_WAITING("boxed", &cpp_demo::boxed),
         VODA_JS_WAITING("counter_later", &cpp_demo::counter_later),
+        VODA_JS_WAITING("append_digit", &cpp_demo::append_digit),
         VODA_JS_WAITING("sleep", &cpp_demo::sleep),
         VODA_JS_WAITING("hello", &cpp_demo::hello),
         VODA_JS_WAITING("file_size", &cpp_demo::file_size),

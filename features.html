@@ -5,11 +5,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>voda: core features</title>
-<meta name="description" content="Tasks, threads, messages, networking up to HTTP/3, Web Crypto, files, processes and embedding in the voda JavaScript runtime.">
+<meta name="description" content="Tasks, threads, messages, signed apps, networking up to HTTP/3, Web Crypto, files, processes and embedding in the voda JavaScript runtime.">
 <link rel="canonical" href="https://voda.dev/features.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="voda: core features">
-<meta property="og:description" content="Tasks, threads, messages, networking up to HTTP/3, Web Crypto, files, processes and embedding in the voda JavaScript runtime.">
+<meta property="og:description" content="Tasks, threads, messages, signed apps, networking up to HTTP/3, Web Crypto, files, processes and embedding in the voda JavaScript runtime.">
 <meta property="og:url" content="https://voda.dev/features.html">
 <meta property="og:image" content="https://voda.dev/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -43,6 +43,7 @@
   <li><a href="#language">Language and modules</a></li>
   <li><a href="#tasks">Tasks, threads and messages</a></li>
   <li><a href="#limits">Folder and plugin limits</a></li>
+  <li><a href="#apps">Apps</a></li>
   <li><a href="#sources">Sources and sinks</a></li>
   <li><a href="#processes">Child processes</a></li>
   <li><a href="#network">Networking</a></li>
@@ -102,6 +103,34 @@ await page.runAsync(conn, request);</code></pre></figure>
   <div><dt>Plugins</dt><dd><code>allow_plugins</code> lists the only ones a script may import, <code>ban_plugins</code> those it may not. Both work without folder limits too.</dd></div>
 </dl>
 <p class="spec">The limits protect trusted scripts from bad file names. They are not a sandbox for hostile code, and they do not limit memory, disk space, CPU or network.</p>
+</section>
+
+<section id="apps">
+<h2>Apps</h2>
+<p>An app is a folder with a <code>main.json</code> and a <code>main.voda</code>. voda packs it into one signed file, which runs on another machine without unpacking.</p>
+<figure class="code"><figcaption>terminal</figcaption><pre><code data-plain>voda init shop           # a new app, with a first test
+voda shop                # run it from its folder
+voda test shop           # run its tests
+voda pack shop           # shop.vapp, one signed file
+voda shop.vapp           # run that file
+
+voda https://example.com/shop.vapp      # or run it from an address</code></pre></figure>
+<dl class="rows">
+  <div><dt>Signed</dt><dd>Every file has two signatures, ML-DSA-87, which also resists quantum computers, and Ed25519. voda checks them at each start. A file that was changed, or whose signer you do not accept, does not run.</dd></div>
+  <div><dt>Limited</dt><dd>An app runs only its own scripts and has one folder for its files. It gets the network and plugins only when <code>main.json</code> asks for them, and never environment variables or child processes.</dd></div>
+  <div><dt>From an address</dt><dd>Any web server with HTTPS can hold the file. At the first run voda shows the signer and the permissions, and asks you once. It asks again when the app wants more or somebody else signed it.</dd></div>
+  <div><dt>Stored and updated</dt><dd>The app stays on your machine, and <code>voda shop</code> starts it by its name. A new version starts at once and finds the files of the old one. When the site is down, or sends something wrong or older, the stored version starts.</dd></div>
+  <div><dt>In your scripts</dt><dd><code>voda:app</code> makes, packs and opens apps. A <code>task</code>, <code>thread</code> or <code>coro</code> runs them, with arguments and messages as for any script.</dd></div>
+</dl>
+<figure class="code"><figcaption>host.voda</figcaption><pre><code>import {app} from "voda:app";
+import {task} from "voda:async";
+
+// rejects when somebody changed the file, or you do not accept its signer
+const shop = await app.openAsync("shop.vapp");
+console.log(shop.info.name, shop.info.version);
+
+await new task(shop).runAsync({name: "Ada"});</code></pre></figure>
+<p class="spec">A signature says who made an app, not that somebody checked what it does. Signed is not secret: everybody who has the file can read what is in it. More in the <a href="docs/app/">API of <code>voda:app</code></a>.</p>
 </section>
 
 <section id="sources">
@@ -242,7 +271,7 @@ console.log(bytes.byteLength, cbor.decode(bytes).ports);   // 23 [80, 443]</code
 
 <section id="tests">
 <h2>Tests</h2>
-<p><code>voda:test</code> is a test runner in the style of Jest and <code>bun:test</code>: <code>test()</code>, <code>describe()</code>, <code>expect()</code>, hooks, mocks and spies. A file named <code>*.test.voda</code> runs as tests.</p>
+<p><code>voda:test</code> is a test runner in the style of Jest and <code>bun:test</code>: <code>test()</code>, <code>describe()</code>, <code>expect()</code>, hooks, mocks and spies. A file named <code>*.test.voda</code> runs as tests, and <code>voda test shop</code> runs all tests of an <a href="#apps">app</a>.</p>
 <figure class="code"><figcaption>sum.test.voda</figcaption><pre><code>import {test, expect} from "voda:test";
 
 test("adds", () =&gt; {
@@ -257,14 +286,15 @@ test("adds", () =&gt; {
 
 <section id="command">
 <h2>The command line</h2>
-<p>The <code>voda</code> program runs one script. Arguments for the script are given as JSON.</p>
+<p>The <code>voda</code> program runs one script or one <a href="#apps">app</a>. Arguments for it are given as JSON.</p>
 <figure class="code"><figcaption>terminal</figcaption><pre><code data-plain>voda server.voda
 voda --json '{"name": "Ada"}' hello.voda
 voda --level debug --stack 1048576 server.voda
 voda test sum.test.voda
 voda --confine /srv/data --shared /srv/public server.voda
-voda --allow-plugins sqlite,media server.voda</code></pre></figure>
-<p><code>--confine</code> lets the script reach only one folder, see <a href="#limits">folder and plugin limits</a>.</p>
+voda --allow-plugins sqlite,media server.voda
+voda docs voda:fs</code></pre></figure>
+<p><code>--confine</code> lets the script reach only one folder, see <a href="#limits">folder and plugin limits</a>. <code>voda docs</code> prints a guide for coding agents, and the API of one module when you name it.</p>
 <p>Ctrl-C stops the script and everything it started: instances, child processes, timers and sockets.</p>
 </section>
 
@@ -289,8 +319,8 @@ int main(void)
     opts.event = on_event;
     return voda_eval("console.log('hello')", &amp;opts) ? 0 : 1;
 }</code></pre></figure>
-<p><code>voda_eval()</code> returns when the script and everything it started have ended. To talk to a running script, make it with <code>voda_create()</code> and run it with <code>voda_run()</code>: the host sends messages to <code>parent.onmessage</code> with <code>voda_post()</code>, or <code>voda_send()</code> for an answer, and answers the script's own requests.</p>
-<p>A script of a host program reaches no files until the host names a <code>data</code> or <code>shared</code> folder in the options, or sets <code>unlimited</code>.</p>
+<p><code>voda_eval()</code> returns when the script and everything it started have ended. To talk to a script while it runs, make it an <a href="#apps">app</a>, open the <code>.vapp</code> file with <code>voda_create()</code> and run it with <code>voda_run()</code>: the host sends messages to <code>parent.onmessage</code> with <code>voda_post()</code>, or <code>voda_send()</code> for an answer, and answers the script's own requests.</p>
+<p>A script of <code>voda_eval()</code> reaches no files until the host names a <code>data</code> or <code>shared</code> folder in the options, or sets <code>unlimited</code>. An app always has limits and a data folder of its own, and <code>allow_signers</code> lists whose apps the host runs.</p>
 </section>
 
 <section id="built-on">

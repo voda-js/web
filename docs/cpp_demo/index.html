@@ -38,8 +38,6 @@
         (<code>lib/voda.lib</code> on Windows),
         with a small CMake project.
     </p>
-<!-- native-docs:begin -->
-<!-- native-docs:end -->
 </header>
 
 <section class="card">
@@ -53,6 +51,7 @@
         <li>a JavaScript callback (<code>js_function</code>) with a <code>value</code> argument and result, plus <code>str_view</code> and <code>typed_array_view&lt;uint8_t&gt;</code> on the script thread</li>
         <li>calls that wait: a function returning <code>voda::promise&lt;T&gt;</code>, bound with <code>VODA_JS_WAITING(name, fn)</code> under two names &mdash; <code>name()</code> suspends only the calling script and returns the value (throws the error), <code>nameAsync()</code> returns a Promise; both are the one native call</li>
         <li>the two ways to make the promise: <code>voda::blocking(fn)</code> runs a blocking call on one of voda's pool threads (what it throws fails the call), <code>voda::make_promise&lt;T&gt;()</code> gives a resolver a callback API settles from any thread &mdash; the plugin starts no threads of its own</li>
+        <li>calls that must keep their order: <code>voda::blocking()</code> jobs may run at the same time and in any order; the calls of one <code>voda::call_queue</code>, <code>queue.run(fn)</code>, run one after the other in the order they were made, and take one pool thread however many wait</li>
         <li>free and member functions, <code>void</code> results, a promise settled before it is returned, and the ways a call fails: the job throws, the function throws before the promise exists, the resolver is dropped unsettled</li>
         <li>a plugin-defined result, <code>boxed_int32</code>, converted on the script thread by the plugin's own <code>arg_t&lt;boxed_int32&gt;::set</code></li>
         <li>every <code>arg_t&lt;T&gt;</code> a promise can carry, each in three shapes (<code>blocking_X</code>, <code>ready_X</code>, <code>reject_X</code>), each in both forms &mdash; see the table below</li>
@@ -190,12 +189,15 @@ async: ok</code></pre>
 <section class="card">
     <h2>Host program</h2>
     <p><code>cpp_demo_host</code> embeds voda through the C API instead of extending it. It runs
-        two scripts, each on a thread of its own: <code>ping</code> asks the host three times with
+        two signed <a href="../app/index.html">apps</a>, each on a thread of its own: <code>ping</code> asks the host three times with
         <code>parent.sendAsync(n)</code>, the host forwards each question to <code>pong</code> with
         <code>voda_send()</code> and answers <code>ping</code> with <code>voda_reply_send()</code>.
         When <code>ping</code> finishes, the host calls <code>voda_close()</code> on
         <code>pong</code>, which ends it. See the <a href="../voda_js/index.html#c-api">C API reference</a>.</p>
-    <pre><code>docs/cpp_demo/build/cpp_demo_host</code></pre>
+    <pre><code>cd docs/cpp_demo
+voda pack ping          # ping.vapp, signed with your key
+voda pack pong
+build/cpp_demo_host</code></pre>
     <p>Expected output:</p>
     <pre><code>ping: 1 -&gt; 2
 ping: 2 -&gt; 4
@@ -210,7 +212,8 @@ ping: 12</code></pre>
         <tbody>
             <tr><td class="file"><code>CMakeLists.txt</code></td><td>finds the SDK headers and library, builds a <code>MODULE</code> library with the <code>.plugin</code> suffix</td></tr>
             <tr><td class="file"><code>plugin.cpp</code></td><td>the payload class, its JS entries, and the plugin ABI</td></tr>
-            <tr><td class="file"><code>host.cpp</code></td><td><code>cpp_demo_host</code>: a program that runs two scripts through the C API (<code>voda_js.h</code>), each on its own thread, and passes the questions of one to the other</td></tr>
+            <tr><td class="file"><code>host.cpp</code></td><td><code>cpp_demo_host</code>: a program that runs two apps through the C API (<code>voda_js.h</code>), each on its own thread, and passes the questions of one to the other</td></tr>
+            <tr><td class="file"><code>ping/</code>, <code>pong/</code></td><td>the folders of the two apps</td></tr>
             <tr><td class="file"><a href="cpp_demo.voda.html">cpp_demo.voda</a></td><td>imports <code>cpp_demo.plugin</code> and exercises properties, callbacks, views, both waiting forms, failure handling and Web IDL</td></tr>
         </tbody>
     </table>
@@ -229,6 +232,7 @@ ping: 12</code></pre>
             <tr><td class="file"><code>_info_</code></td><td>property</td><td>the class identity and its entries, as JSON</td></tr>
             <tr><td class="file"><code>slow_add(a, b)</code></td><td>waits</td><td>static, <code>voda::blocking()</code>: <code>a + b</code> from a pool thread</td></tr>
             <tr><td class="file"><code>counter_later()</code></td><td>waits</td><td>const member: a copy of <code>counter</code> taken at the call &mdash; the job never touches <code>this</code></td></tr>
+            <tr><td class="file"><code>append_digit(d)</code></td><td>waits</td><td>member, <code>voda::call_queue</code>: appends a digit to a number and returns it; the calls run in the order they were made</td></tr>
             <tr><td class="file"><code>sleep(ms)</code></td><td>waits</td><td><code>voda::promise&lt;void&gt;</code>: <code>undefined</code> after <code>ms</code></td></tr>
             <tr><td class="file"><code>file_size(name)</code></td><td>waits</td><td>the size of a file; the parameter <code>file_name&lt;file_access::read&gt;</code> checks the name against the folder limits of the calling script</td></tr>
             <tr><td class="file"><code>hello(name)</code></td><td>waits</td><td><code>voda::make_promise()</code>, resolved before it is returned: <code>"hello, " + name</code></td></tr>

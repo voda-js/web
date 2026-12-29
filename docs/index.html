@@ -56,6 +56,28 @@
 </section>
 
 <section class="card">
+    <h2>For coding agents</h2>
+    <p>
+        <a href="voda.md">voda.md</a> is this documentation in one Markdown file, for Claude Code, opencode
+        and other agents that write code: how voda works, recipes, best practices and the API of everything
+        in this build. <code>voda docs</code> prints it. Put this into the <code>AGENTS.md</code> or
+        <code>CLAUDE.md</code> of your project, so that an agent reads it every time:
+    </p>
+    <pre><code>This project runs on voda, not on Node. Before you write or change a script:
+- run `voda docs` and read all of it: how voda works, what not to write by hand, design, recipes
+- run `voda docs &lt;module&gt;` for every module the script uses, such as `voda docs voda:fs`
+- run `voda docs &lt;word&gt;` before you write a helper: voda may have it</code></pre>
+    <table>
+        <thead><tr><th>Command</th><th>Prints</th></tr></thead>
+        <tbody>
+            <tr><td><code>voda docs</code></td><td>the guide, without the API</td></tr>
+            <tr><td><code>voda docs &lt;module&gt;</code></td><td>the API of a module, library or plugin: <code>voda:fs</code>, <code>fs</code>, <code>sqlite.plugin</code>. <code>voda:net:http</code> is in <code>net</code></td></tr>
+            <tr><td><code>voda docs &lt;text&gt;</code></td><td>every line that contains the text, with the name of its section. The exit code is 1 when there is none</td></tr>
+        </tbody>
+    </table>
+</section>
+
+<section class="card">
     <h2>SDK example</h2>
     <p class="spec">cmake + <code>include/</code> + <code>lib/libvoda.so</code> &mdash; no source tree needed</p>
     <p>
@@ -132,6 +154,23 @@
 </section>
 
 <section class="card">
+    <h2>app</h2>
+    <p class="spec">import {app} from <code>"voda:app"</code> &mdash; init, packAsync, openAsync</p>
+    <p>
+        Apps: <code>voda init shop</code> makes one, <code>voda shop</code> runs it,
+        <code>voda pack shop</code> packs it into one signed file, <code>shop.vapp</code>, that runs without unpacking, also from an address: <code>voda https://example.com/shop.vapp</code>.
+    </p>
+    <p class="docs-link"><a href="app/index.html">app API documentation &rarr;</a></p>
+    <table>
+        <thead><tr><th>Example</th><th>Shows</th></tr></thead>
+        <tbody>
+            <tr><td class="file"><a href="app/app.voda.html">app.voda</a></td>
+                <td>makes an app, packs it, opens the file and runs it in a task</td></tr>
+        </tbody>
+    </table>
+</section>
+
+<section class="card">
     <h2>async</h2>
     <p class="spec">import &hellip; from <code>"voda:async"</code> &mdash; process, task, source, sink, timer</p>
     <p>
@@ -152,6 +191,12 @@
                 <td>a script inside the calling one: an HTTP server with a page that is loaded once, messages, errors, <code>close()</code></td></tr>
             <tr><td class="file"><a href="async/coro_page.js.html">coro_page.js</a></td>
                 <td>helper: the page, run by <code>coro.voda</code></td></tr>
+            <tr><td class="file"><a href="async/coro_runs.voda.html">coro_runs.voda</a></td>
+                <td>an h2c server that answers each request in a run of its own, with bare waiting calls</td></tr>
+            <tr><td class="file"><a href="async/coro_runs_connection.js.html">coro_runs_connection.js</a></td>
+                <td>helper: one connection of the server, a task</td></tr>
+            <tr><td class="file"><a href="async/coro_runs_handler.js.html">coro_runs_handler.js</a></td>
+                <td>helper: answers one request, run by <code>coro_runs_connection.js</code></td></tr>
             <tr><td class="file"><a href="async/limits.voda.html">limits.voda</a></td>
                 <td>folder limits: one page for many users, each with a data folder of its own, a shared folder and no plugins</td></tr>
             <tr><td class="file"><a href="async/limits_page.js.html">limits_page.js</a></td>
@@ -308,7 +353,7 @@
             <tr><td class="file"><a href="core_js/greet.voda.html">greet.voda</a></td>
                 <td>helper module imported by <code>modules.voda</code></td></tr>
             <tr><td class="file"><a href="core_js/script.voda.html">script.voda</a></td>
-                <td>the <code>script</code> global: identity, build, options, leaks, yield</td></tr>
+                <td>the <code>script</code> global: identity, build, machine, environment, statistics, options, yield</td></tr>
         </tbody>
     </table>
 </section>
