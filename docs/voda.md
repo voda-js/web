@@ -1,4 +1,4 @@
-# voda 3.0.3 - guide for coding agents
+# voda 3.0.4 - guide for coding agents
 
 voda runs JavaScript files as coroutines on a native C++ runtime. This file tells a coding agent how the
 system works, what the API is and how to use it. The voda build generates it from the documentation of the
