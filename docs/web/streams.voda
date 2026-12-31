@@ -1,0 +1,46 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  Streams: a source that works only as fast as its reader, a pipe with a transform, a signal that
+//  ends it.
+//
+
+//  pull() is called when somebody wants a chunk
+function numbers(count) {
+    let next = 0;
+    return new ReadableStream({
+        pull(controller) {
+            if (next < count) controller.enqueue(++next);
+            else controller.close();
+        },
+        cancel(reason) { console.log("source stopped at", next, "-", reason); },
+    });
+}
+
+for await (const n of numbers(3)) console.log(n);           // 1, 2, 3
+
+const squares = new TransformStream({
+    transform(n, controller) { if (n % 2) controller.enqueue(n * n); },
+    flush(controller) { controller.enqueue("end"); },
+});
+await numbers(5).pipeThrough(squares).pipeTo(new WritableStream({
+    async write(chunk) { console.log("write", chunk); },    // write 1, write 9, write 25, write end
+    close() { console.log("closed"); },                     // closed
+}));
+
+const lines = await Array.fromAsync(ReadableStream.from(["a", "b"]).pipeThrough(new TransformStream({
+    transform(line, controller) { controller.enqueue(`${line}\n`); },
+})));
+console.log(lines);                                         // ["a\n", "b\n"]
+
+const controller = new AbortController();
+const slow = new WritableStream({
+    write(n) { if (n === 3) controller.abort("enough"); },
+});
+try {
+    await numbers(1000).pipeTo(slow, {signal: controller.signal});  // source stopped at 4 - enough
+} catch (reason) {
+    console.log("pipe:", reason);                           // pipe: enough
+}

@@ -21,16 +21,22 @@ script runs as it is; read the closest one before you write new code.
 
 - voda is not Node: there is no `require`, `process`, `Buffer`, `module`, npm or `node_modules`, and no `node:`
   modules except `node:timers` and `node:timers/promises`.
-- It is no browser either: there is no `fetch`, `WebSocket`, `AbortController`, `EventTarget`, `ReadableStream`,
-  `Blob`, `performance`, `DOMException`, `Intl` or `WebAssembly`.
+- It is no browser either: there is no `WebSocket`, `Worker`, `Intl` or
+  `WebAssembly`.
 - Every script is an ES module of plain JavaScript, with top-level `await`. TypeScript and JSX do not load.
-- The globals are the language itself and `console`, `script`, `parent`, `crypto`, `URL`, `URLSearchParams`,
-  `TextEncoder`, `TextDecoder`, `structuredClone`, `queueMicrotask`, `atob`, `btoa` and the timers. Everything else
-  is imported.
+- The globals are the language itself and `console`, `script`, `parent`, `crypto`, `URL`, `URLSearchParams`, `URLPattern`,
+  `TextEncoder`, `TextDecoder`, `DOMException`, `structuredClone`, `queueMicrotask`, `atob`, `btoa`, the timers, `fetch`, `Headers`,
+  `Request`, `Response`, `FormData`, `EventTarget`,
+  `Event`, `CustomEvent`, `ErrorEvent`, `MessageEvent`, `PromiseRejectionEvent`, `AbortController`, `AbortSignal`,
+  `MessageChannel`, `MessagePort`, `ReadableStream`, `WritableStream`, `TransformStream` with their readers, writers,
+  controllers and queuing strategies, `TextEncoderStream`, `TextDecoderStream`, `Blob`,
+  `File`, `CompressionStream`, `DecompressionStream`, `performance`, `navigator`, `reportError`
+  and `self`.
+  Everything else is imported.
 
 | Instead of | Use |
 |---|---|
-| `fetch(url)` | `new client().requestAsync(url)` from `"voda:net:https"` or `"voda:net:http"` |
+| `axios`, `node:http` as a client | the global `fetch(url)`, with `AbortSignal.timeout(ms)` for a time limit |
 | `http.createServer()` | `new server().start(handler, port, host)` from `"voda:net:http"` |
 | `fs.readFileSync(name, "utf8")` | `new file(name).read()` from `"voda:fs"`, then `new TextDecoder().decode(bytes)` |
 | `child_process` | `process` from `"voda:async"` |
@@ -39,7 +45,6 @@ script runs as it is; read the closest one before you write new code.
 | `process.env.NAME` | `script.env("NAME")` |
 | `os.hostname()`, `os.cpus().length`, `process.platform`, `process.arch`, `process.pid`, `process.memoryUsage()` | `script.hostname`, `script.cpu_count`, `script.os`, `script.arch`, `script.pid`, `script.process_stats` |
 | `process.exit(code)` | return the exit code from the default function |
-| `performance.now()` | `stopwatch` from `"voda:utils"` |
 | `jest`, `bun:test` | `"voda:test"` |
 
 ## Do not write what voda has
@@ -55,6 +60,8 @@ These are often written by hand. Use what is there: it is shorter, tested, and m
 | `clearInterval(t)` or `t.stop()` in a `finally` | `using t = setInterval(...)`, `using t = new task(...)` |
 | a worker pool, a limit of parallel jobs | `new task(file, {concurrency: 4})` |
 | request ids to match messages with replies | `sendAsync()`: what `onmessage` returns is the reply |
+| a class that keeps a list of listeners | `extends EventTarget` |
+| a flag or callback that cancels work | `AbortController` and its `signal`, `AbortSignal.timeout(ms)` |
 | an event bus between scripts | `source` and `sink` from `"voda:async"` |
 | a buffer that splits a stream into lines | `readLine()`, `readUntil()` of a connection; a `process` gives `onmessage` whole lines |
 | a race against a timer around a network call or a child process | the `timeout` option of the client, server or `process` |
@@ -387,7 +394,7 @@ The sections `cpp_demo`, `core_js` and `voda_js` describe both.
 
 - **core_js** (library — the JavaScript engine and module loader): QuickJS with the voda module system. The examples show the engine itself and the always-present `script` global.
 - **voda_js** (library — the runtime: scripts, coroutines and the pool): The runtime that loads scripts and runs them as coroutines. It also exposes the `script` global described in the core_js library. Script spawning lives in `voda:async`.
-- **global** (always-loaded globals): The `console` global, Node.js-compatible timers, URL, text encoding, and Base64 APIs.
+- **global** (always-loaded globals): The `console` global, Node.js-compatible timers, URL, URLPattern, text encoding, and Base64 APIs.
 - **utils** (import … from `"voda:utils"`): Loaded on first import. It provides the `logger` and `stopwatch` classes and the cooperative `sleep` functions.
 - **async** (import … from `"voda:async"`): Child processes with line-oriented output, scripts on shared or dedicated workers that talk to their parent with messages, scripts that run inside the calling one, named in-process sources and sinks, and a precise timer.
 - **crypto** (`globalThis.crypto` · `import {certificate, jwt, ssl} from "voda:crypto"`): Web Crypto, X.509 certificates, JSON Web Tokens and verified TLS contexts backed by BoringSSL. The global `crypto` is available at startup; `voda:crypto` loads on first import.
@@ -396,6 +403,7 @@ The sections `cpp_demo`, `core_js` and `voda_js` describe both.
 - **net** (import {client, server} from `"voda:net:<protocol>"`): Open a client connection or listen for peers. Choose a byte stream, datagrams, HTTP, WebSocket, HTTP/2, QUIC, HTTP/3 or WebTransport.
 - **test** (import … from `"voda:test"`): The built-in test runner, in the style of `bun:test` and Jest: register tests with `test()` and `describe()`, check values with `expect()`. The module is written in JS and compiled at its first import.
 - **app** (import {app} from `"voda:app"`): An app is a folder with `main.json` and `main.voda`. `voda pack` makes one signed file of it, `<name>.vapp`, and voda runs it when you accept its signer and nobody changed it.
+- **web** (always-loaded globals): The Web Platform APIs of ECMA-429 (WinterTC): events, abort signals, streams, `fetch()` with its classes, `Blob` and `File`, compression, message channels, the error events of the global scope, `performance` and `navigator`.
 - **media** (plugin — import … from `"media.plugin"`): Audio capture and playback with [miniaudio](https://miniaud.io/), plus image files, audio and video frames and [libyuv](https://chromium.googlesource.com/libyuv/libyuv/) pixel operations. One library, `lib/media.plugin`, with miniaudio, libyuv, libjpeg-turbo, libspng and libwebp linked into it; libvoda itself has no media code, so scripts that do not import it do not load it.
 - **FFmpeg** (plugin — import … from `"FFmpeg.plugin"` — built with `VODA_BUILD_FFMPEG_PLUGIN` (on by default)): FFmpeg 9, loaded at run time. The plugin links no FFmpeg library: it loads the FFmpeg that is installed, and offers only what that build has.
 - **llama-cpp** (plugin — import … from `"llama-cpp.plugin"` — built with `VODA_BUILD_LLAMA_PLUGIN` (on by default)): Language models in GGUF files with llama.cpp, loaded at run time. Prompts take text, images, audio and video; the samples of the other plugins can be used as they are.
@@ -551,8 +559,9 @@ The reader owns its operation through completion. Carry native data across threa
 - A `value` owns one reference on its context's thread. `create()` duplicates a borrowed argument, `attach()` adopts an owned reference, and `release()` transfers it to the engine or caller. A default-constructed `value` owns nothing. Destroy context-owned values before freeing the context.
 - `get()`, `get_property()`, `prototype()`, `stringify()`, `call()` and `call_constructor()` return owned values. Check `is_exception()` before converting the result. Use `get_checked<T>()` to translate a throwing property read into a C++ error at a binding boundary. `array_status()` distinguishes a thrown proxy trap (negative) from a false result (zero). `set<T>()` and `define()` return a negative result with a JS exception pending on failure. `define()` takes ownership of its `value` argument.
 - `property_names` owns the enumeration table and its atoms. Its `entries()` view is valid while the table lives. Use `key()` to turn an atom into a JS string, `key_value()` into a string or symbol, `get_own_property()` to inspect an owned descriptor without calling its getter, and `has_own_property()` for a presence check. A descriptor's status is positive for present, zero for missing, or negative with a JS exception pending.
-- `try_nonshared_buffer_bytes(value)` borrows a read-only byte span from an ArrayBuffer or a typed-array view, including the view's offset and length. It returns `std::nullopt` for shared, detached or invalid memory. Consume the span before calling into JavaScript again, while the value is alive.
-- `structured_clone(ctx, value[, options])` returns an owned graph copy, or a value with a pending exception: cycles, shared references, the structured-clone built-ins and voda objects by reference (a new JS object for the same `object_ptr`). `options.transfer` lists `ArrayBuffer`s to detach and voda objects to take (`take_object`) once the clone succeeded; a writable buffer or sample clones only so, a connection never. Unsupported values raise a JS `Error` named `DataCloneError`. Check `is_exception()` before publishing the result.
+- `try_nonshared_buffer_bytes(value)` borrows a read-only byte span from an ArrayBuffer, a typed array or a DataView, including the view's offset and length. It returns `std::nullopt` for shared, detached or invalid memory. Consume the span before calling into JavaScript again, while the value is alive.
+- `structured_clone(ctx, value[, options])` returns an owned graph copy, or a value with a pending exception: cycles, shared references, the structured-clone built-ins and voda objects by reference (a new JS object for the same `object_ptr`). `options.transfer` lists `ArrayBuffer`s to detach and voda objects to take (`take_object`) once the clone succeeded; a writable buffer or sample clones only so, a connection never. Unsupported values raise a `DOMException` named `DataCloneError`. Check `is_exception()` before publishing the result.
+- `throw_dom_exception(ctx, name, message)` (`dom_exception.h`) raises a `DOMException`, `make_dom_exception()` makes one to reject a promise with, and `read_dom_exception(ctx, value)` returns its name and message, or `std::nullopt` for any other value.
 - `voda::payload` (`<voda/payload.hpp>`, no QuickJS) is a structured value that belongs to no script — the form of task args and messages. The nodes are one flat vector, the strings one pool; voda objects and bytes are shared, never copied, and never change once in a payload, so a payload may be read on many threads at once. Read it with `root()` and its `item`s (`type()`, `size()`, `operator[](key)`, `at(i)`, `key(i)`, `value(i)`, `boolean()`, `integer()`, `number()`, `text()`, `date()`, `object<I>()`, `bytes()`, `buffer()`, `element_type()`, `error_code()`; a missing key or index is undefined, never a throw; `index()` tells shared and cyclic nodes apart). Make one with `payload::record({{"conn", conn}, {"port", 8080}})`, `payload{var}`, `payload::from_json()`, or node by node with `payload::builder` (`add_*()`, `begin()` / `end()`, `add_ref()` for a node seen before; a broken rule throws `std::system_error` and leaves the builder as it was). `to_json()` is for the C API and logs.
 - `pack(ctx, value[, pack_objects::move | lend[, transfer]])` returns a payload, or `std::nullopt` with the exception pending: a `DataCloneError` for a function, symbol, promise, proxy, `SharedArrayBuffer`, writable voda buffer or sample, BigInt outside 64 bits or a very sparse array; a getter's own error stays itself. Voda objects move (a connection's owner changes) only when the whole value packed. `unpack(ctx, payload)` returns the JS value or a pending exception; moved in, the bytes it holds alone become ArrayBuffers without a copy. `arg_t<payload>` lets a bound function take or return one; its `get()` throws `DataCloneError: …` as a `std::system_error`.
 - `transfer` is undefined or an iterable of ArrayBuffers and voda objects the sender gives up, read from a call's options with `transfer_option(ctx, options, who)` (undefined without options, a pending `TypeError` when they are not an object). Once the value packed, the ArrayBuffers are detached and the voda objects taken out of their JS objects with `take_object(ctx, value)` — a writable buffer or sample may be sent only this way. Only with `pack_objects::move`; a failed pack changes nothing.
@@ -789,7 +798,7 @@ On Linux, use the `clang-asan` (AddressSanitizer/UBSan) and `clang-tsan` (Thread
 
 always-loaded globals
 
-The `console` global, Node.js-compatible timers, URL, text encoding, and Base64 APIs.
+The `console` global, Node.js-compatible timers, URL, URLPattern, text encoding, and Base64 APIs.
 
 ## console
 
@@ -800,10 +809,13 @@ The `console` global, Node.js-compatible timers, URL, text encoding, and Base64 
 | `log("%s %d %j %%", ...)` | printf placeholders: string, integer, JSON, literal percent |
 | `assert(condition, message)` | prints only when the condition is false |
 | `count(label)`, `countReset(label)` | per-label counter |
-| `group(label)`, `groupEnd()` | indented groups |
+| `group(label)`, `groupCollapsed(label)`, `groupEnd()` | indented groups; the first two do the same |
 | `table(value)` | tabular output |
-| `time(label)`, `timeEnd(label)` | measure a block |
+| `time(label)`, `timeLog(label)`, `timeEnd(label)` | measure a block; `timeLog()` prints the time so far |
+| `profile`, `profileEnd`, `timeStamp` | do nothing |
 | `dir(value)` | inspect a value |
+
+A method never throws. It works without its object too, as in `const {log} = console` or `promise.catch(console.error)`, and a script can replace it.
 
 ## timers
 
@@ -839,17 +851,30 @@ Interval requests (`next()`, `return([value])`, and `throw(reason)`) run in call
 |---|---|
 | `queueMicrotask(callback)` | Run `callback` as a promise job: after the current code, in FIFO order with `Promise` reactions and `post()`. No arguments are passed, `this` is `undefined`, and the return value is ignored. Returns `undefined`; a non-function throws `TypeError`. |
 
-A callback that throws is an uncaught exception: the script fails with it and the jobs queued behind it do not run. Timers and I/O run after the microtask queue is empty.
+A callback that throws is an uncaught exception: the script fails with it and the jobs queued behind it do not run, unless a handler of the global `error` event cancels it. Timers and I/O run after the microtask queue is empty.
 
 ## structuredClone
 
 | API | Behavior |
 |---|---|
-| `structuredClone(value[, options])` | Deep copy of `value`. Cycles and repeated references keep their identity; own enumerable string-keyed properties are copied as data properties. Supports primitives, plain objects and arrays (holes preserved), `Date`, `RegExp`, `Map`, `Set`, `Error` (name, message and stack), boxed primitives, `ArrayBuffer` (including resizable), typed arrays and `DataView`. |
+| `structuredClone(value[, options])` | Deep copy of `value`. Cycles and repeated references keep their identity; own enumerable string-keyed properties are copied as data properties. Supports primitives, plain objects and arrays (holes preserved), `Date`, `RegExp`, `Map`, `Set`, `Error` and `DOMException` (name, message and stack), boxed primitives, `ArrayBuffer` (including resizable), typed arrays and `DataView`. |
 | voda objects | Buffers, packets and samples (`media.plugin` and other plugins) are kept by reference: the clone is a new object for the same native object, one per native object however many JS objects hold it. A writable one throws unless it is in `options.transfer`. A connection (`voda:net`) has one owner and always throws, transferred or not; send it to a task instead. |
 | `options.transfer` | An iterable of `ArrayBuffer`s and voda objects to transfer instead of copy, applied only after the clone succeeds: each buffer is detached, and each voda object is taken out of its JS object, whose members then throw a `TypeError`. What is listed but not in the value is given up all the same. A failed clone leaves everything listed as it was. |
 
-Functions, symbols, promises, weak collections, proxies, `SharedArrayBuffer` and native handles are not serializable and throw an `Error` named `DataCloneError`. The runtime does not provide `DOMException`. A graph nested deeper than 1000 objects is rejected with the same error. `options` must be an object or `null`; `options.transfer` must be iterable; an object listed twice, or one that is neither an `ArrayBuffer` nor a voda object, throws a `DataCloneError`.
+Functions, symbols, promises, weak collections, proxies, `SharedArrayBuffer` and native handles are not serializable and throw a `DOMException` named `DataCloneError`. A graph nested deeper than 1000 objects is rejected with the same error. `options` must be an object or `null`; `options.transfer` must be iterable; an object listed twice, or one that is neither an `ArrayBuffer` nor a voda object, throws a `DataCloneError`.
+
+## DOMException
+
+The error of the web standards: `atob`, `btoa`, `structuredClone`, messages of tasks and Web Crypto throw it. Its `name` says what went wrong. It is an `Error`, with a `stack`.
+
+| API | Behavior |
+|---|---|
+| `new DOMException([message[, name]])` | Both are converted to strings. `message` is `""` and `name` is `"Error"` when missing. |
+| `name`, `message` | Read-only strings. |
+| `code` | The number that an old name has, such as 20 for `"AbortError"`; 0 for all others. Compare `name` in new code. |
+| `DOMException.ABORT_ERR` and the other 24 constants | These numbers, on the class and on its instances. |
+
+`structuredClone()` and messages copy it as a `DOMException`; it cannot be transferred. The `AbortError` of `node:timers/promises` is an `Error` with a `code`, as in Node.js.
 
 ## Web Crypto
 
@@ -864,7 +889,7 @@ Functions, symbols, promises, weak collections, proxies, `SharedArrayBuffer` and
 | `atob(data)` | Decode standard Base64 to a string with one code unit (0–255) per byte. Ignores ASCII space, tab, LF, FF, and CR, and accepts correctly formed input with omitted padding. |
 | `btoa(data)` | Encode each string code unit as one byte and return padded standard Base64. The input must fit in Latin-1. |
 
-Both functions convert the first argument to a string; omitting it or supplying a `Symbol` throws a `TypeError`. Malformed Base64 (including the URL-safe alphabet) and characters outside Latin-1 in `btoa` throw an `Error` named `InvalidCharacterError`. The runtime does not provide `DOMException`.
+Both functions convert the first argument to a string; omitting it or supplying a `Symbol` throws a `TypeError`. Malformed Base64 (including the URL-safe alphabet) and characters outside Latin-1 in `btoa` throw a `DOMException` named `InvalidCharacterError`.
 
 ## URL and URLSearchParams
 
@@ -880,7 +905,7 @@ Both constructors are available on `globalThis` without imports.
 | `search`, `hash` | Read or assign the query and fragment. A leading `?` or `#` is optional on assignment. Assign `""` to remove the component; a bare delimiter can be present in `href` while the getter returns `""`. |
 | `searchParams` | Read-only, same `URLSearchParams` object on every access. Changing `search` or `href` refreshes its contents; mutating it updates the URL query. |
 
-URL parsing and relative resolution follow Boost.URL's RFC 3986 rules. As browsers do, the parser percent-encodes what the userinfo, path, query and fragment cannot hold as written — spaces, quotes, `<` `>`, non-ASCII text as UTF-8 — in the input and the base: `new URL("./a b.voda", base)` works. It also encodes `| [ ] \ ^ { }` and a second `#`, which browsers keep, and a bare `%` as `%25`; an escape such as `%20` stays. Use ASCII (or already converted Punycode) hostnames. The parser does not perform browser-specific recovery for backslashes, alternate IPv4 numbers, or Windows file paths. Component serialization can normalize percent escapes differently from browsers. There is no object URL registry.
+Parsing follows the [URL Standard](https://url.spec.whatwg.org/), as in browsers: what a part cannot hold is percent-encoded (`new URL("./a b.voda", base)` works), an escape and a bare `%` stay, the hosts of `http`, `https`, `ws`, `wss`, `ftp` and `file` become ASCII (`café.example` is `xn--caf-dma.example`), `\` is a `/` in them, and `http://0x7f.1/` is `http://127.0.0.1/`. `import` and the clients of `voda:net` read URLs with the same parser, so a host that you checked is the host they connect to. There are no `blob:` URLs of objects.
 
 | URLSearchParams API | Behavior |
 |---|---|
@@ -897,16 +922,38 @@ Missing required arguments, a receiver that is not a `URL` or `URLSearchParams`,
 
 Both classes are native and follow Web IDL: `URL.length` is 1, `URLSearchParams.length` is 0, calling either without `new` throws, both can be subclassed with `extends`, and `Object.prototype.toString()` reports `[object URL]` and `[object URLSearchParams]`. `URL.parse()` always returns a plain `URL`. A URL and its `searchParams` keep each other alive and are collected together.
 
+## URLPattern
+
+Matches URLs, for example to find the route of a request. A pattern has eight parts: `protocol`, `username`, `password`, `hostname`, `port`, `pathname`, `search` and `hash`. A part that you leave out matches everything.
+
+| Text in a part | Matches |
+|---|---|
+| `/books/:id` | One piece up to the next `/` (in a `hostname` up to the next `.`), as the group `id`. |
+| `*` | Everything, as a group with a number: `0`, `1`, … |
+| `:page(\d+)`, `(\d+)` | A regular expression, with the flag `v`. |
+| `{/old}?`, `:id?`, `:path+`, `:path*` | Optional, one or more, any number. Braces make a group without a name. |
+
+| API | Behavior |
+|---|---|
+| `new URLPattern({pathname, hostname, …, baseURL}[, options])` | A pattern from its parts. |
+| `new URLPattern(text[, baseURL][, options])` | A pattern from a whole URL. A relative one needs `baseURL`. |
+| `options.ignoreCase` | `true` matches `/A` with `/a`. |
+| `test(input[, baseURL])` | `true` if the input matches. The input is a URL, or an object with parts. A text that is not a URL does not match. |
+| `exec(input[, baseURL])` | `null`, or an object with `inputs` and, for every part, `{input, groups}`. A group that was left out is `undefined`. The groups are text of a URL: decode them with `decodeURIComponent()`. |
+| `protocol` … `hash`, `hasRegExpGroups` | The parts of the pattern, and if one has a regular expression. |
+
+A pattern that is not valid, and an object with a second `baseURL`, throw a `TypeError`. A pattern is compiled once, so keep it. A regular expression from somebody else can take very long, as with `RegExp`.
+
 ## TextEncoder and TextDecoder
 
-Both UTF-8 constructors are available on `globalThis` without imports.
+Both are available on `globalThis` without imports. The encoder writes UTF-8. The decoder reads UTF-8, UTF-16 and windows-1252. `TextEncoderStream` and `TextDecoderStream` do the same in a pipe.
 
 | API | Behavior |
 |---|---|
 | `new TextEncoder()`, `encoder.encoding` | Create a UTF-8 encoder; the read-only encoding is `"utf-8"`. |
 | `encoder.encode([input])` | Convert the input to a string and return UTF-8 bytes in a new `Uint8Array`. Missing or `undefined` input is the empty string. Lone surrogates encode as `U+FFFD`. |
 | `encoder.encodeInto(input, destination)` | Write complete characters into a writable `Uint8Array`. Returns `{read, written}` in UTF-16 code units read and bytes written. A detached or out-of-bounds destination has no capacity. A non-`Uint8Array` or immutable destination throws `TypeError`. |
-| `new TextDecoder([label[, options]])` | Accepts `utf-8` (default), `utf8`, `unicode-1-1-utf-8`, `unicode11utf8`, `unicode20utf8`, and `x-unicode20utf8`, ignoring ASCII case and surrounding ASCII whitespace. Other labels, including legacy encodings, throw `RangeError`. |
+| `new TextDecoder([label[, options]])` | Accepts the labels of the Encoding Standard for `utf-8` (default), `utf-16le` (also `utf-16`), `utf-16be` and `windows-1252` (also `latin1`, `ascii` and `iso-8859-1`), ignoring ASCII case and surrounding ASCII whitespace. The other legacy encodings throw `RangeError`. |
 | `decoder.encoding`, `decoder.fatal`, `decoder.ignoreBOM` | Read-only encoding and options. `fatal: true` throws `TypeError` on malformed data instead of replacing it with `U+FFFD`. `ignoreBOM: true` returns the initial BOM as text rather than stripping it. Both flags default to `false`. |
 | `decoder.decode([input[, options]])` | Read an `ArrayBuffer`, `SharedArrayBuffer`, typed array, or `DataView`. Missing, `undefined`, detached, and out-of-bounds input supply no bytes. Other input types throw `TypeError`. Use `{stream: true}` to retain an incomplete character across calls; call `decode()` to flush and reset. |
 
@@ -921,8 +968,10 @@ String arguments follow JavaScript string coercion. Decoder options must be obje
 | [microtask.voda](global/microtask.voda) | microtask ordering with promises and timers |
 | [structured_clone.voda](global/structured_clone.voda) | graph copy, built-ins, buffer transfer and errors |
 | [structured_clone_objects.voda](global/structured_clone_objects.voda) | voda objects by reference, transferred, and the connection refusal |
+| [dom_exception.voda](global/dom_exception.voda) | tell errors apart by name, and raise one |
 | [base64.voda](global/base64.voda) | encode bytes and decode a Base64 string |
 | [url.voda](global/url.voda) | relative resolution and live query parameter edits |
+| [url_pattern.voda](global/url_pattern.voda) | the routes of a server with `URLPattern` |
 | [text_encoding.voda](global/text_encoding.voda) | UTF-8 encoding into a buffer and decoding a stream |
 
 
@@ -942,7 +991,7 @@ An spdlog-backed logger. Each instance carries its own level and pattern.
 | `.level` | threshold; compare with `log.levels.info` |
 | `.levels` | `trace=0`, `debug=1`, `info=2`, `warn=3`, `err=4`, `critical=5`, `off=6` |
 | `trace`, `debug`, `info`, `warn`, `error`, `critical` | level methods; arguments are joined with spaces |
-| `log`, `dbg`, `warning`, `err`, `fail`, `panic` | aliases for the level methods |
+| `log`, `dbg`, `warning`, `err`, `fail`, `fatal`, `panic` | aliases for the level methods |
 | `.pattern` | spdlog pattern string |
 | `.flush()` | flush the sinks |
 
@@ -998,13 +1047,13 @@ Child processes with line-oriented output, scripts on shared or dedicated worker
 
 | API | Behavior |
 |---|---|
-| `new process(file[, args[, options]])` | prepare a child process |
+| `new process(file[, args[, options]])` | prepare a child process. A NUL character in the file, an argument, `cwd` or `env`, or an `=` in the name of a variable, is an error |
 | `options.cwd`, `options.env` | working directory and environment |
 | `options.input` | initial stdin data |
 | `options.stdin` | `"close"` or `"pipe"` |
 | `options.lines` | `true` (the default) delivers complete lines, without their line ends; `false` delivers chunks as they come |
 | `options.timeout` | kill the child after this many milliseconds |
-| `onmessage(text, stream)` | output; `stream` is `"stdout"` or `"stderr"` |
+| `onmessage(text, stream)` | output; `stream` is `"stdout"` or `"stderr"`. A child that writes faster than the script takes it waits: at most about 1 MiB is kept |
 | `oninput(output)` | new stdout text. Return a string or buffer to write, `null` to close stdin, or `undefined` for no reply. |
 | `onerror(error)` | process error |
 | `onexit(code, signal)` | child exited |
@@ -1020,7 +1069,9 @@ Both streams deliver UTF-8 text. With `lines:false`, chunk boundaries are unspec
 
 `wait()` suspends only the calling script. If its parent task requests a stop during that wait, the runtime terminates and reaps the subprocess and the instance rejects with `Script stopped`.
 
-A call to `wait()` from the process's own callback or a property getter during startup throws, because the child cannot be waited on reentrantly. A throwing argument or environment value also rejects process construction, before starting a child. A child that cannot start calls `onerror` and rejects every `waitAsync()` with the error. `waitAsync()` rejects and `wait()` throws with the original JS value if a running child's callback fails.
+Several coroutines can `wait()` for the same process; each gets the exit code.
+
+A call to `wait()` from the process's own callback, while one of its callbacks is suspended, or from a property getter during startup throws, because the child cannot be waited on reentrantly. A throwing argument or environment value also rejects process construction, before starting a child. A child that cannot start calls `onerror` and rejects every `waitAsync()` with the error. `waitAsync()` rejects and `wait()` throws with the original JS value if a running child's callback fails.
 
 ## task and thread
 
@@ -1034,7 +1085,7 @@ Each run is an *instance*: it has its own runtime, globals, modules and coroutin
 | `new thread(file[, {options}])` | prepare a script for dedicated workers. `concurrency` is an error; each run starts without queuing. See worker lifetime |
 | `start([args[, {transfer}]])` | start an instance; returns its `instance` object at once. `args` are sent as a message (see What a message carries); args that cannot be sent throw a `DataCloneError` and nothing starts |
 | `runAsync([args[, {transfer}]])` | `start()` then `waitAsync()`: a Promise of the instance's result |
-| `onmessage = (message, from) => reply` | an instance's `parent.post()` or `parent.sendAsync()`; `from` is its `instance` object. What it returns (a promise is awaited) is the reply to a send, what it throws rejects that send. Messages wait until it is set |
+| `onmessage = (message, from) => reply` | an instance's `parent.post()` or `parent.sendAsync()`; `from` is its `instance` object. What it returns (a promise is awaited) is the reply to a send, what it throws rejects that send. Up to 1024 messages wait until it is set; then `parent.post()` and `parent.sendAsync()` throw `queue full` |
 | `stop()` / `stopAsync()` | stop every running and queued instance; returns once they have ended and are freed. `stop()` suspends only this script |
 | `[Symbol.dispose]` / `[Symbol.asyncDispose]` | `stop()` / `stopAsync()`: `using t = new task(f)` stops its instances at the end of the block |
 | `instances` | the running and queued `instance` objects |
@@ -1107,7 +1158,7 @@ Children inherit both lists. Only the main script can change them for its childr
 
 | API | Behavior |
 |---|---|
-| `post(message[, {transfer}])` | to the instance's `parent.onmessage`, in order; does not wait |
+| `post(message[, {transfer}])` | to the instance's `parent.onmessage`, in order; does not wait. It throws `queue full` while 1024 messages wait because the instance has no `parent.onmessage` |
 | `sendAsync(message[, {transfer}])` | the same; a Promise of the reply — what `parent.onmessage` returns — rejected with what it throws, or when the instance ends before it replied |
 | `waitAsync()` | a Promise of the instance's result (below), rejected with its error; it can be awaited again after the end |
 | `stop()` / `stopAsync()` | interrupt its JS at once, also in an endless loop (uncatchable: `finally` blocks do not run), and return once it has ended; its `waitAsync()` rejects with `"stopped"`. Stopping an ended instance does nothing |
@@ -1128,7 +1179,7 @@ export default async function (args) {        // start()'s args
 
 | Global | Behavior |
 |---|---|
-| `parent.post(message[, {transfer}])` | to the task's `onmessage`; does not wait |
+| `parent.post(message[, {transfer}])` | to the task's `onmessage`; does not wait. It throws `queue full` while 1024 messages wait because the task has no `onmessage` |
 | `parent.sendAsync(message[, {transfer}])` | the same; a Promise of the reply of the task's `onmessage`, rejected with what it throws or when it has none |
 | `parent.onmessage = (message) => reply` | the instance's `post()` and `sendAsync()`. While it is a function the instance keeps listening until its parent calls `close()`; set it to `null` to stop listening |
 | `parent` | the message link to the script that started this instance. In a main script it is the host program when the script was started with `voda_create()` (see the C API), and `null` otherwise (`voda_eval()`, a script on the `voda` command line; there an app has a `parent` that takes no messages). A server's handler instance (`server.start(taskOrThread)`) reaches its launcher's `onmessage` without an instance object as the second argument |
@@ -1332,7 +1383,12 @@ Messages are events: each one wakes the script it is for and runs its `onmessage
 | [thread.voda](async/thread.voda) | simultaneous dedicated instances, a subsequent run on an idle worker, and uncached startup options |
 | [worker.js](async/worker.js) | helper: one task instance, run by `task.voda` |
 | [coro.voda](async/coro.voda) | a script inside the calling one: an HTTP server with a page that is loaded once, messages, errors, `close()` |
+| [coro_page.js](async/coro_page.js) | helper: the page, run by `coro.voda` |
 | [coro_runs.voda](async/coro_runs.voda) | an h2c server that answers each request in a run of its own, with bare waiting calls |
+| [coro_runs_connection.js](async/coro_runs_connection.js) | helper: one connection of the server, a task |
+| [coro_runs_handler.js](async/coro_runs_handler.js) | helper: answers one request, run by `coro_runs_connection.js` |
+| [limits.voda](async/limits.voda) | folder limits: one page for many users, each with a data folder of its own, a shared folder and no plugins |
+| [limits_page.js](async/limits_page.js) | helper: the page, run by `limits.voda` |
 | [messages.voda](async/messages.voda) | messages both ways: `post()`, `sendAsync()`, replies, rejections, `parent.onmessage`, asking back, `close()` |
 | [calculator.js](async/calculator.js) | helper: a listening task instance, run by `messages.voda` |
 | [connections.voda](async/connections.voda) | a pool task per connection with `server.start(task)`; each instance asks the server for its settings by message |
@@ -1409,7 +1465,7 @@ Named curves are `P-256`, `P-384` and `P-521`. Hash parameters use SHA-1 or the 
 
 - `TypeError` for incorrect argument types or missing fields; `TypeMismatchError` for a non-integer view passed to `getRandomValues`; `QuotaExceededError` above its byte quota.
 - `SyntaxError` for forbidden or empty secret/private key usages; `DataError` for invalid key material or incompatible JWK metadata; `NotSupportedError` for unsupported algorithms, curves, operations, or key formats.
-- `InvalidAccessError` for key algorithm, usage, type, or extractability mismatches, and `getPublicKey` of a key that is not private; `OperationError` for invalid cryptographic parameters (a `context` over 255 bytes, an ML-KEM ciphertext of the wrong size), failed operations, or resource limits. A mismatched signature resolves to `false`. Voda reports DOM exception names on plain `Error` objects.
+- `InvalidAccessError` for key algorithm, usage, type, or extractability mismatches, and `getPublicKey` of a key that is not private; `OperationError` for invalid cryptographic parameters (a `context` over 255 bytes, an ML-KEM ciphertext of the wrong size), failed operations, or resource limits. A mismatched signature resolves to `false`. All of them except `TypeError` are `DOMException` objects with this `name`.
 - At most 64 pending operations and 128 MiB of input snapshots process-wide; at most 64 MiB per buffer, 1 MiB per secret key, 16 KiB for DER imports, and 8,192 bits per RSA modulus. RSA generation starts at 512 bits with a public exponent of at most 32 significant bits. PBKDF2 is limited to 1 MiB of output and ten million HMAC rounds per operation.
 - Keys are local to a script runtime. `structuredClone` rejects them and task messages do not carry live keys. Use explicit export/import for extractable keys, or put the key in a certificate, which other scripts share.
 
@@ -1474,11 +1530,11 @@ new server({cert: dev});                        // the key comes with it
 
 | API | Behavior |
 |---|---|
-| `c.verify([{ca, hostname, time, purpose}])` `await c.verifyAsync(...)` | Build and check the chain from `c` through its `chain` to a trust anchor. `ca` is a certificate, PEM text or bytes (every certificate in it) or an array of these; omitted, the system trust store (on Linux `SSL_CERT_FILE` / `SSL_CERT_DIR`). `hostname` is a DNS name or an IP checked against `altNames`; `time` a `Date` or milliseconds (default now); `purpose` `"server"` or `"client"`. Returns `{valid, code, error, chain}`: a failed check is a result — `valid: false`, the OpenSSL `code` and its text in `error` (`"certificate has expired"`, `"Hostname mismatch"`, `"unable to get local issuer certificate"` ...) — and `chain` holds the certificates checked, leaf first. Bad options throw. The work runs off the script's thread. |
+| `c.verify([{ca, hostname, time, purpose}])` `await c.verifyAsync(...)` | Build and check the chain from `c` through its `chain` to a trust anchor. `ca` is a certificate, PEM text or bytes (every certificate in it) or an array of these; omitted, the system trust store (on Linux `SSL_CERT_FILE` / `SSL_CERT_DIR`). `hostname` is a DNS name or an IP checked against `altNames`, and an empty one is an error; `time` a `Date` or milliseconds (default now); `purpose` `"server"` or `"client"`. Returns `{valid, code, error, chain}`: a failed check is a result — `valid: false`, the OpenSSL `code` and its text in `error` (`"certificate has expired"`, `"Hostname mismatch"`, `"unable to get local issuer certificate"` ...) — and `chain` holds the certificates checked, leaf first. Bad options throw. The work runs off the script's thread. |
 | `c.toPEM([{privateKey}])` | The leaf and its chain as PEM text; with `privateKey: true` the key too (PKCS#8). |
 | `c.toDER()` | The leaf's DER in an `ArrayBuffer`. |
 | `c.toPKCS12([{password}])` | Leaf, chain and key as PKCS#12 in an `ArrayBuffer`; needs the key. |
-| `c.save(path[, {privateKey}])` `await c.saveAsync(...)` | Write `toPEM()` to a file, off the script's thread. With the key the file is made owner-only (0600) before the key is written. |
+| `c.save(path[, {privateKey}])` `await c.saveAsync(...)` | Write `toPEM()` to a file, off the script's thread. A new file takes the place of an old one, so a reader sees the old or the new one and a failure leaves the old one as it was; a link stays, and the file it names is replaced. With the key the file is made owner-only (0600) before the key is written. |
 
 ### Errors
 
@@ -1486,7 +1542,7 @@ Every error throws (or rejects, for the `Async` forms) an `Error` whose message 
 
 - input: `not a PEM, DER or PKCS#12 certificate`, `the input is empty`, `no certificate in the PEM text`, `the PEM block "..." has no END line`, `a PEM "CERTIFICATE" block is damaged`, `more than one private key`, `must be text, an ArrayBuffer, a typed array or a voda buffer`;
 - keys and passwords: `the private key is encrypted - pass its password`, `wrong password, or the private key is damaged`, `the PKCS#12 data needs a password`, `the private key does not match the certificate`, `the private key is not extractable`, `it has no private key`, `the CryptoKey is not a private key`, `the CryptoKey can not sign`, `SLH-DSA certificates are not supported`;
-- files: `can not read "path": reason`, `is larger than 16 MiB - not a certificate`, `can not write "path"`;
+- files: `can not read "path": reason`, `is larger than 16 MiB - not a certificate`, `cannot write "path": reason`;
 - options: `unknown option "x" - use ...`, `... must be a string`, `... must be true or false`, `... must be a Date or milliseconds since 1970`, and for `create` `subject is missing`, `unknown subject field`, `is not a DNS name, an IP, an email or a URI`, `unknown keyUsage` / `extKeyUsage`, `days must be a whole number from 1 to 36500`, `give days or notAfter, not both`, `notAfter must be after notBefore`, `the issuer has no private key`, `the issuer is not a CA`, `an ML-KEM key can not sign its own certificate - give an issuer`, `an ML-KEM key can not be a CA`, `pathLength needs ca: true`, `serialNumber must be 1 to 40 hex digits`, `hash must be ...`.
 
 ### In TLS options
@@ -1560,7 +1616,7 @@ As in jwt-cpp, the private key, when given, is used to verify as well, and `publ
 
 ### Decode
 
-`jwt.decode(token)` splits and parses a token without checking its signature or claims, and returns a decoded token. Use it to read `kid` before choosing a key; trust nothing in it until `verify()` has passed. A malformed token throws: `malformed token: a JWT has 3 parts separated by '.', this has N`, `... it is not base64url JSON (...)`, also for objects and arrays nested deeper than 1000 levels, `... its header or payload is not a JSON object`.
+`jwt.decode(token)` splits and parses a token without checking its signature or claims, and returns a decoded token. Use it to read `kid` before choosing a key; trust nothing in it until `verify()` has passed. A malformed token throws: `malformed token: a JWT has 3 parts separated by '.', this has N`, `... it is not base64url JSON (...)`, also for objects and arrays nested deeper than 100 levels, `... its header or payload is not a JSON object`.
 
 | Property / method | Value |
 |---|---|
@@ -1596,6 +1652,7 @@ A token that fails throws an `Error` with a `code`. Every code means the token m
 |---|---|
 | `malformed_token` | `malformed token: ...` as for `decode()` |
 | `wrong_algorithm` | `algorithm "RS256" is not allowed - add it with allowAlgorithm()`, `the token has no "alg" header` |
+| `unsupported_critical_header` | `the token needs header extensions ("crit"), and none is supported` |
 | `invalid_signature` | `invalid signature` |
 | `missing_claim` | `claim "iss" is missing` |
 | `claim_type_mismatch` | `claim "exp" has the wrong type` |
@@ -1641,6 +1698,7 @@ A certificate is the `voda::icertificate` interface of `voda/objects.hpp` to nat
 | [certificate_load.voda](crypto/certificate_load.voda) | save with the key, load PEM and PKCS#12, a key in its own file, inspect every property |
 | [certificate_verify.voda](crypto/certificate_verify.voda) | verify a chain: trust anchors, hostname, time, purpose, and the failures |
 | [certificate_tasks.voda](crypto/certificate_tasks.voda) | a certificate sent to a task that runs a TLS server with it |
+| [certificate_task_server.js](crypto/certificate_task_server.js) | helper: the task of `certificate_tasks.voda` |
 | [jwt_hmac.voda](crypto/jwt_hmac.voda) | create, decode and verify HS256 tokens, and each way verification fails |
 | [jwt_https.voda](crypto/jwt_https.voda) | an HTTPS API that checks ES256 Bearer tokens, the key taken from a certificate |
 | [web_crypto.voda](crypto/web_crypto.voda) | randomness, SHA-3, PBKDF2, authenticated encryption, and wrapping |
@@ -1687,7 +1745,7 @@ Both functions throw at once; nothing is returned in part.
 | `bson.encode()` of an array | `bson.encode: to serialize to BSON, top-level type must be object, but is array` (`TypeError`) |
 | `decode()` of anything but bytes, or of a `SharedArrayBuffer` | `<format>.decode: the data must be an ArrayBuffer, a typed array or a DataView` (`TypeError`) |
 | `decode()` of bytes that are not one complete value of the format: cut short, wrong, or followed by more bytes | `<format>.decode:` and what the reader found, with the byte position (`SyntaxError`) |
-| `decode()` of objects and arrays nested deeper than 1000 levels | `<format>.decode: the data is nested deeper than 1000 levels` (`RangeError`); the reader stops there, so no data can exhaust the stack |
+| `decode()` of objects and arrays nested deeper than 1000 levels | `<format>.decode: the data is nested deeper than 1000 levels` (`RangeError`); the reader stops there, so no data can exhaust the stack. On a small `stackSize` both functions stop at fewer levels |
 | `decode()` of data that declares more values than it has bytes: a UBJSON typed container of `null`, `true` or `false`, which gives a count but no bytes per item (BJData does not allow these containers: `SyntaxError`) | `<format>.decode: the data declares more values than it has bytes` (`RangeError`); the reader stops before it makes them, so a few bytes cannot fill the memory |
 
 The values are plain JSON: a `Map`, a `Set` or a typed array is encoded as JSON.stringify() sees it, and a `BigInt` throws. Integers beyond 2^53 lose precision when they are decoded to a JS number. To pass values with all their types to another script, use the messages of `voda:async`.
@@ -1720,7 +1778,7 @@ import * as fs from `"voda:fs"` — or `import {file, path} from "voda:fs"`
 
 `space()` returns `{available, capacity, free}`. `status()` returns the file type, size, timestamps and permission flags.
 
-`fileCopy()` rejects a destination that names the source, including hard-link and symlink aliases. It streams to the destination; a later write error or throwing progress callback can leave a partial destination.
+`fileCopy()` rejects a destination that names the source, including hard-link and symlink aliases. The destination gets the permissions of the source, as with `copyFile()`. It streams to the destination; a later write error or throwing progress callback can leave a partial destination.
 
 `copy()` refuses to copy a folder into itself. `directory()` lists everything before it calls `cb`, and throws when it cannot read a folder to its end.
 
@@ -1730,7 +1788,7 @@ For a script with folder limits every function, `path` property and `file` that 
 
 ## Permissions
 
-`ownerRead`, `ownerWrite`, `ownerExec`, `groupRead`, `groupWrite`, `groupExec`, `othersRead`, `othersWrite`, `othersExec`, `setUid`, `setGid`, `stickyBit`. Combine with `|` and pass `permReplace` to replace the mode, `permAdd` to add the bits or `permRemove` to remove them.
+`ownerRead`, `ownerWrite`, `ownerExec`, `groupRead`, `groupWrite`, `groupExec`, `othersRead`, `othersWrite`, `othersExec`, `setUid`, `setGid`, `stickyBit`. Combine with `|` and pass `permReplace` to replace the mode (`permNone` is no permission at all), `permAdd` to add the bits or `permRemove` to remove them.
 
 ## path
 
@@ -1739,12 +1797,12 @@ For a script with folder limits every function, `path` property and `file` that 
 | `new path(value)` | construct from a string or another path |
 | `.toString()` | the path as a string |
 | `.isAbsolute`, `.isRelative`, `.empty` | flags |
-| `.rootPath`, `.parentPath`, `.filename`, `.stem`, `.extension` | parts (path objects; call `toString()`) |
-| `.hasRootPath`, `.hasParentPath`, `.hasFilename`, `.hasExtension` | part flags |
-| `.lexicallyNormal()`, `.lexicallyRelative(base)`, `.lexicallyProximate(base)` | lexical operations |
-| `.replaceExtension(ext)`, `.removeFilename()`, `.append(p)`, `.concat(p)` | modifiers |
-| `.assign(p)`, `.compare(p)` | assign / compare |
-| `.exists()`, `.isDirectory()`, `.fileSize()`, `.lastWriteTime()` | queries |
+| `.rootName`, `.rootDirectory`, `.rootPath`, `.relativePath`, `.parentPath`, `.filename`, `.stem`, `.extension` | parts (path objects; call `toString()`) |
+| `.hasRootName`, `.hasRootDirectory`, `.hasRootPath`, `.hasRelativePath`, `.hasParentPath`, `.hasFilename`, `.hasStem`, `.hasExtension` | part flags |
+| `.lexicallyNormal`, `.lexicallyRelative(base)`, `.lexicallyProximate(base)` | lexical operations; `lexicallyNormal` is a property |
+| `.replaceExtension(ext)`, `.removeFilename()`, `.append(p)`, `.concat(p)`, `.makePreferred()`, `.clear()` | modifiers; `makePreferred()` uses the separators of the platform |
+| `.assign(p)`, `.compare(p)`, `.hash` | assign / compare; equal paths have the same `hash` |
+| `.exists`, `.isDirectory`, `.fileSize`, `.lastWriteTime` | queries of the disk (properties) |
 
 ## file
 
@@ -1755,8 +1813,10 @@ For a script with folder limits every function, `path` property and `file` that 
 | `.isOpen`, `.pos`, `.size` | state |
 | `.seek(offset, origin)` | `0` begin, `1` current, `2` end |
 | `.read([length])` | read into an `ArrayBuffer` |
-| `.write(value[, length])` | write a string, an `ArrayBuffer`, or an object as JSON; return the byte count |
+| `.write(value[, length])` | write a string, the bytes of an `ArrayBuffer`, a typed array or a `DataView`, or another object as JSON; return the byte count |
 | `.close()` | close the file |
+
+A path with a NUL character is an error: the system would open the file named by the part before it.
 
 `read()` and `write()` return their results directly. With Asio file support (Linux with io_uring, or Windows with IOCP), the calling script suspends during transfers so other scripts on its thread can run. Transfers on other builds, and open, close, seek and metadata operations on all builds, use synchronous I/O.
 
@@ -1836,8 +1896,10 @@ The TLS, HTTPS, WSS, QUIC and HTTP/3 examples make such a certificate with the h
 | `server.start(handler, port, host)` | Bind and give every connection to `handler`, a function, task or thread; returns the bound port. See Serving. |
 | `server.listen(port, host)` | Bind to a numeric address and return the bound port. Use port `0` for an available port. A port outside 0..65535 throws. The default host is `0.0.0.0`. |
 | `server.accept()`, `await server.acceptAsync()` | Wait for a connection, or in UDP for a peer's first datagram. A TCP-based server runs up to 256 TLS, WebSocket and HTTP/2 handshakes at once, so a silent client does not hold up the others; the first one that is done is accepted first. A canceled accept can return `null`. `server.close()` stops listening. |
-| `client.connect(host, port)`, `await client.connectAsync(host, port)` | Get a connection. All modules except UDP also accept a URL. Pass an IPv6 address as `"::1"` with a separate port, or put brackets around it in a URL: `http://[::1]:8080/`. A `port` outside 0..65535 is an error. |
+| `client.connect(host, port)`, `await client.connectAsync(host, port)` | Get a connection. All modules except UDP also accept a URL. Pass an IPv6 address as `"::1"` with a separate port, or put brackets around it in a URL: `http://[::1]:8080/`. URLs are read as by the class `URL`: `http://münchen.de/a b` works. Without a port the one of the scheme counts, for a scheme that the web does not know (`tcp:`, `quic:`) that of the module. A `port` outside 0..65535 is an error. |
 | `conn.close()`, `await conn.closeAsync()` | Close the connection, with a shutdown handshake where the protocol supports it. `conn.abort()` closes immediately. |
+| `conn.localAddress`, `conn.localPort`, `conn.remoteAddress`, `conn.remotePort` | The two ends of the connection. |
+| `conn.protocol`, `conn.id`, `conn.role`, `conn.state`, `conn.isOpen`, `conn.secure`, `conn.bytesIn`, `conn.bytesOut` | What the connection is and how much it has carried. `role` is `"client"` or `"server"`; `secure` is `true` with TLS. |
 | `conn.noDelay`, `conn.keepAlive` | TCP-based connections only (TCP, TLS, HTTP, HTTPS, WS, WSS). `noDelay` is `true` by default, so a small write goes out at once instead of waiting up to ~40 ms for the peer's delayed ACK. Set it to `false` to turn Nagle's algorithm back on for a stream of many tiny writes. `keepAlive` turns on TCP keep-alive probes: the peer's system answers them, not its program. It is `true` on the connections of a server, which end about a minute after a client has vanished without closing, and `false` on those of a client. |
 
 Connection timeouts are in milliseconds. Finish a read or write before starting another operation in the same direction on that connection. Send HTTP/1.1 requests one at a time on a reused connection.
@@ -1915,8 +1977,8 @@ Every HTTP, WebSocket and WebTransport client sends `User-Agent: voda`, and ever
 
 - **TCP and TLS:** `read()` returns bytes as an `ArrayBuffer`. Use `readLine()` for newline-delimited text or `readUntil(delimiter)` for another delimiter. Reads return `null` at end of stream. `write(data)` sends bytes or text.
 - **UDP:** `send(data)` and `receive()` send or receive one datagram. Received datagrams are `ArrayBuffer`s. A listener tracks up to 1024 peers and uses an 8 MiB budget for queued datagrams. The `dropped` property counts drops for a tracked peer.
-- **HTTP and HTTPS:** The server uses `read()` and `respond(status, body, headers)`. The client can use `request(url, options)` for one request, or `connect()` and then `conn.request(options)` to reuse the connection. A `respond()`, `sendFile()`, `request()` or `upgrade()` whose header values, reason, target or authority hold a CR, LF or other control character (a tab is fine), or whose method or header names are not HTTP tokens, rejects with `Invalid argument` before anything is sent, so a value from a visitor cannot add a header or a second response, and the connection stays usable. The body sets the length of a request: `Content-Length` and `Transfer-Encoding` in `headers` are dropped. `request(url, options)` follows up to `options.redirects` redirects (301, 302, 303, 307, 308; default 5). A 303, or a 301 or 302 after a `POST`, repeats the request as a `GET` without the body and its `Content-Type`, `Content-Encoding`, `Content-Language` and `Content-Location`; a `HEAD` stays a `HEAD`. A redirect to another scheme, host or port drops `Authorization`, `Proxy-Authorization`, `Cookie` and `Host`. A client skips interim (1xx) responses. `request(url, options)` rejects when nothing moves for the `timeout` of the client, 30000 ms unless you set it. `0` waits forever once it is connected; connecting still ends after 30000 ms. The `timeout` of a server is 30000 ms unless you set it, so silent clients cannot hold all of `maxConnections`; `0` waits forever. When it passes before a request starts, `read()` returns `null`; within a request it rejects. After a request that `read()` refused, like one over `bodyLimit`, you can still `respond()`, with `Connection: close`, and the next `read()` returns `null`. A client connection closes after a response it refused.
-- **WS and WSS:** `send(data)` sends strings as text and buffers as binary. `receive()` returns a string, an `ArrayBuffer`, or `null` after close. `messageMax` is the incoming message-size limit; zero means unlimited. A nonzero limit above the platform's byte range is capped at that range for reading. A client whose `protocol` or `headers` values hold a CR, LF or other control character (a tab is fine), or whose header names are not HTTP tokens, rejects `connect()` with `Invalid argument` before the upgrade request is sent.
+- **HTTP and HTTPS:** The server uses `read()` and `respond(status, body, headers)`. The client can use `request(url, options)` for one request, or `connect()` and then `conn.request(options)` to reuse the connection. A `respond()`, `sendFile()`, `request()` or `upgrade()` whose header values, reason, target or authority hold a CR, LF or other control character (a tab is fine), whose method or header names are not HTTP tokens, whose header name or value is larger than 64 KiB, or whose status is not 0 or 100–999, rejects with `Invalid argument` before anything is sent, so a value from a visitor cannot add a header or a second response, and the connection stays usable. The body sets the length of a request: `Content-Length` and `Transfer-Encoding` in `headers` are dropped. `request(url, options)` follows up to `options.redirects` redirects (301, 302, 303, 307, 308; default 5). A 303, or a 301 or 302 after a `POST`, repeats the request as a `GET` without the body and its `Content-Type`, `Content-Encoding`, `Content-Language` and `Content-Location`; a `HEAD` stays a `HEAD`. A redirect to another scheme, host or port drops `Authorization`, `Proxy-Authorization`, `Cookie` and `Host`. A client skips interim (1xx) responses. `request(url, options)` rejects when nothing moves for the `timeout` of the client, 30000 ms unless you set it. `0` waits forever once it is connected; connecting still ends after 30000 ms. The `timeout` of a server is 30000 ms unless you set it, so silent clients cannot hold all of `maxConnections`; `0` waits forever. A response of any size is sent as long as the client takes 64 KiB of it within this time. When it passes before a request starts, `read()` returns `null`; within a request it rejects. After a request that `read()` refused, like one over `bodyLimit`, you can still `respond()`, with `Connection: close`, and the next `read()` returns `null`. A client connection closes after a response it refused.
+- **WS and WSS:** `send(data)` sends strings as text and buffers as binary. `receive()` returns a string, an `ArrayBuffer`, or `null` after close. `messageMax` is the incoming message-size limit; zero means unlimited. A nonzero limit above the platform's byte range is capped at that range for reading. A client whose `protocol` or `headers` values hold a CR, LF or other control character (a tab is fine) or are larger than 64 KiB, or whose header names are not HTTP tokens, rejects `connect()` with `Invalid argument` before the upgrade request is sent.
 
 Byte limits for stream and datagram reads, plus queue and QPACK counts, must fit the platform's supported integer range. An out-of-range value is an error.
 
@@ -1937,7 +1999,7 @@ QUIC (RFC 9000) over UDP, with TLS 1.3 always on. One connection carries many in
 | `idleTimeout` | both | Milliseconds of silence that end the connection, default 30000. The smaller of both sides' values applies. `0` means none. |
 | `handshakeTimeout` | both | Milliseconds the handshake may take, default 10000. The client shares this budget across address attempts after DNS resolution. `0` disables the handshake deadline. |
 | `keepAlive` | both | Send a PING after this many idle milliseconds. `0` (default) never does. |
-| `maxStreams`, `maxStreamsBidi`, `maxStreamsUni` | both | Streams the peer may have open at once, default 100 of each type. More are granted as streams finish and are accepted. |
+| `maxStreams`, `maxStreamsBidi`, `maxStreamsUni` | both | Streams the peer may have open at once, default 100 of each type. More are granted as streams finish and are accepted. A stream that the peer reset keeps its place until the script drops it, so resets cannot start more work than this limit. |
 | `maxStreamData`, `maxData` | both | Receive window of a stream (default 1 MiB) and of the connection (default 16 MiB). Each window may grow to 4× its size. Must be more than 0. |
 | `sendBuffer` | both | Bytes a stream buffers before `write()` waits, default 1 MiB. |
 | `datagrams`, `datagramQueue` | both | Accept datagrams (default `true`), and how many received ones are kept until read (default 1024, more are dropped). |
@@ -2004,7 +2066,7 @@ All QUIC options apply, with `alpn` defaulting to `"h3"`. These are added:
 | Option | Side | Meaning |
 |---|---|---|
 | `timeout` | both | Milliseconds a pending call (`accept()`, `readHead()`, `read()`, `write()` and the rest) waits without progress on the connection before it rejects with "timed out". The connection stays open. `0` (default) waits forever. |
-| `bodyLimit` | both | Largest body a request or response may have, default 64 MiB. Each stream can raise or lower it with `stream.bodyLimit` before reading the body. A negative value throws. |
+| `bodyLimit` | both | Largest body a request or response may have, default 64 MiB; the head has its own limit. Each stream can raise or lower it with `stream.bodyLimit` before reading the body. A negative value throws. |
 | `maxFieldSectionSize` | both | Largest header block accepted, decoded, default 65536 bytes. The peer learns it from SETTINGS. A larger head fails its request with "Message too long". |
 | `qpackTableCapacity`, `qpackBlockedStreams` | both | QPACK dynamic table size the peer may use, default 4096 bytes, and how many streams may wait for it, default 100. |
 | `extendedConnect` | server | Announce extended CONNECT (RFC 9220) in SETTINGS. Default `false`. |
@@ -2041,11 +2103,11 @@ A request and its response. On the server it carries the request in and the resp
 |---|---|
 | `await readHead()` | The head of the incoming message as a `message` without a body: `status` for a response; `method`, `target`, `path`, `query` and `authority` for a request; `headers` and `header(name)`. Interim 1xx responses are skipped. `null` when no head comes. |
 | `read([max])`, `readLine([max])`, `readUntil(delimiter[, max])` | The body, after `readHead()`, as for TCP: `null` at its end. Before the head they reject with "out of order". Past the body limit they reject with "Message too long", and a server tells the client to stop sending (H3_EXCESSIVE_LOAD). Bytes that arrived before the stream closed can still be read. |
-| `await readMessage()` | The head and the whole body as one `message`. |
+| `await readMessage()` | The head and the whole body as one `message`. A body that the end of the connection cuts off rejects, also when the peer sent no `contentLength`. |
 | `bodyDone`, `trailers`, `bodyLimit` | Whether the whole body has been read; the trailer fields received, as `{name: value}`, once it has; and this stream's body limit, which you can set. |
-| `await writeHead(head)` | Send the head. A response takes `{status, headers, contentLength}`; `status` must be 100–599 or it rejects with "Invalid argument". A request takes `{method, path, authority, scheme, headers, contentLength}`. A final response without a `server` header and a request without `user-agent` send `voda`. A second head rejects with "out of order". |
+| `await writeHead(head)` | Send the head. A response takes `{status, headers, contentLength}`; `status` must be 100–599 or it rejects with "Invalid argument". A request takes `{method, path, authority, scheme, headers, contentLength}`. A final response without a `server` header and a request without `user-agent` send `voda`. A second head rejects with "out of order". A head that the peer could not read rejects with "Message too long", and the stream stays usable: over HTTP/3 a field name longer than 160 bytes or a value longer than 40 KiB, over HTTP/2 a head of more than 64 KiB. |
 | `await write(data)`, `await end([data])` | Body bytes. `end()` sends the last ones and finishes the message. Writing a body after a 204 or 304 status, a HEAD request's response or the trailers rejects. |
-| `await writeTrailers(headers)` | Send trailer fields and finish the message. |
+| `await writeTrailers(headers)` | Send trailer fields and finish the message. The limits of a head apply. |
 | `await respond(status[, body[, headers]])` | Server: a whole response in one call, the body as for `request()`. The `server` header is `voda` unless given. |
 | `await sendFile(path[, status[, headers]])` | Server: a response whose body is a file, read in chunks. The content type comes from the file name unless given. Resolves with the bytes sent. The path is opened as given: refuse a request path with a `..` segment, or use folder limits. With folder limits the file must be in `data` or `shared` of the script that calls. A missing file rejects before anything is sent, so you can still answer with an error status. On Linux a plain `http` connection sends the file with `sendfile(2)`: the kernel copies it to the socket, with no buffer and no copy through the script's process, and the other connections of the thread get their turn after every 2 MiB. Otherwise (`https`, HTTP/3, other systems) the file is read asynchronously (io_uring on Linux, IOCP on Windows) in 64 KiB chunks, the next chunk while the last one is written; small chunks keep the buffers of many connections in the CPU cache. A directory rejects like a missing file. A response to `HEAD`, 204 or 304 carries the length and no bytes, and resolves with 0. When the script runs with `script.options.is_cached` (the `voda` app does), a file of up to 8 KiB is kept in a process-wide cache after it is first sent (up to 1024 files, the least used replaced) and later sends of the same path, as written, come from memory: a change on disk shows only after `script.flush(true)`. |
 | `await sendDatagram(data)` | An HTTP datagram tied to this request. It is not resent if lost. Waits for the peer's SETTINGS. Rejects with "not supported" if the peer does not take datagrams. |
@@ -2065,7 +2127,7 @@ for (let stream; (stream = await conn.acceptAsync()) !== null; ) {
 
 ### message and datagram
 
-A `message` is the HTTP message object of `voda:net:http`, with `version` `"3.0"`: `status` or `method`/`path`, `headers`, `header(name)`, `body` (`ArrayBuffer`), `text`, `json` and `size`. `json` throws for a body that is not JSON, and a `RangeError` for objects and arrays nested deeper than 1000 levels. A `datagram` has `streamId` (the request it belongs to), `data` (`ArrayBuffer`), `text` and `size`.
+A `message` is the HTTP message object of `voda:net:http`, with `version` `"3.0"`: `status` or `method`/`path`, `headers`, `header(name)`, `body` (`ArrayBuffer`), `text`, `json` and `size`. `json` throws for a body that is not JSON, and a `RangeError` for objects and arrays nested deeper than 1000 levels. A client may send its cookies in several `cookie` fields; they are one here, joined with `"; "`. A `datagram` has `streamId` (the request it belongs to), `data` (`ArrayBuffer`), `text` and `size`.
 
 A connection and its request streams stay in their script; for a task per connection use `server.start(task)`.
 
@@ -2084,7 +2146,7 @@ The TLS options apply to `voda:net:h2`. Both modules add:
 | Option | Side | Meaning |
 |---|---|---|
 | `timeout` | both | Milliseconds a pending call (`accept()`, `readHead()`, `read()`, `write()` and the rest) waits without progress on the connection before it rejects with "timed out". The connection stays open. It also limits the TCP connect and the TLS handshake. `0` (default) waits forever, but a server still closes a client that sends no request within 30 seconds; after its first request a client can stay quiet. |
-| `bodyLimit` | both | Largest body a request or response may have, default 64 MiB. Each stream can raise or lower it with `stream.bodyLimit` before reading the body. A negative value throws. |
+| `bodyLimit` | both | Largest body a request or response may have, default 64 MiB; the head has its own limit. Each stream can raise or lower it with `stream.bodyLimit` before reading the body. A negative value throws. |
 | `maxHeaderListSize` | both | Largest header block accepted, decoded, default 65536 bytes. The peer learns it from SETTINGS. A larger head fails its request with "Message too long". |
 | `maxConcurrentStreams` | both | Requests the peer may have open at once, default 100. A client's requests over the server's limit wait until earlier ones finish. |
 | `streamWindow` | both | Bytes of a body the peer may send before it is read, default 1 MiB; 1 to 2147483647. |
@@ -2520,6 +2582,256 @@ A `.vapp` file is a normal zip without compression, so `unzip -l` shows its cont
 | [app.voda](app/app.voda) | makes an app, packs it, opens the file and runs it in a task |
 
 
+# API: web
+
+always-loaded globals
+
+The Web Platform APIs of ECMA-429 (WinterTC): events, abort signals, streams, `fetch()` with its classes, `Blob` and `File`, compression, message channels, the error events of the global scope, `performance` and `navigator`.
+
+They work as in browsers and need no import. A script pays only for what it uses: the first use of one creates its group. Each script, task and coro has its own classes.
+
+## Events
+
+| API | Behavior |
+|---|---|
+| `new EventTarget()` | Something that events are sent to. A class can extend it. |
+| `addEventListener(type, listener[, options])` | Calls `listener`, a function or an object with `handleEvent`, for each event of the type. Options: `once`, `passive`, `capture` and `signal`, an `AbortSignal` that removes it. The same listener is added only once. |
+| `removeEventListener(type, listener[, options])` | Removes it. `capture` must be the same. |
+| `dispatchEvent(event)` | Calls the listeners now. Returns `false` if one called `preventDefault()` on a cancelable event. An event that is being dispatched throws an `InvalidStateError`. |
+| `new Event(type[, {bubbles, cancelable, composed}])` | `type`, `target`, `currentTarget`, `timeStamp`, `defaultPrevented`, `isTrusted`, `preventDefault()`, `stopImmediatePropagation()` and the rest of the DOM Standard. There is no tree: an event has one target. |
+| `new CustomEvent(type[, {detail}])` | An event with a value in `detail`. |
+| `ErrorEvent` | `message`, `filename`, `lineno`, `colno` and `error`. |
+| `MessageEvent` | `data`, `ports`, `source`, `origin` and `lastEventId`. |
+| `PromiseRejectionEvent` | `promise` and `reason`. |
+
+An error in a listener does not stop the others. It is an uncaught error, see below.
+
+## AbortController and AbortSignal
+
+| API | Behavior |
+|---|---|
+| `new AbortController()` | `signal` is its signal; `abort([reason])` aborts it. The reason is a `DOMException` named `AbortError` if none is given. |
+| `aborted`, `reason`, `throwIfAborted()` | The state of a signal; the last one throws the reason. |
+| `onabort`, the event `abort` | Sent once, when the signal aborts. |
+| `AbortSignal.abort([reason])` | A signal that is aborted already. |
+| `AbortSignal.timeout(ms)` | Aborts after a time with a `TimeoutError`. It does not keep the script running. |
+| `AbortSignal.any(signals)` | Aborts with the first of the signals, and with its reason. |
+
+A signal of another coro works in `AbortSignal.any()` and in the option `signal`, but `instanceof AbortSignal` is false for it.
+
+## Streams
+
+A stream hands over data in chunks, and holds the source back while nobody takes them. A chunk is any value.
+
+| ReadableStream | Behavior |
+|---|---|
+| `new ReadableStream({start, pull, cancel}[, strategy])` | Calls `pull(controller)` when it wants a chunk; a promise it returns is awaited. The controller has `enqueue(chunk)`, `close()`, `error(reason)` and `desiredSize`. `cancel(reason)` tells the source that nobody needs the rest. |
+| `ReadableStream.from(iterable)` | The values of an array, a generator or another iterable object, also an async one. |
+| `for await (const chunk of stream)` | Reads all chunks. Leaving the loop cancels the stream; `stream.values({preventCancel: true})` keeps it. |
+| `getReader()` | Locks the stream. `read()` resolves `{value, done}`; `releaseLock()`, `cancel(reason)` and the promise `closed`. |
+| `pipeTo(writable[, options])` | Writes all chunks and closes the destination; resolves at the end. An error on one side ends the other one. Options: `signal`, `preventClose`, `preventAbort`, `preventCancel`. |
+| `pipeThrough({writable, readable}[, options])` | Pipes into `writable` and returns `readable`. |
+| `tee()` | Two streams with the same chunks. The faster one decides: chunks wait in memory for the other. |
+| `cancel([reason])`, `locked` | Ends a stream without a reader; true while it has one. |
+
+| Streams of bytes | Behavior |
+|---|---|
+| `new ReadableStream({type: "bytes", ...})` | Its chunks are `Uint8Array`. `enqueue(view)` moves the buffer of the view: it is detached afterwards. The high water mark is in bytes, default 0. |
+| `getReader({mode: "byob"})` | `read(view[, {min}])` fills a buffer of the caller and resolves with a view on it, after at least `min` elements. The old view is detached: go on with the buffer of `value`. |
+| `controller.byobRequest` | The buffer that waits for data, or `null`: write into `view`, then call `respond(bytes)`, or `respondWithNewView(view)` with another view on the same buffer. After `close()` answer a waiting one with `respond(0)`. |
+| `autoAllocateChunkSize` | Gives the source such a buffer also for a normal reader. |
+
+| WritableStream | Behavior |
+|---|---|
+| `new WritableStream({start, write, close, abort}[, strategy])` | Calls `write(chunk, controller)` for one chunk after the other and awaits what it returns. `controller.error(reason)` fails the stream, `controller.signal` aborts with it. |
+| `getWriter()` | `write(chunk)` resolves when the chunk is written. Await `ready` before the next one to respect the limit; `desiredSize` is the room that is left. `close()`, `abort(reason)`, `closed`, `releaseLock()`. |
+| `close()`, `abort([reason])`, `locked` | End a stream without a writer. |
+
+| Transforms and strategies | Behavior |
+|---|---|
+| `new TransformStream({start, transform, flush, cancel}[, writableStrategy[, readableStrategy]])` | `transform(chunk, controller)` may enqueue any number of chunks, `flush(controller)` the last ones. Without `transform` chunks pass unchanged. The controller also has `error(reason)` and `terminate()`. |
+| `new TextEncoderStream()` | Text to UTF-8. A character whose halves are in two chunks stays whole. |
+| `new TextDecoderStream([label[, {fatal, ignoreBOM}]])` | Bytes to text, with the encodings and options of `TextDecoder`. A character may be split anywhere. |
+| `{highWaterMark, size}` | A strategy: how much may wait, and the function that measures a chunk. The default is 1 chunk, and 0 on the readable side of a transform. |
+| `CountQueuingStrategy`, `ByteLengthQueuingStrategy` | Strategies that count chunks or bytes: `new CountQueuingStrategy({highWaterMark: 16})`. |
+
+The classes of the readers, writers and controllers, such as `ReadableStreamBYOBReader` or `TransformStreamDefaultController`, are globals too.
+
+A stream of another coro works in `pipeTo()`, `pipeThrough()` and with `new ReadableStreamDefaultReader(stream)`.
+
+## Blob and File
+
+A `Blob` is bytes that never change, with a MIME type. Copies cost nothing: `slice()`, `structuredClone()`, messages and the arguments of tasks share the bytes.
+
+| API | Behavior |
+|---|---|
+| `new Blob([parts[, {type, endings}]])` | `parts` is an array or another iterable object of buffers, Blobs and texts; everything else is converted to a text. Texts become UTF-8. `type` is kept in lower case. `endings: "native"` gives the texts the line ends of the platform. |
+| `size`, `type` | The number of bytes and the MIME type, `""` when there is none. |
+| `slice([start[, end[, type]]])` | A Blob with the bytes in between. Negative places count from the end. |
+| `text()` | Promise of the text. The bytes are read as UTF-8, whatever the type says. |
+| `arrayBuffer()`, `bytes()` | Promise of a copy of the bytes, as an `ArrayBuffer` or a `Uint8Array`. |
+| `stream()` | A stream of bytes, in chunks of at most 64 KiB. |
+| `textStream()` | A stream of the text, in pieces that never cut a character. |
+| `new File(parts, name[, {type, endings, lastModified}])` | A Blob with a `name` and `lastModified` in milliseconds since 1970, now if it is missing. It is not a file on disk: see `voda:fs`. |
+
+A Blob cannot be transferred: there is no need to. A Blob of another coro works everywhere, but `instanceof Blob` is false for it. A plugin reads and makes them through `iblob` and `ifile` of `<voda/objects.hpp>`.
+
+## CompressionStream and DecompressionStream
+
+| API | Behavior |
+|---|---|
+| `new CompressionStream(format)` | A transform with `readable` and `writable`, for `pipeThrough()`. The formats are `"gzip"`, `"deflate"` (the zlib format) and `"deflate-raw"`. Another one throws a `TypeError`, also `"brotli"`. |
+| `new DecompressionStream(format)` | The way back. Data that is damaged or not complete, and data after its end, fail the stream with a `TypeError`. The output before the error can be read. |
+
+Both take buffers and typed arrays and return `Uint8Array` chunks of at most 64 KiB. Limit the output yourself when the data comes from somebody else: 1 MB can become 1 GB.
+
+## fetch
+
+`fetch()` sends an HTTP request. Its promise resolves when the head of the response has arrived; the body is read afterwards. An app needs `"permissions": {"network": true}` in its `main.json`.
+
+| API | Behavior |
+|---|---|
+| `fetch(input[, init])` | Promise of a `Response`. `input` is an absolute `http:` or `https:` URL, a `data:` URL, a `URL` object or a `Request`. `init` has the options of `Request`. A status like 404 or 500 is no error. A request that fails rejects with a `TypeError` whose message says why, an abort with the reason of the signal. |
+| `new Request(input[, init])` | A request that can be sent later, or a changed copy of another one, which takes over its body. The options are below. |
+| `method`, `url`, `headers`, `redirect`, `integrity`, `signal`, `keepalive` | What the request was made with. `cache`, `credentials`, `mode`, `referrer`, `referrerPolicy` and `priority` are checked and kept, but have no effect. |
+| `new Response([body[, {status, statusText, headers}]])` | A response of the script itself. The status is from 200 to 599. |
+| `Response.json(data[, init])`, `Response.redirect(url[, status])`, `Response.error()` | A response with JSON, a redirect (302 by default), and one that stands for an error. |
+| `status`, `ok`, `statusText`, `headers`, `url`, `redirected`, `type` | `ok` is true from 200 to 299. `url` is the last one after redirects, without its hash. The headers of a response of `fetch()` cannot be changed. |
+| `clone()` | A copy of a request or a response whose body was not read. Both bodies can be read then; what only one of them has read is kept in memory. |
+
+### Options
+
+| Option | Behavior |
+|---|---|
+| `method` | `"GET"` by default. `CONNECT`, `TRACE` and `TRACK` are refused. |
+| `headers` | An object, a list of pairs or a `Headers`. Every name is allowed, also `host`, `cookie` and `origin`. `accept`, `accept-encoding` and `user-agent` are added when they are missing; `content-length` and `transfer-encoding` always come from the body. |
+| `body` | A text, a buffer, a `Blob`, a `FormData`, a `URLSearchParams` or a `ReadableStream` of `Uint8Array`s. Not for `GET` and `HEAD`. All but buffers and streams set `content-type`, unless the headers have it. |
+| `duplex` | `"half"`, required for a stream as the body. The response can arrive while the body is still sent. |
+| `signal` | An `AbortSignal` that ends the request. After the response has arrived it makes the reads of the body fail. |
+| `redirect` | `"follow"` (at most 20), `"error"`, or `"manual"`, which gives the 3xx response of the server. 301 and 302 make a `POST` a `GET`, and 303 every method but `HEAD`. A stream as the body cannot be sent again: only 303 can be followed then. Another origin does not get `authorization`, `cookie` and `host`. |
+| `protocol` | Of voda: `"h3"` uses HTTP/3 from the first request and nothing else, for servers that are known to speak it. The URL has to be `https:`. Without it the protocol is chosen as in Connections. |
+| `integrity` | Hashes like `"sha256-…"` (also `sha384` and `sha512`). The response arrives when its whole body was checked, or the promise rejects. |
+
+### Bodies
+
+`Request` and `Response` share these members. A body can be read once; reading it again, or while its stream has a reader, rejects with a `TypeError`.
+
+| API | Behavior |
+|---|---|
+| `text()`, `json()`, `bytes()`, `arrayBuffer()`, `blob()` | Promise of the whole body. A text is read as UTF-8, whatever the headers say. There is no limit of the size: use `body` or a signal when the server is not yours. |
+| `formData()` | Promise of a `FormData`, for the types `multipart/form-data` and `application/x-www-form-urlencoded`. |
+| `body` | The stream of bytes, `null` when there is none. Each chunk is what has arrived, at most 64 KiB unless it was compressed. The server is slowed down while nobody reads. |
+| `textStream()` | A stream of the text, in pieces that never cut a character. |
+| `bodyUsed` | True once the body was read or cancelled. |
+
+`gzip` and `deflate` in `content-encoding` are decoded. A body that ends too early or is damaged rejects: half a response never looks complete.
+
+### Headers and FormData
+
+| API | Behavior |
+|---|---|
+| `new Headers([init])` | The names are kept in lower case. An invalid name or value throws a `TypeError`. A value has only characters up to U+00FF, and control characters are refused when the request is sent. |
+| `append(name, value)`, `set(name, value)`, `get(name)`, `has(name)`, `delete(name)` | `get()` joins several values with `", "` and returns `null` when there is none. |
+| `getSetCookie()` | The values of `set-cookie`, one by one. |
+| `entries()`, `keys()`, `values()`, `forEach(fn)` | Sorted by name. `for (const [name, value] of headers)` works too. |
+| `new FormData()` | The fields of a form, in their order. `append(name, value[, filename])`, `set()`, `get()`, `getAll()`, `has()`, `delete()` and the iterators as above. A value is a text or a `File`; a `Blob` becomes a `File`. |
+
+### Connections
+
+Each script, task and coro keeps its open connections for the next request: up to 16 idle ones per server and 128 in all, for 30 to 60 seconds. They do not keep the script running and close with it. With `https:` the server chooses between HTTP/2, where all requests share one connection, and HTTP/1.1. `http:` always uses HTTP/1.1. When a server has closed an idle connection, a request that can be repeated is sent again on a new one.
+
+HTTP/3 is used when the server offers it with the header `alt-svc`, like `h3=":443"; ma=3600`. The next request starts to make the QUIC connection in the background and goes over TCP itself; later ones use HTTP/3 as soon as it works. So a network that blocks UDP costs no time: the offer then rests for 5 minutes. The certificate has to be valid for the host of the URL, also when the offer names another host. Offers are kept in memory only.
+
+Connecting may take 30 seconds for each step, and a server may be silent for 300 seconds before its response. Use `AbortSignal.timeout(ms)` for a shorter limit. The certificates are those of the system; on Linux the variable `SSL_CERT_FILE` names others. For own certificates, client certificates or a server see `voda:net`.
+
+Read or cancel every body. A connection whose response is neither read nor cancelled stays open until the garbage collector finds the response.
+
+## MessageChannel and MessagePort
+
+| API | Behavior |
+|---|---|
+| `new MessageChannel()` | Two connected ports, `port1` and `port2`. |
+| `postMessage(message[, transfer])` | Sends a structured clone to the other port, in order. `transfer` is a list of objects to move, or `{transfer}`. A value that cannot be cloned throws a `DataCloneError`. |
+| `onmessage`, the event `message` | Gets a `MessageEvent`. Setting `onmessage` starts the port. |
+| `start()` | Starts the port; needed with `addEventListener()`. Until then messages wait. |
+| `close()` | Closes both ends. Messages that were sent before still arrive. There is no event for it. |
+
+An open port does not keep the script running, a message on its way does. A port cannot be transferred: use the messages of a `task` to talk to another script.
+
+## The global scope
+
+`globalThis` is an `EventTarget`, and `self` is another name for it.
+
+| API | Behavior |
+|---|---|
+| `onerror`, the event `error` | An error that nobody caught: in a timer, a microtask, a listener or a message handler, or from `reportError()`. It ends the script, unless a listener calls `preventDefault()` or `onerror` returns `true`. `onerror` gets `(message, filename, lineno, colno, error)`. |
+| `onunhandledrejection`, the event `unhandledrejection` | A promise was rejected and has no handler. voda logs it, unless the event is canceled. |
+| `onrejectionhandled`, the event `rejectionhandled` | Such a promise got a handler later. |
+| `reportError(error)` | Reports an error as if nobody had caught it. |
+
+The error that ends the script itself, thrown at its top level or by its default function, is the result of the script and raises no event. A coro has its own events: they are not sent to the script that started it. An error thrown by a listener of `error` ends the script.
+
+## performance and navigator
+
+| API | Behavior |
+|---|---|
+| `performance.now()` | Milliseconds with fractions since the script or coro started, from a clock that never goes back. |
+| `performance.timeOrigin` | When that was, in milliseconds since 1970. `toJSON()` has it too. |
+| `navigator.userAgent` | `"voda"`, the name that the HTTP clients send. |
+
+## Errors
+
+| Case | Behavior |
+|---|---|
+| a wrong argument or receiver, a missing argument | throws a `TypeError` |
+| a negative `highWaterMark`, a size that is no finite number | throws a `RangeError` |
+| a stream that has a reader or a writer already | `getReader()`, `getWriter()` and `tee()` throw a `TypeError`, `pipeTo()` rejects with it |
+| a source, sink or transformer that throws or rejects | fails its stream with that error: pending and later calls reject with it |
+| `new` for `AbortSignal`, `MessagePort`, `Performance`, `Navigator` or a controller of a stream | throws a `TypeError` |
+| `structuredClone()` or a message with an object of these classes | throws a `DataCloneError`; streams and ports cannot be transferred either. `Blob` and `File` are cloned |
+| `fetch()` of an app without the network permission | rejects with a `TypeError` |
+
+## Differences from the standard
+
+voda follows the [Minimum Common Web API](https://min-common-api.proposal.wintertc.org/) (ECMA-429) and checks it with the Web Platform Tests and test262. These are all known differences.
+
+| Subject | voda |
+|---|---|
+| no origin | no CORS, no `Origin` header, and the modes `cors` and `no-cors` do the same |
+| headers | no header is forbidden: a script may set and read all of them, also `host`, `cookie` and `set-cookie`. Control characters in a value are refused when the request is sent |
+| no store of cookies and no HTTP cache | `credentials` and `cache` have no effect; send `cookie` yourself |
+| `redirect: "manual"` | gives the real response with its status and headers, not an empty one with status 0 |
+| a stream as the body over HTTP/1.1 | is sent in chunks; the standard asks for HTTP/2 |
+| the option `protocol` of `fetch()` | is an extension of voda |
+| URLs | a script has no base URL, so `fetch()` needs a complete one. `file:`, `blob:` and `about:` do not load, and there is no `URL.createObjectURL()` |
+| content encodings | `gzip` and `deflate`; no `br` and no `zstd`. The compression streams have `gzip`, `deflate` and `deflate-raw` |
+| `TextDecoder` | knows UTF-8, UTF-16 and windows-1252, and none of the other legacy encodings, such as ISO-8859-2, KOI8-R or Shift_JIS |
+| transfer and clone | `MessagePort` and streams cannot be transferred, a `CryptoKey` cannot be cloned |
+| `structuredClone()` | drops the `cause` of an `Error`. A resizable `ArrayBuffer` gets a fixed size |
+| timers | return a `Timeout` that converts to a number, take only functions and no text, and wait at least 1 ms |
+| an uncaught error | ends the script, unless a handler of `error` or `unhandledrejection` calls `preventDefault()` |
+| `console` | its methods never throw, also when the conversion of a label does. `fatal()`, `panic()` and `critical()` are extensions of voda |
+| `QuotaExceededError` | is a `DOMException` with this name, without `quota` and `requested` |
+| `navigator` | has only `userAgent` |
+| Web Crypto | limits the operations that run at the same time and the size of their input, see voda:crypto. There is no Ed448 and no X448 |
+| does not exist | `performance.mark()` and `measure()`, `FileReader`, `FileList`, `BroadcastChannel`, `Worker`, `WebSocket`, `XMLHttpRequest`, `WebAssembly`, `Atomics`, `Intl` |
+
+## Examples
+
+| Script | Shows |
+|---|---|
+| [events.voda](web/events.voda) | an own EventTarget, CustomEvent, listeners with `once` and `signal` |
+| [abort.voda](web/abort.voda) | cancel work with a signal, a timeout and `any()` |
+| [streams.voda](web/streams.voda) | a source that is read as needed, a pipe with a transform, a signal that ends it |
+| [byte_streams.voda](web/byte_streams.voda) | bytes read into a buffer of the caller, text that arrives in pieces |
+| [blob.voda](web/blob.voda) | a Blob from parts, slices, a File in a message, a large one in pieces |
+| [compression.voda](web/compression.voda) | gzip a text and read it back, with a limit |
+| [fetch.voda](web/fetch.voda) | JSON, a form with a file, a response in parts, errors, a time limit |
+| [fetch_h3.voda](web/fetch_h3.voda) | HTTP/3 with the option `protocol`, and with an offer of the server; needs a certificate |
+| [global_events.voda](web/global_events.voda) | log uncaught errors and rejections and keep running |
+| [message_channel.voda](web/message_channel.voda) | two ports, a transferred buffer and a reply |
+
+
 # API: media
 
 plugin — import … from `"media.plugin"`
@@ -2602,6 +2914,8 @@ One sample larger than the playback buffer can be admitted when the queue is emp
 | `new audio()`, `new video()` | an invalid frame |
 | `.is_valid` | true when the frame holds data |
 | `.time` | presentation time in microseconds |
+| `.channels`, `.samples_per_sec`, `.avg_bytes_per_sec`, `.bits_per_sample` | `audio` only: the format, 0 for an invalid frame |
+| `.assign(frame)` | take over another frame of the same class |
 | `.reset()` | clear the frame |
 
 ## libyuv
@@ -3081,7 +3395,7 @@ A local track (from `add_video()` / `add_audio()`) sends what is written to it; 
 | Member | Description |
 |---|---|
 | `ready()` / `readyAsync()` | true once the channel is open; rejected when it closes first |
-| `send(message)` | a string is a text message; an ArrayBuffer or typed array a binary one. Throws unless open. |
+| `send(message)` | a string is a text message; an ArrayBuffer or typed array a binary one. Throws unless open, and when the message is larger than the other side takes (usually 256 KiB) or more than 16 MiB would wait to be sent; the channel stays open. To send a lot, wait each time `buffered_amount` gets high. |
 | `read()` / `readAsync()` | the next message: a string or an ArrayBuffer, `null` once closed. Messages wait until they are read (none is dropped, so read them, or the memory grows). One read at a time. |
 | `close()` | closes the channel; reads get `null` |
 | `label`, `protocol`, `id`, `ordered` | as created |
@@ -3645,7 +3959,7 @@ Values written by this plugin carry a small type marker. A `_voda_kv` table writ
 
 A transaction is connection state: a `BEGIN` in one call stays open for later calls on the same object. Do not interleave async calls with a transaction unless you want them to join it.
 
-Parameters are either an array for `?`/`?1` placeholders, or an object for `:name`, `@name` and `$name` placeholders. Object keys may include or omit the prefix. A parameter is `null`, a boolean (stored as 0/1), a number, a string, an `ArrayBuffer` (BLOB), or a nested object/array (stored as JSON text). Every placeholder must be bound.
+Parameters are either an array for `?`/`?1` placeholders, or an object for `:name`, `@name` and `$name` placeholders. Object keys may include or omit the prefix. A parameter is `null`, a boolean (stored as 0/1), a number (a whole one up to 2^53 as INTEGER, others as REAL), a string, an `ArrayBuffer` (BLOB), or a nested object/array (stored as JSON text). Every placeholder must be bound.
 
 A row is an object keyed by column name. SQLite types map to JS: INTEGER and FLOAT become numbers, TEXT becomes a string, BLOB becomes an `ArrayBuffer`, and NULL becomes `null`. Duplicate column names collapse to the last column, like any object property.
 
@@ -3696,7 +4010,7 @@ SQL can open files as well, so these statements are refused: `ATTACH` of a file 
 | `createIfMissing` | `true` | create the database file when it does not exist |
 | `readOnly` | `false` | open with `SQLITE_OPEN_READONLY` |
 | `errorIfExists` | `false` | fail when the database file already exists |
-| `busyTimeout` | `5000` | milliseconds to wait for a locked database |
+| `busyTimeout` | `5000` | milliseconds to wait for a locked database. Set it here and not with `PRAGMA busy_timeout`, which also blocks the other async calls while many connections wait |
 | `journalMode` | SQLite default | `"delete"`, `"truncate"`, `"persist"`, `"memory"`, `"wal"` or `"off"` |
 | `synchronous` | SQLite default | `"off"`, `"normal"`, `"full"`, `"extra"` or 0..3 |
 | `foreignKeys` | `false` | `PRAGMA foreign_keys` |
@@ -3900,7 +4214,7 @@ Open with `{mergeOperator: "add"}` or `{mergeOperator: "append"}` and use `merge
 | `"add"` | numbers | the sum; integers stay integers until they overflow 64 bits, then the sum is a double |
 | `"append"` | strings, ArrayBuffers | joined with `mergeSeparator` (default `""`); an ArrayBuffer on either side makes the result one |
 
-A missing key takes the operand as it is. An operand of the wrong type fails the read that needs it with a corruption error; a `put()` over the key replaces it. Without a merge operator, `merge()` is refused. A column family created later inherits the operator unless its own options name another.
+A missing key takes the operand as it is. A `merge()` with a value of the wrong type, or without a merge operator, throws and writes nothing; a batch with one writes nothing either. When the stored value has the wrong type, reading that key fails with a corruption error until a `put()` replaces it; other keys are not affected. A column family created later inherits the operator unless its own options name another.
 
 ## Folder limits
 
@@ -4037,7 +4351,7 @@ The class factory returns a `voda::unique_ptr` for the payload, made with `voda:
 - every `arg_t<T>` a promise can carry, each in three shapes (`blocking_X`, `ready_X`, `reject_X`), each in both forms — see the table below
 - the plugin ABI: `voda_plugin_create` / `voda_plugin_free`, both `noexcept` and implemented with `create_plugin<T>()` / `free_plugin()` from `core_js.hpp` — no C++ exception may leave a plugin; a constructor that throws makes the `import` fail with `InternalError: plugin initialization failed: …`
 - a Web IDL class, `greeting`: `create(js_args const&)` with `required_arguments`, `web_property` / `web_function` entries, a static function from `get_static_entries()` and `to_string_tag` — argument conversions that throw pass their exception through, missing arguments and a foreign `this` throw `TypeError` (see the core_js Web IDL bindings)
-- a voda object the plugin hands out (`<voda/objects.hpp>`): `note`, an `ibuffer`, made with `make_object<T>(…)` from `core_js.hpp`. Its code lives in the plugin and it can outlive every script that imported the plugin (sent to a task, kept by another plugin), so it keeps the plugin's library loaded until it is released — an object made with `std::make_shared` would not, and a Debug build refuses it when it enters JS. Objects that never leave the plugin need nothing of this. An unused library is unloaded by the pool watchdog once nothing has held it for two ticks (5–10 s), and every library when the process ends The same header has the interfaces scripts hand to plugins — `ibuffer`, `ivideo_sample`, `iaudio_sample`, `icertificate` (a `voda:crypto` certificate: leaf, chain and PKCS#8 key as DER) … — read with `query_cast<T>()` from an `std::shared_ptr<iobject>` argument
+- a voda object the plugin hands out (`<voda/objects.hpp>`): `note`, an `ibuffer`, made with `make_object<T>(…)` from `core_js.hpp`. Its code lives in the plugin and it can outlive every script that imported the plugin (sent to a task, kept by another plugin), so it keeps the plugin's library loaded until it is released — an object made with `std::make_shared` would not, and a Debug build refuses it when it enters JS. Objects that never leave the plugin need nothing of this. An unused library is unloaded by the pool watchdog once nothing has held it for two ticks (5–10 s), and every library when the process ends The same header has the interfaces scripts hand to plugins — `ibuffer`, `ivideo_sample`, `iaudio_sample`, `icertificate` (a `voda:crypto` certificate: leaf, chain and PKCS#8 key as DER) … — read with `query_cast<T>()` from an `std::shared_ptr<iobject>` argument. A `Blob` is an `iblob`, a `File` an `ifile`: `read_blob` reads its parts in place, and `report` hands out one of the plugin
 - a `.plugin` shared library named after the module (`cpp_demo.plugin`)
 
 ## Integer and storage helpers

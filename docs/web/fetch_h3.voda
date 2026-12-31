@@ -1,0 +1,52 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  fetch() over HTTP/3: with the option protocol, and with an offer of the server ("alt-svc"). Both
+//  servers are in this script. fetch() trusts the certificates of the system, so it needs a variable
+//  that names the one of the servers, see ../net/index.html on how to make the files:
+//
+//      SSL_CERT_FILE=cert.pem voda --json '{"certFile":"cert.pem","keyFile":"key.pem"}' fetch_h3.voda
+//
+import {server as h2_server} from "voda:net:h2";
+import {server as h3_server} from "voda:net:h3";
+import {file} from "voda:fs";
+
+const peers = [];
+
+//  answers every request with the name of the protocol
+async function serve(listener, name, headers) {
+    for (let conn; (conn = await listener.acceptAsync()) !== null;) {
+        peers.push(conn);
+        (async peer => {
+            for (let stream; (stream = await peer.acceptAsync()) !== null;) await stream.respondAsync(200, name, headers);
+        })(conn).catch(() => {});
+    }
+}
+
+export default async function (args) {
+    if (args?.certFile === undefined || args.keyFile === undefined) throw new Error("certFile and keyFile are required, see the top of this file");
+    const read = name => new TextDecoder().decode(new file(name).read());
+    const security = {cert: read(args.certFile), key: read(args.keyFile)};
+    const quic = new h3_server(security);
+    const quicPort = quic.listen(0, "127.0.0.1");
+    const tcp = new h2_server(security);
+    const url = `https://127.0.0.1:${tcp.listen(0, "127.0.0.1")}/`;
+    serve(quic, "HTTP/3");
+    serve(tcp, "HTTP/2", {"alt-svc": `h3=":${quicPort}"; ma=3600`});
+
+    //  the server is known to speak HTTP/3
+    console.log(await (await fetch(`https://127.0.0.1:${quicPort}/`, {protocol: "h3"})).text());      // HTTP/3
+
+    //  the first response offers HTTP/3, the second request starts to connect, a later one uses it
+    let protocol;
+    for (let i = 1; protocol !== "HTTP/3" && i <= 50; ++i) {
+        protocol = await (await fetch(url)).text();
+        console.log(`request ${i}:`, protocol);
+        await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    quic.close();
+    tcp.close();
+    for (const peer of peers) peer.abort();     // fetch() keeps its connections open for the next request
+}

@@ -1,0 +1,28 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  Events: a class that sends its own, and listeners that go away by themselves.
+//
+class Download extends EventTarget {
+    run() {
+        for (const percent of [0, 50, 100]) {
+            this.dispatchEvent(new CustomEvent("progress", {detail: {percent}}));
+        }
+        this.dispatchEvent(new Event("done"));
+    }
+}
+
+const download = new Download();
+const controller = new AbortController();
+download.addEventListener("progress", ({detail}) => {
+    console.log(`${detail.percent}%`);                          // 0%, 50%
+    if (detail.percent === 50) controller.abort();              //  removes this listener
+}, {signal: controller.signal});
+download.addEventListener("done", event => console.log(event.type, event.target === download), {once: true});  // done true
+download.run();
+
+const question = new Event("close", {cancelable: true});
+download.addEventListener("close", event => event.preventDefault());
+console.log(download.dispatchEvent(question), question.defaultPrevented);   // false true

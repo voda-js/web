@@ -66,6 +66,44 @@ public:
 };
 
 //
+//  an ifile: a script gets it as a File, without a copy of large parts. Its
+//  bytes are in two parts here; return an iblob for a Blob.
+//
+class report final : public ifile {
+  voda::string text_;
+
+public:
+  /// Creates a report with a text.
+  /// @param text The text.
+  explicit report(voda::string text) : text_{std::move(text)} {}
+
+  /// @copydoc voda::iobject::name
+  [[nodiscard]] constexpr std::string_view name() const noexcept override { return "cpp_demo.report"; }
+  /// @copydoc voda::iobject::version
+  [[nodiscard]] constexpr uint32_t version() const noexcept override { return 1; }
+  /// @copydoc voda::iobject::iid
+  [[nodiscard]] constexpr uint64_t iid() const noexcept override { return ifile::interface_id; }
+  /// @copydoc voda::iobject::query
+  [[nodiscard]] void *query(uint64_t id) const noexcept override { return query_interfaces<ifile>(this, id); }
+
+  /// @copydoc voda::iblob::size
+  [[nodiscard]] uint64_t size() const noexcept override { return part(0).size() + part(1).size(); }
+  /// @copydoc voda::iblob::type
+  [[nodiscard]] std::string_view type() const noexcept override { return "text/plain"; }
+  /// @copydoc voda::iblob::parts
+  [[nodiscard]] size_t parts() const noexcept override { return 2; }
+  /// @copydoc voda::iblob::part
+  [[nodiscard]] std::span<uint8_t const> part(size_t no) const noexcept override {
+    auto const text = 0 == no ? "report: "sv : 1 == no ? std::string_view{text_} : ""sv;
+    return {reinterpret_cast<uint8_t const *>(text.data()), text.size()};
+  }
+  /// @copydoc voda::ifile::file_name
+  [[nodiscard]] std::string_view file_name() const noexcept override { return "report.txt"; }
+  /// @copydoc voda::ifile::last_modified
+  [[nodiscard]] int64_t last_modified() const noexcept override { return 0; }
+};
+
+//
 //  the payload class: a function, a property, and calls that wait. A bound
 //  function that returns voda::promise<T> waits; VODA_JS_WAITING binds it
 //  under two names: name() suspends only the calling script until the
@@ -262,6 +300,35 @@ public:
     return make_object<note>(std::move(text));
   }
 
+  /// Makes a File, see report above.
+  /// @param text The text.
+  /// @return The report.
+  static object_ptr make_report(voda::string text) {
+    return make_object<report>(std::move(text));
+  }
+
+  /// Reads a Blob or a File of a script: its bytes stay where they are.
+  /// @param obj The Blob.
+  /// @return The type, the name (empty for a Blob) and the sum of all bytes.
+  static voda::payload read_blob(object_ptr const &obj) {
+    auto const blob = query_cast<iblob>(obj);
+    if (nullptr == blob) [[unlikely]] {
+      throw_error("read_blob: not a Blob"sv);
+    }
+    auto sum = int64_t{0};
+    for (auto no = size_t{0}; blob->parts() > no; ++no) {
+      for (auto const byte : blob->part(no)) {
+        sum += byte;
+      }
+    }
+    auto const file = query_cast<ifile>(obj);
+    return voda::payload::record({
+        {"type", voda::string{blob->type()}},
+        {"name", nullptr == file ? voda::string{} : voda::string{file->file_name()}},
+        {"sum", sum},
+    });
+  }
+
   /// Returns the same value from a pool thread.
   /// @param value The value.
   /// @return A promise for the value.
@@ -367,6 +434,8 @@ public:
         VODA_JS_WAITING("forget", &cpp_demo::forget),
         function<"inspect", &cpp_demo::inspect>(),
         function<"note", &cpp_demo::make_note>(),
+        function<"report", &cpp_demo::make_report>(),
+        function<"read_blob", &cpp_demo::read_blob>(),
         VODA_JS_WAITING("echo", &cpp_demo::echo),
 
         //  every arg_t<T> in every shape - see blocking_of() above

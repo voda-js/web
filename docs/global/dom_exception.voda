@@ -1,0 +1,28 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  DOMException: tell errors apart by their name, and raise one yourself.
+//
+try {
+    atob("not base64!");
+} catch (error) {
+    console.log(error instanceof DOMException, error.name);     // true InvalidCharacterError
+}
+
+function load(name)
+{
+    if (name !== "known") throw new DOMException(`no entry "${name}"`, "NotFoundError");
+    return 42;
+}
+
+try {
+    load("other");
+} catch (error) {
+    if (error.name !== "NotFoundError") throw error;
+    console.log(String(error), error.code === DOMException.NOT_FOUND_ERR);  // NotFoundError: no entry "other" true
+}
+
+const copy = structuredClone(new DOMException("stopped", "AbortError"));
+console.log(copy instanceof DOMException, copy.message);        // true stopped

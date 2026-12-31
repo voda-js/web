@@ -76,14 +76,31 @@ voda --version</code></pre></figure>
 <h2>New in 3.0.4</h2>
 <h3>New features</h3>
 <dl class="rows">
+  <div><dt><a href="features.html#globals"><code>fetch</code></a></dt><dd>With streamed bodies and reused connections, over HTTP/1.1, HTTP/2 and HTTP/3.</dd></div>
+  <div><dt><a href="docs/web/">Web APIs</a></dt><dd>Events, abort signals, streams, <code>Blob</code> and <code>File</code>, <code>FormData</code>, compression, message channels, <code>performance</code> and <code>navigator</code>.</dd></div>
+  <div><dt><a href="docs/global/">URLs, text and errors</a></dt><dd><code>URLPattern</code> and <code>DOMException</code>. <code>TextDecoder</code> also reads UTF-16 and windows-1252.</dd></div>
   <div><dt><a href="features.html#apps">Apps</a></dt><dd>Pack a folder into one signed <code>.vapp</code> file and run it on another machine, or from an address, with only the permissions it asks for.</dd></div>
   <div><dt><a href="docs/app/"><code>voda:app</code></a></dt><dd>Make, pack and open apps in a script, and run them in a task, a thread or a <code>coro</code>.</dd></div>
   <div><dt><a href="features.html#command"><code>voda docs</code></a></dt><dd>The documentation on the command line, with a guide for coding agents.</dd></div>
   <div><dt><a href="docs/core_js/">The <code>script</code> object</a></dt><dd>Host name, number of CPUs, architecture, process id, environment variables and process statistics.</dd></div>
   <div><dt><a href="features.html#tasks"><code>coro</code></a></dt><dd>Every run has a stack of its own, so one script can serve many requests at once with calls like <code>read()</code>.</dd></div>
+  <div><dt>Bytes</dt><dd>Files, HTTP responses and child processes take typed arrays and <code>DataView</code> objects as they are.</dd></div>
 </dl>
+<h3>Faster</h3>
+<ul>
+  <li>Large HTTP bodies arrive many times faster.</li>
+  <li>URLs are parsed about twice as fast.</li>
+</ul>
 <h3>Safer</h3>
 <ul>
+  <li>All of voda reads a URL in the same way, as browsers do. Before, two parts could see a different host in the same text.</li>
+  <li>An HTTP header larger than 64 KiB is an error. Before, it could end the process.</li>
+  <li><code>jwt.verify()</code> refuses a token with extensions that voda does not know.</li>
+  <li><code>certificate.verify()</code> refuses an empty host name.</li>
+  <li>A file that <code>fileCopy()</code> writes is private from the start, until it gets the permissions of the source.</li>
+  <li>Messages that arrive before a script sets <code>onmessage</code> wait for it instead of getting lost.</li>
+  <li>Async calls of SQLite, LevelDB, RocksDB and FFmpeg that a script does not wait for keep their order. Before, an older write could win.</li>
+  <li>Several coroutines can wait for the same child process.</li>
   <li>A client that connects and says nothing no longer holds up the others.</li>
   <li>JSON with more than 1000 levels in a request body or a token is an error. Before, it could end the process.</li>
   <li>A port that is too large is an error. Before, some calls used another port.</li>
@@ -91,6 +108,11 @@ voda --version</code></pre></figure>
 </ul>
 <h3>Changes to your scripts</h3>
 <ul>
+  <li><code>atob()</code>, <code>structuredClone()</code>, messages and Web Crypto throw a <code>DOMException</code>, as in browsers. Check its <code>name</code>.</li>
+  <li>At most 1024 messages wait for a script that has no <code>onmessage</code>. Then <code>post()</code> throws <code>queue full</code>, and <code>voda_post()</code> and <code>voda_send()</code> return <code>false</code>.</li>
+  <li>WebRTC: <code>data_channel.send()</code> throws when the message cannot be sent. Before, the message was lost and the channel closed.</li>
+  <li>RocksDB: <code>merge()</code> with a value of the wrong type throws and writes nothing.</li>
+  <li>A NUL character in a path or in an argument of a child process is an error.</li>
   <li>In the C API, <code>voda_create()</code> opens a signed app and no longer takes the text of a script. Use <code>voda_eval()</code> for text.</li>
   <li><code>request(url)</code> of an HTTP client gives up after 30 seconds without progress, unless you set another <code>timeout</code>.</li>
   <li>A test may take 10 seconds instead of 5, unless you set another <code>timeout</code>.</li>

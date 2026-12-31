@@ -1,0 +1,42 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  Streams of bytes: a reader that brings its own buffer, and text that arrives in pieces.
+//
+const text = "Grüße, 漢字 😀";
+
+//  writes straight into the buffer of the reader
+function source(bytes, step) {
+    let sent = 0;
+    return new ReadableStream({
+        type: "bytes",
+        autoAllocateChunkSize: 1024,                        // for readers without a buffer
+        pull(controller) {
+            const {view} = controller.byobRequest;
+            const part = bytes.subarray(sent, sent + Math.min(step, view.byteLength));
+            view.set(part);
+            sent += part.length;
+            if (part.length === 0) controller.close();
+            controller.byobRequest.respond(part.length);
+        },
+    });
+}
+const bytes = new TextEncoder().encode(text);
+
+const reader = source(bytes, 3).getReader({mode: "byob"});
+let buffer = new ArrayBuffer(16);
+let total = 0;
+for (;;) {
+    //  the buffer moves into the stream and comes back with the result
+    const {value, done} = await reader.read(new Uint8Array(buffer));
+    if (done) break;
+    total += value.length;
+    buffer = value.buffer;
+}
+console.log(total === bytes.length);                        // true
+
+let out = "";
+for await (const part of source(bytes, 1).pipeThrough(new TextDecoderStream())) out += part;
+console.log(out);                                           // Grüße, 漢字 😀

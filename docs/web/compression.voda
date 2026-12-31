@@ -1,0 +1,39 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  CompressionStream and DecompressionStream: gzip a text and read it back, with a limit.
+//
+const text = "All work and no play makes Jack a dull boy.\n".repeat(10_000);
+
+const chunks = await Array.fromAsync(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip")));
+const packed = new Blob(chunks, {type: "application/gzip"});
+console.log(text.length, "->", packed.size < 5000);         // 440000 -> true
+
+const lines = packed.stream().pipeThrough(new DecompressionStream("gzip")).pipeThrough(new TextDecoderStream());
+let count = 0;
+for await (const part of lines) count += part.split("\n").length - 1;
+console.log(count, "lines");                                // 10000 lines
+
+//  data of somebody else: stop when it gets too large
+function limit(bytes) {
+    return new TransformStream({
+        transform(chunk, controller) {
+            if ((bytes -= chunk.length) < 0) throw new RangeError("too much data");
+            controller.enqueue(chunk);
+        },
+    });
+}
+try {
+    await Array.fromAsync(packed.stream().pipeThrough(new DecompressionStream("gzip")).pipeThrough(limit(100_000)));
+} catch (error) {
+    console.log(error.message);                             // too much data
+}
+
+//  damaged data
+try {
+    await Array.fromAsync(packed.slice(0, 100).stream().pipeThrough(new DecompressionStream("gzip")));
+} catch (error) {
+    console.log(error.name);                                // TypeError
+}

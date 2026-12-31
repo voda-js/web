@@ -1,0 +1,29 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  URLPattern: the routes of a server.
+//
+const routes = [
+    [{pathname: "/books/:id(\\d+)"}, ({id}) => `book ${id}`],
+    [{pathname: "/files/:path+"}, ({path}) => `file ${decodeURIComponent(path)}`],
+    [{hostname: ":user.example.org", pathname: "/"}, ({user}) => `home of ${user}`],
+].map(([pattern, run]) => ({pattern: new URLPattern(pattern), run}));
+
+function answer(url) {
+    for (const {pattern, run} of routes) {
+        const found = pattern.exec(url);
+        if (found) return run({...found.hostname.groups, ...found.pathname.groups});
+    }
+    return "not found";
+}
+
+console.log(answer("https://example.org/books/42"));            // book 42
+console.log(answer("https://example.org/books/x"));             // not found
+console.log(answer("https://example.org/files/a/b%20c.txt"));   // file a/b c.txt
+console.log(answer("https://ann.example.org/"));                // home of ann
+
+//  only the question, with a base
+const api = new URLPattern("/api/*", "https://example.org");
+console.log(api.test("https://example.org/api/v1"), api.test("/api/v1", "https://other.example"));      // true false

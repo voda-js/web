@@ -151,7 +151,9 @@ codecs serve the rest. See <a href="#codecs">Codecs</a>.</p>
     <thead><tr><th>Member</th><th>Description</th></tr></thead>
     <tbody>
         <tr><td><code>ready()</code> / <code>readyAsync()</code></td><td>true once the channel is open; rejected when it closes first</td></tr>
-        <tr><td><code>send(message)</code></td><td>a string is a text message; an ArrayBuffer or typed array a binary one. Throws unless open.</td></tr>
+        <tr><td><code>send(message)</code></td><td>a string is a text message; an ArrayBuffer or typed array a binary one. Throws unless open, and
+            when the message is larger than the other side takes (usually 256 KiB) or more than 16 MiB would wait to be sent; the channel stays
+            open. To send a lot, wait each time <code>buffered_amount</code> gets high.</td></tr>
         <tr><td><code>read()</code> / <code>readAsync()</code></td><td>the next message: a string or an ArrayBuffer, <code>null</code> once closed. Messages wait until they are read
             (none is dropped, so read them, or the memory grows). One read at a time.</td></tr>
         <tr><td><code>close()</code></td><td>closes the channel; reads get <code>null</code></td></tr>

@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<!-- (c) 2026 voda.dev, Sofia (BG) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voda docs &mdash; web</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<script>
+  // before the first paint: the saved theme, or the one of the system
+  try { var t = localStorage.getItem("theme"); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 8.5c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/><path d="M3 17c5-4 8 3.500 13 0s8-3.500 13 0" stroke="var(--water,#116a84)" stroke-width="6.500"/><path d="M3 25.500c5-4 8 3.500 13 0s8-3.500 13 0" stroke-width="2"/></g></svg>voda</a>
+  <nav aria-label="Main">
+    <a href="/how-it-works.html">How it works</a>
+    <a href="/features.html">Features</a>
+    <a href="/plugins.html">Plugins</a>
+    <a href="/platforms.html">Platforms</a>
+    <a href="/docs/" aria-current="true">API</a>
+  </nav>
+  <button class="theme motion" type="button" aria-pressed="false" aria-label="Pause the moving water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-3 6 2 9 0s6-2 9 0M3 13c3-3 6 2 9 0s6-2 9 0M3 18c3-3 6 2 9 0s6-2 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+<main id="main" class="api wrap">
+<header>
+    <h1>web</h1>
+    <p class="spec">always-loaded globals</p>
+    <p class="lead">
+        The Web Platform APIs of ECMA-429 (WinterTC): events, abort signals, streams, <code>fetch()</code> with its classes, <code>Blob</code> and <code>File</code>, compression, message channels, the error
+        events of the global scope, <code>performance</code> and <code>navigator</code>.
+    </p>
+</header>
+
+<p>They work as in browsers and need no import. A script pays only for what it uses: the first use of one creates
+its group. Each script, task and coro has its own classes.</p>
+
+<h2 id="events">Events</h2>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new EventTarget()</code></td><td>Something that events are sent to. A class can extend it.</td></tr>
+        <tr><td><code>addEventListener(type, listener[, options])</code></td><td>Calls <code>listener</code>, a function or an object with <code>handleEvent</code>, for each event of the type. Options: <code>once</code>, <code>passive</code>, <code>capture</code> and <code>signal</code>, an <code>AbortSignal</code> that removes it. The same listener is added only once.</td></tr>
+        <tr><td><code>removeEventListener(type, listener[, options])</code></td><td>Removes it. <code>capture</code> must be the same.</td></tr>
+        <tr><td><code>dispatchEvent(event)</code></td><td>Calls the listeners now. Returns <code>false</code> if one called <code>preventDefault()</code> on a cancelable event. An event that is being dispatched throws an <code>InvalidStateError</code>.</td></tr>
+        <tr><td><code>new Event(type[, {bubbles, cancelable, composed}])</code></td><td><code>type</code>, <code>target</code>, <code>currentTarget</code>, <code>timeStamp</code>, <code>defaultPrevented</code>, <code>isTrusted</code>, <code>preventDefault()</code>, <code>stopImmediatePropagation()</code> and the rest of the DOM Standard. There is no tree: an event has one target.</td></tr>
+        <tr><td><code>new CustomEvent(type[, {detail}])</code></td><td>An event with a value in <code>detail</code>.</td></tr>
+        <tr><td><code>ErrorEvent</code></td><td><code>message</code>, <code>filename</code>, <code>lineno</code>, <code>colno</code> and <code>error</code>.</td></tr>
+        <tr><td><code>MessageEvent</code></td><td><code>data</code>, <code>ports</code>, <code>source</code>, <code>origin</code> and <code>lastEventId</code>.</td></tr>
+        <tr><td><code>PromiseRejectionEvent</code></td><td><code>promise</code> and <code>reason</code>.</td></tr>
+    </tbody>
+</table>
+<p>An error in a listener does not stop the others. It is an uncaught error, see below.</p>
+
+<h2 id="abort">AbortController and AbortSignal</h2>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new AbortController()</code></td><td><code>signal</code> is its signal; <code>abort([reason])</code> aborts it. The reason is a <code>DOMException</code> named <code>AbortError</code> if none is given.</td></tr>
+        <tr><td><code>aborted</code>, <code>reason</code>, <code>throwIfAborted()</code></td><td>The state of a signal; the last one throws the reason.</td></tr>
+        <tr><td><code>onabort</code>, the event <code>abort</code></td><td>Sent once, when the signal aborts.</td></tr>
+        <tr><td><code>AbortSignal.abort([reason])</code></td><td>A signal that is aborted already.</td></tr>
+        <tr><td><code>AbortSignal.timeout(ms)</code></td><td>Aborts after a time with a <code>TimeoutError</code>. It does not keep the script running.</td></tr>
+        <tr><td><code>AbortSignal.any(signals)</code></td><td>Aborts with the first of the signals, and with its reason.</td></tr>
+    </tbody>
+</table>
+<p class="note">A signal of another coro works in <code>AbortSignal.any()</code> and in the option <code>signal</code>, but
+<code>instanceof AbortSignal</code> is false for it.</p>
+
+<h2 id="streams">Streams</h2>
+<p>A stream hands over data in chunks, and holds the source back while nobody takes them. A chunk is any value.</p>
+<table>
+    <thead><tr><th>ReadableStream</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new ReadableStream({start, pull, cancel}[, strategy])</code></td><td>Calls <code>pull(controller)</code> when it wants a chunk; a promise it returns is awaited. The controller has <code>enqueue(chunk)</code>, <code>close()</code>, <code>error(reason)</code> and <code>desiredSize</code>. <code>cancel(reason)</code> tells the source that nobody needs the rest.</td></tr>
+        <tr><td><code>ReadableStream.from(iterable)</code></td><td>The values of an array, a generator or another iterable object, also an async one.</td></tr>
+        <tr><td><code>for await (const chunk of stream)</code></td><td>Reads all chunks. Leaving the loop cancels the stream; <code>stream.values({preventCancel: true})</code> keeps it.</td></tr>
+        <tr><td><code>getReader()</code></td><td>Locks the stream. <code>read()</code> resolves <code>{value, done}</code>; <code>releaseLock()</code>, <code>cancel(reason)</code> and the promise <code>closed</code>.</td></tr>
+        <tr><td><code>pipeTo(writable[, options])</code></td><td>Writes all chunks and closes the destination; resolves at the end. An error on one side ends the other one. Options: <code>signal</code>, <code>preventClose</code>, <code>preventAbort</code>, <code>preventCancel</code>.</td></tr>
+        <tr><td><code>pipeThrough({writable, readable}[, options])</code></td><td>Pipes into <code>writable</code> and returns <code>readable</code>.</td></tr>
+        <tr><td><code>tee()</code></td><td>Two streams with the same chunks. The faster one decides: chunks wait in memory for the other.</td></tr>
+        <tr><td><code>cancel([reason])</code>, <code>locked</code></td><td>Ends a stream without a reader; true while it has one.</td></tr>
+    </tbody>
+</table>
+<table>
+    <thead><tr><th>Streams of bytes</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new ReadableStream({type: "bytes", ...})</code></td><td>Its chunks are <code>Uint8Array</code>. <code>enqueue(view)</code> moves the buffer of the view: it is detached afterwards. The high water mark is in bytes, default 0.</td></tr>
+        <tr><td><code>getReader({mode: "byob"})</code></td><td><code>read(view[, {min}])</code> fills a buffer of the caller and resolves with a view on it, after at least <code>min</code> elements. The old view is detached: go on with the buffer of <code>value</code>.</td></tr>
+        <tr><td><code>controller.byobRequest</code></td><td>The buffer that waits for data, or <code>null</code>: write into <code>view</code>, then call <code>respond(bytes)</code>, or <code>respondWithNewView(view)</code> with another view on the same buffer. After <code>close()</code> answer a waiting one with <code>respond(0)</code>.</td></tr>
+        <tr><td><code>autoAllocateChunkSize</code></td><td>Gives the source such a buffer also for a normal reader.</td></tr>
+    </tbody>
+</table>
+<table>
+    <thead><tr><th>WritableStream</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new WritableStream({start, write, close, abort}[, strategy])</code></td><td>Calls <code>write(chunk, controller)</code> for one chunk after the other and awaits what it returns. <code>controller.error(reason)</code> fails the stream, <code>controller.signal</code> aborts with it.</td></tr>
+        <tr><td><code>getWriter()</code></td><td><code>write(chunk)</code> resolves when the chunk is written. Await <code>ready</code> before the next one to respect the limit; <code>desiredSize</code> is the room that is left. <code>close()</code>, <code>abort(reason)</code>, <code>closed</code>, <code>releaseLock()</code>.</td></tr>
+        <tr><td><code>close()</code>, <code>abort([reason])</code>, <code>locked</code></td><td>End a stream without a writer.</td></tr>
+    </tbody>
+</table>
+<table>
+    <thead><tr><th>Transforms and strategies</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new TransformStream({start, transform, flush, cancel}[, writableStrategy[, readableStrategy]])</code></td><td><code>transform(chunk, controller)</code> may enqueue any number of chunks, <code>flush(controller)</code> the last ones. Without <code>transform</code> chunks pass unchanged. The controller also has <code>error(reason)</code> and <code>terminate()</code>.</td></tr>
+        <tr><td><code>new TextEncoderStream()</code></td><td>Text to UTF-8. A character whose halves are in two chunks stays whole.</td></tr>
+        <tr><td><code>new TextDecoderStream([label[, {fatal, ignoreBOM}]])</code></td><td>Bytes to text, with the encodings and options of <code>TextDecoder</code>. A character may be split anywhere.</td></tr>
+        <tr><td><code>{highWaterMark, size}</code></td><td>A strategy: how much may wait, and the function that measures a chunk. The default is 1 chunk, and 0 on the readable side of a transform.</td></tr>
+        <tr><td><code>CountQueuingStrategy</code>, <code>ByteLengthQueuingStrategy</code></td><td>Strategies that count chunks or bytes: <code>new CountQueuingStrategy({highWaterMark: 16})</code>.</td></tr>
+    </tbody>
+</table>
+<p>The classes of the readers, writers and controllers, such as <code>ReadableStreamBYOBReader</code> or
+<code>TransformStreamDefaultController</code>, are globals too.</p>
+<p>A stream of another coro works in <code>pipeTo()</code>, <code>pipeThrough()</code> and with
+<code>new ReadableStreamDefaultReader(stream)</code>.</p>
+
+<h2 id="blob">Blob and File</h2>
+<p>A <code>Blob</code> is bytes that never change, with a MIME type. Copies cost nothing: <code>slice()</code>,
+<code>structuredClone()</code>, messages and the arguments of tasks share the bytes.</p>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new Blob([parts[, {type, endings}]])</code></td><td><code>parts</code> is an array or another iterable object of buffers, Blobs and texts; everything else is converted to a text. Texts become UTF-8. <code>type</code> is kept in lower case. <code>endings: "native"</code> gives the texts the line ends of the platform.</td></tr>
+        <tr><td><code>size</code>, <code>type</code></td><td>The number of bytes and the MIME type, <code>""</code> when there is none.</td></tr>
+        <tr><td><code>slice([start[, end[, type]]])</code></td><td>A Blob with the bytes in between. Negative places count from the end.</td></tr>
+        <tr><td><code>text()</code></td><td>Promise of the text. The bytes are read as UTF-8, whatever the type says.</td></tr>
+        <tr><td><code>arrayBuffer()</code>, <code>bytes()</code></td><td>Promise of a copy of the bytes, as an <code>ArrayBuffer</code> or a <code>Uint8Array</code>.</td></tr>
+        <tr><td><code>stream()</code></td><td>A stream of bytes, in chunks of at most 64 KiB.</td></tr>
+        <tr><td><code>textStream()</code></td><td>A stream of the text, in pieces that never cut a character.</td></tr>
+        <tr><td><code>new File(parts, name[, {type, endings, lastModified}])</code></td><td>A Blob with a <code>name</code> and <code>lastModified</code> in milliseconds since 1970, now if it is missing. It is not a file on disk: see <a href="../fs/index.html"><code>voda:fs</code></a>.</td></tr>
+    </tbody>
+</table>
+<p class="note">A Blob cannot be transferred: there is no need to. A Blob of another coro works everywhere, but
+<code>instanceof Blob</code> is false for it. A plugin reads and makes them through <code>iblob</code> and
+<code>ifile</code> of <code>&lt;voda/objects.hpp&gt;</code>.</p>
+
+<h2 id="compression">CompressionStream and DecompressionStream</h2>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new CompressionStream(format)</code></td><td>A transform with <code>readable</code> and <code>writable</code>, for <code>pipeThrough()</code>. The formats are <code>"gzip"</code>, <code>"deflate"</code> (the zlib format) and <code>"deflate-raw"</code>. Another one throws a <code>TypeError</code>, also <code>"brotli"</code>.</td></tr>
+        <tr><td><code>new DecompressionStream(format)</code></td><td>The way back. Data that is damaged or not complete, and data after its end, fail the stream with a <code>TypeError</code>. The output before the error can be read.</td></tr>
+    </tbody>
+</table>
+<p>Both take buffers and typed arrays and return <code>Uint8Array</code> chunks of at most 64 KiB. Limit the output
+yourself when the data comes from somebody else: 1 MB can become 1 GB.</p>
+
+<h2 id="fetch">fetch</h2>
+<p><code>fetch()</code> sends an HTTP request. Its promise resolves when the head of the response has arrived; the body is read afterwards.
+An app needs <code>"permissions": {"network": true}</code> in its <code>main.json</code>.</p>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>fetch(input[, init])</code></td><td>Promise of a <code>Response</code>. <code>input</code> is an absolute <code>http:</code> or <code>https:</code> URL, a <code>data:</code> URL, a <code>URL</code> object or a <code>Request</code>. <code>init</code> has the options of <code>Request</code>. A status like 404 or 500 is no error. A request that fails rejects with a <code>TypeError</code> whose message says why, an abort with the reason of the signal.</td></tr>
+        <tr><td><code>new Request(input[, init])</code></td><td>A request that can be sent later, or a changed copy of another one, which takes over its body. The options are below.</td></tr>
+        <tr><td><code>method</code>, <code>url</code>, <code>headers</code>, <code>redirect</code>, <code>integrity</code>, <code>signal</code>, <code>keepalive</code></td><td>What the request was made with. <code>cache</code>, <code>credentials</code>, <code>mode</code>, <code>referrer</code>, <code>referrerPolicy</code> and <code>priority</code> are checked and kept, but have no effect.</td></tr>
+        <tr><td><code>new Response([body[, {status, statusText, headers}]])</code></td><td>A response of the script itself. The status is from 200 to 599.</td></tr>
+        <tr><td><code>Response.json(data[, init])</code>, <code>Response.redirect(url[, status])</code>, <code>Response.error()</code></td><td>A response with JSON, a redirect (302 by default), and one that stands for an error.</td></tr>
+        <tr><td><code>status</code>, <code>ok</code>, <code>statusText</code>, <code>headers</code>, <code>url</code>, <code>redirected</code>, <code>type</code></td><td><code>ok</code> is true from 200 to 299. <code>url</code> is the last one after redirects, without its hash. The headers of a response of <code>fetch()</code> cannot be changed.</td></tr>
+        <tr><td><code>clone()</code></td><td>A copy of a request or a response whose body was not read. Both bodies can be read then; what only one of them has read is kept in memory.</td></tr>
+    </tbody>
+</table>
+
+<h3>Options</h3>
+<table>
+    <thead><tr><th>Option</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>method</code></td><td><code>"GET"</code> by default. <code>CONNECT</code>, <code>TRACE</code> and <code>TRACK</code> are refused.</td></tr>
+        <tr><td><code>headers</code></td><td>An object, a list of pairs or a <code>Headers</code>. Every name is allowed, also <code>host</code>, <code>cookie</code> and <code>origin</code>. <code>accept</code>, <code>accept-encoding</code> and <code>user-agent</code> are added when they are missing; <code>content-length</code> and <code>transfer-encoding</code> always come from the body.</td></tr>
+        <tr><td><code>body</code></td><td>A text, a buffer, a <code>Blob</code>, a <code>FormData</code>, a <code>URLSearchParams</code> or a <code>ReadableStream</code> of <code>Uint8Array</code>s. Not for <code>GET</code> and <code>HEAD</code>. All but buffers and streams set <code>content-type</code>, unless the headers have it.</td></tr>
+        <tr><td><code>duplex</code></td><td><code>"half"</code>, required for a stream as the body. The response can arrive while the body is still sent.</td></tr>
+        <tr><td><code>signal</code></td><td>An <code>AbortSignal</code> that ends the request. After the response has arrived it makes the reads of the body fail.</td></tr>
+        <tr><td><code>redirect</code></td><td><code>"follow"</code> (at most 20), <code>"error"</code>, or <code>"manual"</code>, which gives the 3xx response of the server. 301 and 302 make a <code>POST</code> a <code>GET</code>, and 303 every method but <code>HEAD</code>. A stream as the body cannot be sent again: only 303 can be followed then. Another origin does not get <code>authorization</code>, <code>cookie</code> and <code>host</code>.</td></tr>
+        <tr><td><code>protocol</code></td><td>Of voda: <code>"h3"</code> uses HTTP/3 from the first request and nothing else, for servers that are known to speak it. The URL has to be <code>https:</code>. Without it the protocol is chosen as in <a href="#connections">Connections</a>.</td></tr>
+        <tr><td><code>integrity</code></td><td>Hashes like <code>"sha256-…"</code> (also <code>sha384</code> and <code>sha512</code>). The response arrives when its whole body was checked, or the promise rejects.</td></tr>
+    </tbody>
+</table>
+
+<h3 id="body">Bodies</h3>
+<p><code>Request</code> and <code>Response</code> share these members. A body can be read once; reading it again, or while its stream has a reader, rejects with a <code>TypeError</code>.</p>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>text()</code>, <code>json()</code>, <code>bytes()</code>, <code>arrayBuffer()</code>, <code>blob()</code></td><td>Promise of the whole body. A text is read as UTF-8, whatever the headers say. There is no limit of the size: use <code>body</code> or a signal when the server is not yours.</td></tr>
+        <tr><td><code>formData()</code></td><td>Promise of a <code>FormData</code>, for the types <code>multipart/form-data</code> and <code>application/x-www-form-urlencoded</code>.</td></tr>
+        <tr><td><code>body</code></td><td>The stream of bytes, <code>null</code> when there is none. Each chunk is what has arrived, at most 64 KiB unless it was compressed. The server is slowed down while nobody reads.</td></tr>
+        <tr><td><code>textStream()</code></td><td>A stream of the text, in pieces that never cut a character.</td></tr>
+        <tr><td><code>bodyUsed</code></td><td>True once the body was read or cancelled.</td></tr>
+    </tbody>
+</table>
+<p><code>gzip</code> and <code>deflate</code> in <code>content-encoding</code> are decoded. A body that ends too early or is damaged rejects: half a response never looks complete.</p>
+
+<h3 id="headers">Headers and FormData</h3>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new Headers([init])</code></td><td>The names are kept in lower case. An invalid name or value throws a <code>TypeError</code>. A value has only characters up to U+00FF, and control characters are refused when the request is sent.</td></tr>
+        <tr><td><code>append(name, value)</code>, <code>set(name, value)</code>, <code>get(name)</code>, <code>has(name)</code>, <code>delete(name)</code></td><td><code>get()</code> joins several values with <code>", "</code> and returns <code>null</code> when there is none.</td></tr>
+        <tr><td><code>getSetCookie()</code></td><td>The values of <code>set-cookie</code>, one by one.</td></tr>
+        <tr><td><code>entries()</code>, <code>keys()</code>, <code>values()</code>, <code>forEach(fn)</code></td><td>Sorted by name. <code>for (const [name, value] of headers)</code> works too.</td></tr>
+        <tr><td><code>new FormData()</code></td><td>The fields of a form, in their order. <code>append(name, value[, filename])</code>, <code>set()</code>, <code>get()</code>, <code>getAll()</code>, <code>has()</code>, <code>delete()</code> and the iterators as above. A value is a text or a <code>File</code>; a <code>Blob</code> becomes a <code>File</code>.</td></tr>
+    </tbody>
+</table>
+
+<h3 id="connections">Connections</h3>
+<p>Each script, task and coro keeps its open connections for the next request: up to 16 idle ones per server and 128 in all, for 30 to 60 seconds. They do not keep the script running and close with it. With <code>https:</code> the server chooses between HTTP/2, where all requests share one connection, and HTTP/1.1. <code>http:</code> always uses HTTP/1.1. When a server has closed an idle connection, a request that can be repeated is sent again on a new one.</p>
+<p>HTTP/3 is used when the server offers it with the header <code>alt-svc</code>, like <code>h3=":443"; ma=3600</code>. The next request starts to make the QUIC connection in the background and goes over TCP itself; later ones use HTTP/3 as soon as it works. So a network that blocks UDP costs no time: the offer then rests for 5 minutes. The certificate has to be valid for the host of the URL, also when the offer names another host. Offers are kept in memory only.</p>
+<p>Connecting may take 30 seconds for each step, and a server may be silent for 300 seconds before its response. Use <code>AbortSignal.timeout(ms)</code> for a shorter limit. The certificates are those of the system; on Linux the variable <code>SSL_CERT_FILE</code> names others. For own certificates, client certificates or a server see <a href="../net/index.html"><code>voda:net</code></a>.</p>
+<p class="note">Read or cancel every body. A connection whose response is neither read nor cancelled stays open until the garbage collector finds the response.</p>
+
+<h2 id="messages">MessageChannel and MessagePort</h2>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new MessageChannel()</code></td><td>Two connected ports, <code>port1</code> and <code>port2</code>.</td></tr>
+        <tr><td><code>postMessage(message[, transfer])</code></td><td>Sends a structured clone to the other port, in order. <code>transfer</code> is a list of objects to move, or <code>{transfer}</code>. A value that cannot be cloned throws a <code>DataCloneError</code>.</td></tr>
+        <tr><td><code>onmessage</code>, the event <code>message</code></td><td>Gets a <code>MessageEvent</code>. Setting <code>onmessage</code> starts the port.</td></tr>
+        <tr><td><code>start()</code></td><td>Starts the port; needed with <code>addEventListener()</code>. Until then messages wait.</td></tr>
+        <tr><td><code>close()</code></td><td>Closes both ends. Messages that were sent before still arrive. There is no event for it.</td></tr>
+    </tbody>
+</table>
+<p>An open port does not keep the script running, a message on its way does. A port cannot be transferred: use the
+messages of a <code>task</code> to talk to another script.</p>
+
+<h2 id="global-scope">The global scope</h2>
+<p><code>globalThis</code> is an <code>EventTarget</code>, and <code>self</code> is another name for it.</p>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>onerror</code>, the event <code>error</code></td><td>An error that nobody caught: in a timer, a microtask, a listener or a message handler, or from <code>reportError()</code>. It ends the script, unless a listener calls <code>preventDefault()</code> or <code>onerror</code> returns <code>true</code>. <code>onerror</code> gets <code>(message, filename, lineno, colno, error)</code>.</td></tr>
+        <tr><td><code>onunhandledrejection</code>, the event <code>unhandledrejection</code></td><td>A promise was rejected and has no handler. voda logs it, unless the event is canceled.</td></tr>
+        <tr><td><code>onrejectionhandled</code>, the event <code>rejectionhandled</code></td><td>Such a promise got a handler later.</td></tr>
+        <tr><td><code>reportError(error)</code></td><td>Reports an error as if nobody had caught it.</td></tr>
+    </tbody>
+</table>
+<p class="note">The error that ends the script itself, thrown at its top level or by its default function, is the result of the script
+and raises no event. A coro has its own events: they are not sent to the script that started it. An error thrown by a
+listener of <code>error</code> ends the script.</p>
+
+<h2 id="performance">performance and navigator</h2>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>performance.now()</code></td><td>Milliseconds with fractions since the script or coro started, from a clock that never goes back.</td></tr>
+        <tr><td><code>performance.timeOrigin</code></td><td>When that was, in milliseconds since 1970. <code>toJSON()</code> has it too.</td></tr>
+        <tr><td><code>navigator.userAgent</code></td><td><code>"voda"</code>, the name that the HTTP clients send.</td></tr>
+    </tbody>
+</table>
+
+<h2>Errors</h2>
+<table>
+    <thead><tr><th>Case</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td>a wrong argument or receiver, a missing argument</td><td>throws a <code>TypeError</code></td></tr>
+        <tr><td>a negative <code>highWaterMark</code>, a size that is no finite number</td><td>throws a <code>RangeError</code></td></tr>
+        <tr><td>a stream that has a reader or a writer already</td><td><code>getReader()</code>, <code>getWriter()</code> and <code>tee()</code> throw a <code>TypeError</code>, <code>pipeTo()</code> rejects with it</td></tr>
+        <tr><td>a source, sink or transformer that throws or rejects</td><td>fails its stream with that error: pending and later calls reject with it</td></tr>
+        <tr><td><code>new</code> for <code>AbortSignal</code>, <code>MessagePort</code>, <code>Performance</code>, <code>Navigator</code> or a controller of a stream</td><td>throws a <code>TypeError</code></td></tr>
+        <tr><td><code>structuredClone()</code> or a message with an object of these classes</td><td>throws a <code>DataCloneError</code>; streams and ports cannot be transferred either. <code>Blob</code> and <code>File</code> are cloned</td></tr>
+        <tr><td><code>fetch()</code> of an app without the network permission</td><td>rejects with a <code>TypeError</code></td></tr>
+    </tbody>
+</table>
+
+<h2 id="deviations">Differences from the standard</h2>
+<p>voda follows the <a href="https://min-common-api.proposal.wintertc.org/">Minimum Common Web API</a> (ECMA-429) and
+checks it with the Web Platform Tests and test262. These are all known differences.</p>
+<table>
+    <thead><tr><th>Subject</th><th>voda</th></tr></thead>
+    <tbody>
+        <tr><td>no origin</td><td>no CORS, no <code>Origin</code> header, and the modes <code>cors</code> and <code>no-cors</code> do the same</td></tr>
+        <tr><td>headers</td><td>no header is forbidden: a script may set and read all of them, also <code>host</code>, <code>cookie</code> and <code>set-cookie</code>. Control characters in a value are refused when the request is sent</td></tr>
+        <tr><td>no store of cookies and no HTTP cache</td><td><code>credentials</code> and <code>cache</code> have no effect; send <code>cookie</code> yourself</td></tr>
+        <tr><td><code>redirect: "manual"</code></td><td>gives the real response with its status and headers, not an empty one with status 0</td></tr>
+        <tr><td>a stream as the body over HTTP/1.1</td><td>is sent in chunks; the standard asks for HTTP/2</td></tr>
+        <tr><td>the option <code>protocol</code> of <code>fetch()</code></td><td>is an extension of voda</td></tr>
+        <tr><td>URLs</td><td>a script has no base URL, so <code>fetch()</code> needs a complete one. <code>file:</code>, <code>blob:</code> and <code>about:</code> do not load, and there is no <code>URL.createObjectURL()</code></td></tr>
+        <tr><td>content encodings</td><td><code>gzip</code> and <code>deflate</code>; no <code>br</code> and no <code>zstd</code>. The compression streams have <code>gzip</code>, <code>deflate</code> and <code>deflate-raw</code></td></tr>
+        <tr><td><code>TextDecoder</code></td><td>knows UTF-8, UTF-16 and windows-1252, and none of the other legacy encodings, such as ISO-8859-2, KOI8-R or Shift_JIS</td></tr>
+        <tr><td>transfer and clone</td><td><code>MessagePort</code> and streams cannot be transferred, a <code>CryptoKey</code> cannot be cloned</td></tr>
+        <tr><td><code>structuredClone()</code></td><td>drops the <code>cause</code> of an <code>Error</code>. A resizable <code>ArrayBuffer</code> gets a fixed size</td></tr>
+        <tr><td>timers</td><td>return a <code>Timeout</code> that converts to a number, take only functions and no text, and wait at least 1 ms</td></tr>
+        <tr><td>an uncaught error</td><td>ends the script, unless a handler of <code>error</code> or <code>unhandledrejection</code> calls <code>preventDefault()</code></td></tr>
+        <tr><td><code>console</code></td><td>its methods never throw, also when the conversion of a label does. <code>fatal()</code>, <code>panic()</code> and <code>critical()</code> are extensions of voda</td></tr>
+        <tr><td><code>QuotaExceededError</code></td><td>is a <code>DOMException</code> with this name, without <code>quota</code> and <code>requested</code></td></tr>
+        <tr><td><code>navigator</code></td><td>has only <code>userAgent</code></td></tr>
+        <tr><td>Web Crypto</td><td>limits the operations that run at the same time and the size of their input, see <a href="../crypto/index.html">voda:crypto</a>. There is no Ed448 and no X448</td></tr>
+        <tr><td>does not exist</td><td><code>performance.mark()</code> and <code>measure()</code>, <code>FileReader</code>, <code>FileList</code>, <code>BroadcastChannel</code>, <code>Worker</code>, <code>WebSocket</code>, <code>XMLHttpRequest</code>, <code>WebAssembly</code>, <code>Atomics</code>, <code>Intl</code></td></tr>
+    </tbody>
+</table>
+
+<h2>Examples</h2>
+<table>
+    <thead><tr><th>Script</th><th>Shows</th></tr></thead>
+    <tbody>
+        <tr><td><a href="events.voda.html">events.voda</a></td><td>an own EventTarget, CustomEvent, listeners with <code>once</code> and <code>signal</code></td></tr>
+        <tr><td><a href="abort.voda.html">abort.voda</a></td><td>cancel work with a signal, a timeout and <code>any()</code></td></tr>
+        <tr><td><a href="streams.voda.html">streams.voda</a></td><td>a source that is read as needed, a pipe with a transform, a signal that ends it</td></tr>
+        <tr><td><a href="byte_streams.voda.html">byte_streams.voda</a></td><td>bytes read into a buffer of the caller, text that arrives in pieces</td></tr>
+        <tr><td><a href="blob.voda.html">blob.voda</a></td><td>a Blob from parts, slices, a File in a message, a large one in pieces</td></tr>
+        <tr><td><a href="compression.voda.html">compression.voda</a></td><td>gzip a text and read it back, with a limit</td></tr>
+        <tr><td><a href="fetch.voda.html">fetch.voda</a></td><td>JSON, a form with a file, a response in parts, errors, a time limit</td></tr>
+        <tr><td><a href="fetch_h3.voda.html">fetch_h3.voda</a></td><td>HTTP/3 with the option <code>protocol</code>, and with an offer of the server; needs a certificate</td></tr>
+        <tr><td><a href="global_events.voda.html">global_events.voda</a></td><td>log uncaught errors and rejections and keep running</td></tr>
+        <tr><td><a href="message_channel.voda.html">message_channel.voda</a></td><td>two ports, a transferred buffer and a reply</td></tr>
+    </tbody>
+</table>
+
+<footer>voda &mdash; web documentation.</footer>
+</main>
+<footer class="foot"><div class="wrap">
+  <p>voda is in alpha and not for production use. What this site describes can still change. The word means “water” in Bulgarian.</p>
+  <ul>
+    <li><a href="/how-it-works.html">How it works</a></li>
+    <li><a href="/features.html">Features</a></li>
+    <li><a href="/plugins.html">Plugins</a></li>
+    <li><a href="/platforms.html">Platforms</a></li>
+    <li><a href="/docs/">API</a></li>
+    <li><a href="https://github.com/voda-js">GitHub</a></li>
+  </ul>
+</div></footer>
+<script src="/assets/water.js" defer></script>
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

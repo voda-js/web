@@ -43,13 +43,13 @@
 <table>
     <thead><tr><th>API</th><th>Behavior</th></tr></thead>
     <tbody>
-        <tr><td><code>new process(file[, args[, options]])</code></td><td>prepare a child process</td></tr>
+        <tr><td><code>new process(file[, args[, options]])</code></td><td>prepare a child process. A NUL character in the file, an argument, <code>cwd</code> or <code>env</code>, or an <code>=</code> in the name of a variable, is an error</td></tr>
         <tr><td><code>options.cwd</code>, <code>options.env</code></td><td>working directory and environment</td></tr>
         <tr><td><code>options.input</code></td><td>initial stdin data</td></tr>
         <tr><td><code>options.stdin</code></td><td><code>"close"</code> or <code>"pipe"</code></td></tr>
         <tr><td><code>options.lines</code></td><td><code>true</code> (the default) delivers complete lines, without their line ends; <code>false</code> delivers chunks as they come</td></tr>
         <tr><td><code>options.timeout</code></td><td>kill the child after this many milliseconds</td></tr>
-        <tr><td><code>onmessage(text, stream)</code></td><td>output; <code>stream</code> is <code>"stdout"</code> or <code>"stderr"</code></td></tr>
+        <tr><td><code>onmessage(text, stream)</code></td><td>output; <code>stream</code> is <code>"stdout"</code> or <code>"stderr"</code>. A child that writes faster than the script takes it waits: at most about 1 MiB is kept</td></tr>
         <tr><td><code>oninput(output)</code></td><td>new stdout text. Return a string or buffer to write, <code>null</code> to close stdin, or <code>undefined</code> for no reply.</td></tr>
         <tr><td><code>onerror(error)</code></td><td>process error</td></tr>
         <tr><td><code>onexit(code, signal)</code></td><td>child exited</td></tr>
@@ -73,8 +73,9 @@ before closing stdin; a child that has already exited need not consume them.</p>
 <p><code>wait()</code> suspends only the calling script. If its parent task requests
 a stop during that wait, the runtime terminates and reaps the subprocess and
 the instance rejects with <code>Script stopped</code>.</p>
-<p>A call to <code>wait()</code> from the process's own callback or a property
-getter during startup throws, because the child cannot be waited on
+<p>Several coroutines can <code>wait()</code> for the same process; each gets the exit code.</p>
+<p>A call to <code>wait()</code> from the process's own callback, while one of its callbacks
+is suspended, or from a property getter during startup throws, because the child cannot be waited on
 reentrantly. A throwing argument or environment value also rejects process
 construction, before starting a child. A child that cannot start calls <code>onerror</code> and
 rejects every <code>waitAsync()</code> with the error. <code>waitAsync()</code> rejects and
@@ -98,7 +99,7 @@ it waits for, and the two would wait for each other forever.</p>
         <tr><td><code>new thread(file[, {options}])</code></td><td>prepare a script for dedicated workers. <code>concurrency</code> is an error; each run starts without queuing. See <a href="#pool">worker lifetime</a></td></tr>
         <tr><td><code>start([args[, {transfer}]])</code></td><td>start an instance; returns its <code>instance</code> object at once. <code>args</code> are sent as a message (see <a href="#carry">What a message carries</a>); args that cannot be sent throw a <code>DataCloneError</code> and nothing starts</td></tr>
         <tr><td><code>runAsync([args[, {transfer}]])</code></td><td><code>start()</code> then <code>waitAsync()</code>: a Promise of the instance's result</td></tr>
-        <tr><td><code>onmessage = (message, from) =&gt; reply</code></td><td>an instance's <code>parent.post()</code> or <code>parent.sendAsync()</code>; <code>from</code> is its <code>instance</code> object. What it returns (a promise is awaited) is the reply to a send, what it throws rejects that send. Messages wait until it is set</td></tr>
+        <tr><td><code>onmessage = (message, from) =&gt; reply</code></td><td>an instance's <code>parent.post()</code> or <code>parent.sendAsync()</code>; <code>from</code> is its <code>instance</code> object. What it returns (a promise is awaited) is the reply to a send, what it throws rejects that send. Up to 1024 messages wait until it is set; then <code>parent.post()</code> and <code>parent.sendAsync()</code> throw <code>queue full</code></td></tr>
         <tr><td><code>stop()</code> / <code>stopAsync()</code></td><td>stop every running and queued instance; returns once they have ended and are freed. <code>stop()</code> suspends only this script</td></tr>
         <tr><td><code>[Symbol.dispose]</code> / <code>[Symbol.asyncDispose]</code></td><td><code>stop()</code> / <code>stopAsync()</code>: <code>using t = new task(f)</code> stops its instances at the end of the block</td></tr>
         <tr><td><code>instances</code></td><td>the running and queued <code>instance</code> objects</td></tr>
@@ -192,7 +193,7 @@ plugin under another name. The command line has <code>--allow-plugins sqlite,med
 <table>
     <thead><tr><th>API</th><th>Behavior</th></tr></thead>
     <tbody>
-        <tr><td><code>post(message[, {transfer}])</code></td><td>to the instance's <code>parent.onmessage</code>, in order; does not wait</td></tr>
+        <tr><td><code>post(message[, {transfer}])</code></td><td>to the instance's <code>parent.onmessage</code>, in order; does not wait. It throws <code>queue full</code> while 1024 messages wait because the instance has no <code>parent.onmessage</code></td></tr>
         <tr><td><code>sendAsync(message[, {transfer}])</code></td><td>the same; a Promise of the reply &mdash; what <code>parent.onmessage</code> returns &mdash; rejected with what it throws, or when the instance ends before it replied</td></tr>
         <tr><td><code>waitAsync()</code></td><td>a Promise of the instance's result (below), rejected with its error; it can be awaited again after the end</td></tr>
         <tr><td><code>stop()</code> / <code>stopAsync()</code></td><td>interrupt its JS at once, also in an endless loop (uncatchable: <code>finally</code> blocks do not run), and return once it has ended; its <code>waitAsync()</code> rejects with <code>"stopped"</code>. Stopping an ended instance does nothing</td></tr>
@@ -212,7 +213,7 @@ plugin under another name. The command line has <code>--allow-plugins sqlite,med
 <table>
     <thead><tr><th>Global</th><th>Behavior</th></tr></thead>
     <tbody>
-        <tr><td><code>parent.post(message[, {transfer}])</code></td><td>to the task's <code>onmessage</code>; does not wait</td></tr>
+        <tr><td><code>parent.post(message[, {transfer}])</code></td><td>to the task's <code>onmessage</code>; does not wait. It throws <code>queue full</code> while 1024 messages wait because the task has no <code>onmessage</code></td></tr>
         <tr><td><code>parent.sendAsync(message[, {transfer}])</code></td><td>the same; a Promise of the reply of the task's <code>onmessage</code>, rejected with what it throws or when it has none</td></tr>
         <tr><td><code>parent.onmessage = (message) =&gt; reply</code></td><td>the instance's <code>post()</code> and <code>sendAsync()</code>. While it is a function the instance keeps listening until its parent calls <code>close()</code>; set it to <code>null</code> to stop listening</td></tr>
         <tr><td><code>parent</code></td><td>the message link to the script that started this instance. In a main script it is the host
@@ -467,7 +468,12 @@ the sender's promise. When an instance ends or is stopped, the sends it did not 
         <tr><td><a href="thread.voda.html">thread.voda</a></td><td>simultaneous dedicated instances, a subsequent run on an idle worker, and uncached startup options</td></tr>
         <tr><td><a href="worker.js.html">worker.js</a></td><td>helper: one task instance, run by <code>task.voda</code></td></tr>
         <tr><td><a href="coro.voda.html">coro.voda</a></td><td>a script inside the calling one: an HTTP server with a page that is loaded once, messages, errors, <code>close()</code></td></tr>
+        <tr><td><a href="coro_page.js.html">coro_page.js</a></td><td>helper: the page, run by <code>coro.voda</code></td></tr>
         <tr><td><a href="coro_runs.voda.html">coro_runs.voda</a></td><td>an h2c server that answers each request in a run of its own, with bare waiting calls</td></tr>
+        <tr><td><a href="coro_runs_connection.js.html">coro_runs_connection.js</a></td><td>helper: one connection of the server, a task</td></tr>
+        <tr><td><a href="coro_runs_handler.js.html">coro_runs_handler.js</a></td><td>helper: answers one request, run by <code>coro_runs_connection.js</code></td></tr>
+        <tr><td><a href="limits.voda.html">limits.voda</a></td><td>folder limits: one page for many users, each with a data folder of its own, a shared folder and no plugins</td></tr>
+        <tr><td><a href="limits_page.js.html">limits_page.js</a></td><td>helper: the page, run by <code>limits.voda</code></td></tr>
         <tr><td><a href="messages.voda.html">messages.voda</a></td><td>messages both ways: <code>post()</code>, <code>sendAsync()</code>, replies, rejections, <code>parent.onmessage</code>, asking back, <code>close()</code></td></tr>
         <tr><td><a href="calculator.js.html">calculator.js</a></td><td>helper: a listening task instance, run by <code>messages.voda</code></td></tr>
         <tr><td><a href="connections.voda.html">connections.voda</a></td><td>a pool task per connection with <code>server.start(task)</code>; each instance asks the server for its settings by message</td></tr>

@@ -193,8 +193,8 @@ parameter sets, HashSLH-DSA and X-Wing are not available (<code>NotSupportedErro
     <code>getPublicKey</code> of a key that is not private;
     <code>OperationError</code> for invalid cryptographic parameters (a <code>context</code> over 255 bytes, an
     ML-KEM ciphertext of the wrong size), failed operations, or resource limits.
-    A mismatched signature resolves to <code>false</code>. Voda reports DOM exception names on plain
-    <code>Error</code> objects.</li>
+    A mismatched signature resolves to <code>false</code>. All of them except
+    <code>TypeError</code> are <code>DOMException</code> objects with this <code>name</code>.</li>
     <li>At most 64 pending operations and 128 MiB of input snapshots process-wide; at most 64 MiB per buffer,
     1 MiB per secret key, 16 KiB for DER imports, and 8,192 bits per RSA modulus. RSA generation starts at 512 bits
     with a public exponent of at most 32 significant bits. PBKDF2 is limited to 1 MiB of output and ten million
@@ -316,7 +316,8 @@ new server({cert: dev});                        // the key comes with it
             <td>Build and check the chain from <code>c</code> through its <code>chain</code> to a trust anchor.
             <code>ca</code> is a certificate, PEM text or bytes (every certificate in it) or an array of these;
             omitted, the system trust store (on Linux <code>SSL_CERT_FILE</code> / <code>SSL_CERT_DIR</code>).
-            <code>hostname</code> is a DNS name or an IP checked against <code>altNames</code>; <code>time</code>
+            <code>hostname</code> is a DNS name or an IP checked against <code>altNames</code>, and an empty
+            one is an error; <code>time</code>
             a <code>Date</code> or milliseconds (default now); <code>purpose</code> <code>"server"</code> or
             <code>"client"</code>. Returns <code>{valid, code, error, chain}</code>: a failed check is a result
             &mdash; <code>valid: false</code>, the OpenSSL <code>code</code> and its text in <code>error</code>
@@ -329,8 +330,10 @@ new server({cert: dev});                        // the key comes with it
         <tr><td><code>c.toPKCS12([{password}])</code></td><td>Leaf, chain and key as PKCS#12 in an
             <code>ArrayBuffer</code>; needs the key.</td></tr>
         <tr><td><code>c.save(path[, {privateKey}])</code><br><code>await c.saveAsync(...)</code></td>
-            <td>Write <code>toPEM()</code> to a file, off the script's thread. With the key the file is made
-            owner-only (0600) before the key is written.</td></tr>
+            <td>Write <code>toPEM()</code> to a file, off the script's thread. A new file takes the place of an
+            old one, so a reader sees the old or the new one and a failure leaves the old one as it was; a link
+            stays, and the file it names is replaced. With the key the file is made owner-only (0600) before
+            the key is written.</td></tr>
     </tbody>
 </table>
 
@@ -348,7 +351,7 @@ the problem:</p>
     private key</code>, <code>the CryptoKey is not a private key</code>, <code>the CryptoKey can not sign</code>,
     <code>SLH-DSA certificates are not supported</code>;</li>
     <li>files: <code>can not read "path": reason</code>, <code>is larger than 16 MiB - not a certificate</code>,
-    <code>can not write "path"</code>;</li>
+    <code>cannot write "path": reason</code>;</li>
     <li>options: <code>unknown option "x" - use ...</code>, <code>... must be a string</code>, <code>... must be
     true or false</code>, <code>... must be a Date or milliseconds since 1970</code>, and for <code>create</code>
     <code>subject is missing</code>, <code>unknown subject field</code>, <code>is not a DNS name, an IP, an email or
@@ -474,7 +477,7 @@ sign more than once. Claims set twice keep the last value.</p>
 returns a decoded token. Use it to read <code>kid</code> before choosing a key; trust nothing in it until
 <code>verify()</code> has passed. A malformed token throws: <code>malformed token: a JWT has 3 parts separated by
 '.', this has N</code>, <code>... it is not base64url JSON (...)</code>, also for
-objects and arrays nested deeper than 1000 levels, <code>... its header or payload is not a
+objects and arrays nested deeper than 100 levels, <code>... its header or payload is not a
 JSON object</code>.</p>
 <table>
     <thead><tr><th>Property / method</th><th>Value</th></tr></thead>
@@ -535,6 +538,8 @@ be trusted:</p>
         <tr><td><code>malformed_token</code></td><td><code>malformed token: ...</code> as for <code>decode()</code></td></tr>
         <tr><td><code>wrong_algorithm</code></td><td><code>algorithm "RS256" is not allowed - add it with
             allowAlgorithm()</code>, <code>the token has no "alg" header</code></td></tr>
+        <tr><td><code>unsupported_critical_header</code></td><td><code>the token needs header extensions ("crit"), and
+            none is supported</code></td></tr>
         <tr><td><code>invalid_signature</code></td><td><code>invalid signature</code></td></tr>
         <tr><td><code>missing_claim</code></td><td><code>claim "iss" is missing</code></td></tr>
         <tr><td><code>claim_type_mismatch</code></td><td><code>claim "exp" has the wrong type</code></td></tr>
@@ -618,6 +623,7 @@ reads it there; a plugin that makes its own implementation and hands it to a scr
         <tr><td><a href="certificate_load.voda.html">certificate_load.voda</a></td><td>save with the key, load PEM and PKCS#12, a key in its own file, inspect every property</td></tr>
         <tr><td><a href="certificate_verify.voda.html">certificate_verify.voda</a></td><td>verify a chain: trust anchors, hostname, time, purpose, and the failures</td></tr>
         <tr><td><a href="certificate_tasks.voda.html">certificate_tasks.voda</a></td><td>a certificate sent to a task that runs a TLS server with it</td></tr>
+        <tr><td><a href="certificate_task_server.js.html">certificate_task_server.js</a></td><td>helper: the task of <code>certificate_tasks.voda</code></td></tr>
         <tr><td><a href="jwt_hmac.voda.html">jwt_hmac.voda</a></td><td>create, decode and verify HS256 tokens, and each way verification fails</td></tr>
         <tr><td><a href="jwt_https.voda.html">jwt_https.voda</a></td><td>an HTTPS API that checks ES256 Bearer tokens, the key taken from a certificate</td></tr>
         <tr><td><a href="web_crypto.voda.html">web_crypto.voda</a></td><td>randomness, SHA-3, PBKDF2, authenticated encryption, and wrapping</td></tr>

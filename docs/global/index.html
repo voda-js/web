@@ -33,7 +33,7 @@
     <h1>global</h1>
     <p class="spec">always-loaded globals</p>
     <p class="lead">
-        The <code>console</code> global, Node.js-compatible timers, URL, text encoding, and Base64 APIs.
+        The <code>console</code> global, Node.js-compatible timers, URL, URLPattern, text encoding, and Base64 APIs.
     </p>
 </header>
 
@@ -46,12 +46,15 @@
         <tr><td><code>log("%s %d %j %%", ...)</code></td><td>printf placeholders: string, integer, JSON, literal percent</td></tr>
         <tr><td><code>assert(condition, message)</code></td><td>prints only when the condition is false</td></tr>
         <tr><td><code>count(label)</code>, <code>countReset(label)</code></td><td>per-label counter</td></tr>
-        <tr><td><code>group(label)</code>, <code>groupEnd()</code></td><td>indented groups</td></tr>
+        <tr><td><code>group(label)</code>, <code>groupCollapsed(label)</code>, <code>groupEnd()</code></td><td>indented groups; the first two do the same</td></tr>
         <tr><td><code>table(value)</code></td><td>tabular output</td></tr>
-        <tr><td><code>time(label)</code>, <code>timeEnd(label)</code></td><td>measure a block</td></tr>
+        <tr><td><code>time(label)</code>, <code>timeLog(label)</code>, <code>timeEnd(label)</code></td><td>measure a block; <code>timeLog()</code> prints the time so far</td></tr>
+        <tr><td><code>profile</code>, <code>profileEnd</code>, <code>timeStamp</code></td><td>do nothing</td></tr>
         <tr><td><code>dir(value)</code></td><td>inspect a value</td></tr>
     </tbody>
 </table>
+<p>A method never throws. It works without its object too, as in <code>const {log} = console</code> or
+<code>promise.catch(console.error)</code>, and a script can replace it.</p>
 
 <h2>timers</h2>
 <table>
@@ -105,18 +108,32 @@ and <code>Symbol.asyncDispose</code>.</p>
         <tr><td><code>queueMicrotask(callback)</code></td><td>Run <code>callback</code> as a promise job: after the current code, in FIFO order with <code>Promise</code> reactions and <code>post()</code>. No arguments are passed, <code>this</code> is <code>undefined</code>, and the return value is ignored. Returns <code>undefined</code>; a non-function throws <code>TypeError</code>.</td></tr>
     </tbody>
 </table>
-<p class="note">A callback that throws is an uncaught exception: the script fails with it and the jobs queued behind it do not run. Timers and I/O run after the microtask queue is empty.</p>
+<p class="note">A callback that throws is an uncaught exception: the script fails with it and the jobs queued behind it do not run, unless a handler of the global <code>error</code> event cancels it. Timers and I/O run after the microtask queue is empty.</p>
 
 <h2>structuredClone</h2>
 <table>
     <thead><tr><th>API</th><th>Behavior</th></tr></thead>
     <tbody>
-        <tr><td><code>structuredClone(value[, options])</code></td><td>Deep copy of <code>value</code>. Cycles and repeated references keep their identity; own enumerable string-keyed properties are copied as data properties. Supports primitives, plain objects and arrays (holes preserved), <code>Date</code>, <code>RegExp</code>, <code>Map</code>, <code>Set</code>, <code>Error</code> (name, message and stack), boxed primitives, <code>ArrayBuffer</code> (including resizable), typed arrays and <code>DataView</code>.</td></tr>
+        <tr><td><code>structuredClone(value[, options])</code></td><td>Deep copy of <code>value</code>. Cycles and repeated references keep their identity; own enumerable string-keyed properties are copied as data properties. Supports primitives, plain objects and arrays (holes preserved), <code>Date</code>, <code>RegExp</code>, <code>Map</code>, <code>Set</code>, <code>Error</code> and <code>DOMException</code> (name, message and stack), boxed primitives, <code>ArrayBuffer</code> (including resizable), typed arrays and <code>DataView</code>.</td></tr>
         <tr><td>voda objects</td><td>Buffers, packets and samples (<code>media.plugin</code> and other plugins) are kept by reference: the clone is a new object for the same native object, one per native object however many JS objects hold it. A writable one throws unless it is in <code>options.transfer</code>. A connection (<code>voda:net</code>) has one owner and always throws, transferred or not; send it to a task instead.</td></tr>
         <tr><td><code>options.transfer</code></td><td>An iterable of <code>ArrayBuffer</code>s and voda objects to transfer instead of copy, applied only after the clone succeeds: each buffer is detached, and each voda object is taken out of its JS object, whose members then throw a <code>TypeError</code>. What is listed but not in the value is given up all the same. A failed clone leaves everything listed as it was.</td></tr>
     </tbody>
 </table>
-<p class="note">Functions, symbols, promises, weak collections, proxies, <code>SharedArrayBuffer</code> and native handles are not serializable and throw an <code>Error</code> named <code>DataCloneError</code>. The runtime does not provide <code>DOMException</code>. A graph nested deeper than 1000 objects is rejected with the same error. <code>options</code> must be an object or <code>null</code>; <code>options.transfer</code> must be iterable; an object listed twice, or one that is neither an <code>ArrayBuffer</code> nor a voda object, throws a <code>DataCloneError</code>.</p>
+<p class="note">Functions, symbols, promises, weak collections, proxies, <code>SharedArrayBuffer</code> and native handles are not serializable and throw a <a href="#domexception"><code>DOMException</code></a> named <code>DataCloneError</code>. A graph nested deeper than 1000 objects is rejected with the same error. <code>options</code> must be an object or <code>null</code>; <code>options.transfer</code> must be iterable; an object listed twice, or one that is neither an <code>ArrayBuffer</code> nor a voda object, throws a <code>DataCloneError</code>.</p>
+
+<h2 id="domexception">DOMException</h2>
+<p>The error of the web standards: <code>atob</code>, <code>btoa</code>, <code>structuredClone</code>, messages of tasks and
+Web Crypto throw it. Its <code>name</code> says what went wrong. It is an <code>Error</code>, with a <code>stack</code>.</p>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new DOMException([message[, name]])</code></td><td>Both are converted to strings. <code>message</code> is <code>""</code> and <code>name</code> is <code>"Error"</code> when missing.</td></tr>
+        <tr><td><code>name</code>, <code>message</code></td><td>Read-only strings.</td></tr>
+        <tr><td><code>code</code></td><td>The number that an old name has, such as 20 for <code>"AbortError"</code>; 0 for all others. Compare <code>name</code> in new code.</td></tr>
+        <tr><td><code>DOMException.ABORT_ERR</code> and the other 24 constants</td><td>These numbers, on the class and on its instances.</td></tr>
+    </tbody>
+</table>
+<p class="note"><code>structuredClone()</code> and messages copy it as a <code>DOMException</code>; it cannot be transferred. The <code>AbortError</code> of <code>node:timers/promises</code> is an <code>Error</code> with a <code>code</code>, as in Node.js.</p>
 
 <h2>Web Crypto</h2>
 <p><code>crypto</code>, <code>Crypto</code>, <code>SubtleCrypto</code> and <code>CryptoKey</code>
@@ -133,8 +150,8 @@ are available without imports. See the <a href="../crypto/index.html#web-crypto"
 </table>
 <p>Both functions convert the first argument to a string; omitting it or supplying a
 <code>Symbol</code> throws a <code>TypeError</code>. Malformed Base64 (including the URL-safe
-alphabet) and characters outside Latin-1 in <code>btoa</code> throw an <code>Error</code>
-named <code>InvalidCharacterError</code>. The runtime does not provide <code>DOMException</code>.</p>
+alphabet) and characters outside Latin-1 in <code>btoa</code> throw a <a href="#domexception"><code>DOMException</code></a>
+named <code>InvalidCharacterError</code>.</p>
 
 <h2 id="url">URL and URLSearchParams</h2>
 <p>Both constructors are available on <code>globalThis</code> without imports.</p>
@@ -150,15 +167,13 @@ named <code>InvalidCharacterError</code>. The runtime does not provide <code>DOM
         <tr><td><code>searchParams</code></td><td>Read-only, same <code>URLSearchParams</code> object on every access. Changing <code>search</code> or <code>href</code> refreshes its contents; mutating it updates the URL query.</td></tr>
     </tbody>
 </table>
-<p class="note">URL parsing and relative resolution follow Boost.URL's RFC 3986 rules.
-As browsers do, the parser percent-encodes what the userinfo, path, query and fragment
-cannot hold as written &mdash; spaces, quotes, <code>&lt;</code> <code>&gt;</code>, non-ASCII
-text as UTF-8 &mdash; in the input and the base: <code>new URL("./a b.voda", base)</code> works.
-It also encodes <code>| [ ] \ ^ { }</code> and a second <code>#</code>, which browsers keep, and a
-bare <code>%</code> as <code>%25</code>; an escape such as <code>%20</code> stays. Use ASCII
-(or already converted Punycode) hostnames. The parser does not perform browser-specific recovery for
-backslashes, alternate IPv4 numbers, or Windows file paths. Component serialization can
-normalize percent escapes differently from browsers. There is no object URL registry.</p>
+<p class="note">Parsing follows the <a href="https://url.spec.whatwg.org/">URL Standard</a>, as in browsers:
+what a part cannot hold is percent-encoded (<code>new URL("./a b.voda", base)</code> works), an escape and a bare
+<code>%</code> stay, the hosts of <code>http</code>, <code>https</code>, <code>ws</code>, <code>wss</code>, <code>ftp</code> and
+<code>file</code> become ASCII (<code>café.example</code> is <code>xn--caf-dma.example</code>), <code>\</code> is a
+<code>/</code> in them, and <code>http://0x7f.1/</code> is <code>http://127.0.0.1/</code>. <code>import</code> and the clients of
+<a href="../net/index.html"><code>voda:net</code></a> read URLs with the same parser, so a host that you checked is the host
+they connect to. There are no <code>blob:</code> URLs of objects.</p>
 
 <table>
     <thead><tr><th>URLSearchParams API</th><th>Behavior</th></tr></thead>
@@ -187,15 +202,43 @@ reports <code>[object URL]</code> and <code>[object URLSearchParams]</code>.
 <code>URL.parse()</code> always returns a plain <code>URL</code>. A URL and its
 <code>searchParams</code> keep each other alive and are collected together.</p>
 
+<h2 id="url-pattern">URLPattern</h2>
+<p>Matches URLs, for example to find the route of a request. A pattern has eight parts: <code>protocol</code>,
+<code>username</code>, <code>password</code>, <code>hostname</code>, <code>port</code>, <code>pathname</code>,
+<code>search</code> and <code>hash</code>. A part that you leave out matches everything.</p>
+<table>
+    <thead><tr><th>Text in a part</th><th>Matches</th></tr></thead>
+    <tbody>
+        <tr><td><code>/books/:id</code></td><td>One piece up to the next <code>/</code> (in a <code>hostname</code> up to the next <code>.</code>), as the group <code>id</code>.</td></tr>
+        <tr><td><code>*</code></td><td>Everything, as a group with a number: <code>0</code>, <code>1</code>, &hellip;</td></tr>
+        <tr><td><code>:page(\d+)</code>, <code>(\d+)</code></td><td>A regular expression, with the flag <code>v</code>.</td></tr>
+        <tr><td><code>{/old}?</code>, <code>:id?</code>, <code>:path+</code>, <code>:path*</code></td><td>Optional, one or more, any number. Braces make a group without a name.</td></tr>
+    </tbody>
+</table>
+<table>
+    <thead><tr><th>API</th><th>Behavior</th></tr></thead>
+    <tbody>
+        <tr><td><code>new URLPattern({pathname, hostname, &hellip;, baseURL}[, options])</code></td><td>A pattern from its parts.</td></tr>
+        <tr><td><code>new URLPattern(text[, baseURL][, options])</code></td><td>A pattern from a whole URL. A relative one needs <code>baseURL</code>.</td></tr>
+        <tr><td><code>options.ignoreCase</code></td><td><code>true</code> matches <code>/A</code> with <code>/a</code>.</td></tr>
+        <tr><td><code>test(input[, baseURL])</code></td><td><code>true</code> if the input matches. The input is a URL, or an object with parts. A text that is not a URL does not match.</td></tr>
+        <tr><td><code>exec(input[, baseURL])</code></td><td><code>null</code>, or an object with <code>inputs</code> and, for every part, <code>{input, groups}</code>. A group that was left out is <code>undefined</code>. The groups are text of a URL: decode them with <code>decodeURIComponent()</code>.</td></tr>
+        <tr><td><code>protocol</code> &hellip; <code>hash</code>, <code>hasRegExpGroups</code></td><td>The parts of the pattern, and if one has a regular expression.</td></tr>
+    </tbody>
+</table>
+<p>A pattern that is not valid, and an object with a second <code>baseURL</code>, throw a <code>TypeError</code>.
+A pattern is compiled once, so keep it. A regular expression from somebody else can take very long, as
+with <code>RegExp</code>.</p>
+
 <h2 id="text-encoding">TextEncoder and TextDecoder</h2>
-<p>Both UTF-8 constructors are available on <code>globalThis</code> without imports.</p>
+<p>Both are available on <code>globalThis</code> without imports. The encoder writes UTF-8. The decoder reads UTF-8, UTF-16 and windows-1252. <a href="../web/index.html#streams"><code>TextEncoderStream</code> and <code>TextDecoderStream</code></a> do the same in a pipe.</p>
 <table>
     <thead><tr><th>API</th><th>Behavior</th></tr></thead>
     <tbody>
         <tr><td><code>new TextEncoder()</code>, <code>encoder.encoding</code></td><td>Create a UTF-8 encoder; the read-only encoding is <code>"utf-8"</code>.</td></tr>
         <tr><td><code>encoder.encode([input])</code></td><td>Convert the input to a string and return UTF-8 bytes in a new <code>Uint8Array</code>. Missing or <code>undefined</code> input is the empty string. Lone surrogates encode as <code>U+FFFD</code>.</td></tr>
         <tr><td><code>encoder.encodeInto(input, destination)</code></td><td>Write complete characters into a writable <code>Uint8Array</code>. Returns <code>{read, written}</code> in UTF-16 code units read and bytes written. A detached or out-of-bounds destination has no capacity. A non-<code>Uint8Array</code> or immutable destination throws <code>TypeError</code>.</td></tr>
-        <tr><td><code>new TextDecoder([label[, options]])</code></td><td>Accepts <code>utf-8</code> (default), <code>utf8</code>, <code>unicode-1-1-utf-8</code>, <code>unicode11utf8</code>, <code>unicode20utf8</code>, and <code>x-unicode20utf8</code>, ignoring ASCII case and surrounding ASCII whitespace. Other labels, including legacy encodings, throw <code>RangeError</code>.</td></tr>
+        <tr><td><code>new TextDecoder([label[, options]])</code></td><td>Accepts the labels of the Encoding Standard for <code>utf-8</code> (default), <code>utf-16le</code> (also <code>utf-16</code>), <code>utf-16be</code> and <code>windows-1252</code> (also <code>latin1</code>, <code>ascii</code> and <code>iso-8859-1</code>), ignoring ASCII case and surrounding ASCII whitespace. The other legacy encodings throw <code>RangeError</code>.</td></tr>
         <tr><td><code>decoder.encoding</code>, <code>decoder.fatal</code>, <code>decoder.ignoreBOM</code></td><td>Read-only encoding and options. <code>fatal: true</code> throws <code>TypeError</code> on malformed data instead of replacing it with <code>U+FFFD</code>. <code>ignoreBOM: true</code> returns the initial BOM as text rather than stripping it. Both flags default to <code>false</code>.</td></tr>
         <tr><td><code>decoder.decode([input[, options]])</code></td><td>Read an <code>ArrayBuffer</code>, <code>SharedArrayBuffer</code>, typed array, or <code>DataView</code>. Missing, <code>undefined</code>, detached, and out-of-bounds input supply no bytes. Other input types throw <code>TypeError</code>. Use <code>{stream: true}</code> to retain an incomplete character across calls; call <code>decode()</code> to flush and reset.</td></tr>
     </tbody>
@@ -212,8 +255,10 @@ reports <code>[object URL]</code> and <code>[object URLSearchParams]</code>.
         <tr><td><a href="microtask.voda.html">microtask.voda</a></td><td>microtask ordering with promises and timers</td></tr>
         <tr><td><a href="structured_clone.voda.html">structured_clone.voda</a></td><td>graph copy, built-ins, buffer transfer and errors</td></tr>
         <tr><td><a href="structured_clone_objects.voda.html">structured_clone_objects.voda</a></td><td>voda objects by reference, transferred, and the connection refusal</td></tr>
+        <tr><td><a href="dom_exception.voda.html">dom_exception.voda</a></td><td>tell errors apart by name, and raise one</td></tr>
         <tr><td><a href="base64.voda.html">base64.voda</a></td><td>encode bytes and decode a Base64 string</td></tr>
         <tr><td><a href="url.voda.html">url.voda</a></td><td>relative resolution and live query parameter edits</td></tr>
+        <tr><td><a href="url_pattern.voda.html">url_pattern.voda</a></td><td>the routes of a server with <code>URLPattern</code></td></tr>
         <tr><td><a href="text_encoding.voda.html">text_encoding.voda</a></td><td>UTF-8 encoding into a buffer and decoding a stream</td></tr>
     </tbody>
 </table>

@@ -138,6 +138,8 @@ While running, <code>drainAsync()</code> waits until all admitted and pending wr
         <tr><td><code>new audio()</code>, <code>new video()</code></td><td>an invalid frame</td></tr>
         <tr><td><code>.is_valid</code></td><td>true when the frame holds data</td></tr>
         <tr><td><code>.time</code></td><td>presentation time in microseconds</td></tr>
+        <tr><td><code>.channels</code>, <code>.samples_per_sec</code>, <code>.avg_bytes_per_sec</code>, <code>.bits_per_sample</code></td><td><code>audio</code> only: the format, 0 for an invalid frame</td></tr>
+        <tr><td><code>.assign(frame)</code></td><td>take over another frame of the same class</td></tr>
         <tr><td><code>.reset()</code></td><td>clear the frame</td></tr>
     </tbody>
 </table>

@@ -101,7 +101,7 @@
 </table>
 <p><code>exec</code> runs every statement in the text, in order. Parameters are only accepted when the text holds a single statement. <code>changes</code> is the total number of rows changed by the statements, <code>lastInsertRowid</code> the last inserted rowid. A transaction is ordinary SQL: <code>exec("BEGIN IMMEDIATE; ...; COMMIT")</code>.</p>
 <p class="note">A transaction is connection state: a <code>BEGIN</code> in one call stays open for later calls on the same object. Do not interleave async calls with a transaction unless you want them to join it.</p>
-<p>Parameters are either an array for <code>?</code>/<code>?1</code> placeholders, or an object for <code>:name</code>, <code>@name</code> and <code>$name</code> placeholders. Object keys may include or omit the prefix. A parameter is <code>null</code>, a boolean (stored as 0/1), a number, a string, an <code>ArrayBuffer</code> (BLOB), or a nested object/array (stored as JSON text). Every placeholder must be bound.</p>
+<p>Parameters are either an array for <code>?</code>/<code>?1</code> placeholders, or an object for <code>:name</code>, <code>@name</code> and <code>$name</code> placeholders. Object keys may include or omit the prefix. A parameter is <code>null</code>, a boolean (stored as 0/1), a number (a whole one up to 2<sup>53</sup> as INTEGER, others as REAL), a string, an <code>ArrayBuffer</code> (BLOB), or a nested object/array (stored as JSON text). Every placeholder must be bound.</p>
 <p>A row is an object keyed by column name. SQLite types map to JS: INTEGER and FLOAT become numbers, TEXT becomes a string, BLOB becomes an <code>ArrayBuffer</code>, and NULL becomes <code>null</code>. Duplicate column names collapse to the last column, like any object property.</p>
 <p class="note">Use <code>exec</code> or <code>statement.run</code> for writes; <code>query</code> and <code>queryOne</code> are for statements that return rows. A <code>RETURNING</code> clause works with <code>query</code>.</p>
 
@@ -155,7 +155,7 @@ with <code>uri</code> are refused.</p>
         <tr><td><code>createIfMissing</code></td><td><code>true</code></td><td>create the database file when it does not exist</td></tr>
         <tr><td><code>readOnly</code></td><td><code>false</code></td><td>open with <code>SQLITE_OPEN_READONLY</code></td></tr>
         <tr><td><code>errorIfExists</code></td><td><code>false</code></td><td>fail when the database file already exists</td></tr>
-        <tr><td><code>busyTimeout</code></td><td><code>5000</code></td><td>milliseconds to wait for a locked database</td></tr>
+        <tr><td><code>busyTimeout</code></td><td><code>5000</code></td><td>milliseconds to wait for a locked database. Set it here and not with <code>PRAGMA busy_timeout</code>, which also blocks the other async calls while many connections wait</td></tr>
         <tr><td><code>journalMode</code></td><td>SQLite default</td><td><code>"delete"</code>, <code>"truncate"</code>, <code>"persist"</code>, <code>"memory"</code>, <code>"wal"</code> or <code>"off"</code></td></tr>
         <tr><td><code>synchronous</code></td><td>SQLite default</td><td><code>"off"</code>, <code>"normal"</code>, <code>"full"</code>, <code>"extra"</code> or 0..3</td></tr>
         <tr><td><code>foreignKeys</code></td><td><code>false</code></td><td><code>PRAGMA foreign_keys</code></td></tr>

@@ -136,6 +136,11 @@ console.log(`inspect: ${failed_call(() =&gt; demo.inspect({f() {}}))}`);
 const n = demo.note("hello");
 check(n.implements("voda.buffer") &amp;&amp; n.name === "cpp_demo.note" &amp;&amp; n.size === 5 &amp;&amp; !n.writable, "note (make_object)");
 
+//  a File that the plugin made, and a Blob that it reads
+const report = demo.report("ready");
+check(report instanceof File &amp;&amp; report.name === "report.txt" &amp;&amp; await report.text() === "report: ready", "report (ifile)");
+check(demo.read_blob(new Blob(["ab"], {type: "a/b"})).sum === 97 + 98, "read_blob (iblob)");
+
 console.log("async: ok");
 
 //

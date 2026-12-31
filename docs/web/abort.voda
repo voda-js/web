@@ -1,0 +1,30 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  AbortSignal: cancel work by hand, after a time, or with whichever comes first.
+//
+import {setTimeout as sleep} from "node:timers/promises";
+
+//  any function can take a signal
+async function count(signal) {
+    for (let i = 0; ; ++i) {
+        signal.throwIfAborted();
+        if (i === 3) return i;
+        await sleep(5);
+    }
+}
+console.log(await count(new AbortController().signal));         // 3
+
+const user = new AbortController();
+const signal = AbortSignal.any([user.signal, AbortSignal.timeout(20)]);
+signal.addEventListener("abort", () => console.log("stopped by", signal.reason.name));  // stopped by TimeoutError
+try {
+    await sleep(10_000, undefined, {signal});
+} catch (error) {
+    console.log(error.name, error.cause === signal.reason);     // AbortError true
+}
+
+user.abort(new Error("too late"));
+console.log(signal.reason.name);                                // TimeoutError

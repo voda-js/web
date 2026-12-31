@@ -1,0 +1,70 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  fetch(): JSON, a form with a file, a response read in parts, errors, a time limit and cancelling.
+//  The server is in this script too, so it runs without the Internet.
+//
+import {server} from "voda:net:http";
+
+const listener = new server();
+const port = listener.listen(0, "127.0.0.1");
+const url = `http://127.0.0.1:${port}`;
+
+async function answer(peer) {
+    for (let request; (request = await peer.readAsync()) !== null;) {
+        if (request.path === "/slow") await new Promise(resolve => setTimeout(resolve, 300));
+        if (request.path === "/lines") await peer.respondAsync(200, "one\ntwo\nthree\n".repeat(1000));
+        else if (request.path === "/missing") await peer.respondAsync(404, "nothing here");
+        else await peer.respondAsync(200, request.body, {"content-type": request.headers["content-type"] ?? "text/plain"});
+    }
+}
+const peers = [];
+(async () => {
+    for (let peer; (peer = await listener.acceptAsync()) !== null; peers.push(peer)) answer(peer).catch(() => {});
+})();
+
+//  send and receive JSON; both requests use the same connection
+const response = await fetch(`${url}/echo`, {
+    method: "POST",
+    headers: {"content-type": "application/json"},
+    body: JSON.stringify({name: "voda"}),
+});
+console.log(response.status, await response.json());        // 200 {name: 'voda'}
+
+//  a form with a file
+const form = new FormData();
+form.append("title", "notes");
+form.append("file", new File(["some text"], "notes.txt", {type: "text/plain"}));
+const copy = await (await fetch(`${url}/echo`, {method: "POST", body: form})).formData();
+console.log(copy.get("title"), copy.get("file").name, await copy.get("file").text());   // notes notes.txt some text
+
+//  a large response, read as it arrives
+let lines = 0;
+for await (const text of (await fetch(`${url}/lines`)).textStream()) lines += text.split("\n").length - 1;
+console.log(lines, "lines");                                // 3000 lines
+
+//  a status like 404 is no error, a request that fails is
+const missing = await fetch(`${url}/missing`);
+console.log(missing.ok, missing.status);                    // false 404
+try {
+    await fetch("http://127.0.0.1:1/");
+} catch (error) {
+    console.log(error.name, error.message);                 // TypeError fetch failed: Connection refused
+}
+
+//  a time limit, and an own signal
+try {
+    await fetch(`${url}/slow`, {signal: AbortSignal.timeout(50)});
+} catch (error) {
+    console.log(error.name);                                // TimeoutError
+}
+const controller = new AbortController();
+const cancelled = fetch(`${url}/slow`, {signal: controller.signal}).catch(error => error.name);
+controller.abort();
+console.log(await cancelled);                               // AbortError
+
+//  fetch() keeps its connections open for the next request: the server closes its side
+listener.close();
+for (const peer of peers) peer.close();

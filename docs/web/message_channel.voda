@@ -1,0 +1,21 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  MessageChannel: two parts of a script that talk through ports.
+//
+const {port1, port2} = new MessageChannel();
+
+port2.onmessage = ({data}) => {
+    const sum = new Uint8Array(data.bytes).reduce((a, b) => a + b, 0);
+    port2.postMessage({id: data.id, sum});
+};
+
+const bytes = Uint8Array.of(1, 2, 3).buffer;
+port1.postMessage({id: 7, bytes}, [bytes]);                     //  moves the buffer
+console.log(bytes.detached);                                    // true
+
+const answer = await new Promise(resolve => { port1.onmessage = resolve; });
+console.log(answer.data);                                       // { id: 7, sum: 6 }
+port1.close();

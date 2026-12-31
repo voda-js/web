@@ -1,0 +1,20 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  The events of errors that nobody caught: log them in one place and keep running.
+//
+addEventListener("error", event => {
+    console.log("error:", event.message);
+    event.preventDefault();                                     //  without it the script ends here
+});
+addEventListener("unhandledrejection", event => {
+    console.log("rejection:", event.reason.message);
+    event.preventDefault();                                     //  without it voda logs it too
+});
+
+reportError(new TypeError("reported"));                         // error: Uncaught TypeError: reported
+Promise.reject(new Error("nobody waits"));                      // rejection: nobody waits
+setTimeout(() => { throw new RangeError("in a timer"); }, 1);   // error: Uncaught RangeError: in a timer
+setTimeout(() => console.log("still running"), 5);              // still running

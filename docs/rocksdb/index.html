@@ -155,7 +155,7 @@
         <tr><td><code>"append"</code></td><td>strings, ArrayBuffers</td><td>joined with <code>mergeSeparator</code> (default <code>""</code>); an ArrayBuffer on either side makes the result one</td></tr>
     </tbody>
 </table>
-<p>A missing key takes the operand as it is. An operand of the wrong type fails the read that needs it with a corruption error; a <code>put()</code> over the key replaces it. Without a merge operator, <code>merge()</code> is refused. A column family created later inherits the operator unless its own options name another.</p>
+<p>A missing key takes the operand as it is. A <code>merge()</code> with a value of the wrong type, or without a merge operator, throws and writes nothing; a batch with one writes nothing either. When the stored value has the wrong type, reading that key fails with a corruption error until a <code>put()</code> replaces it; other keys are not affected. A column family created later inherits the operator unless its own options name another.</p>
 
 <h2 id="limits">Folder limits</h2>
 <p>For a script with <a href="../async/index.html#folder-limits">folder limits</a> databases and checkpoints go in <code>data</code>, and relative names start there. A database cannot be in

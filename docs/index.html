@@ -96,10 +96,11 @@
 
 <section class="card">
     <h2>global</h2>
-    <p class="spec">always-loaded globals &mdash; console, timers, URL, encoding</p>
+    <p class="spec">always-loaded globals &mdash; console, timers, URL, encoding, structuredClone</p>
     <p>
-        The <code>console</code> global, Node.js-compatible timers, URL and query
-        handling, and UTF-8 and Base64 encoding.
+        The <code>console</code> global, Node.js-compatible timers, URL, query and
+        <code>URLPattern</code> handling, UTF-8 and Base64 encoding, <code>structuredClone()</code>,
+        <code>queueMicrotask()</code> and <code>DOMException</code>.
     </p>
     <p class="docs-link"><a href="global/index.html">global API documentation &rarr;</a></p>
     <table>
@@ -111,18 +112,65 @@
                 <td>setTimeout/setInterval/setImmediate, unref, <code>using</code>, <code>timers/promises</code></td></tr>
             <tr><td class="file"><a href="global/url.voda.html">url.voda</a></td>
                 <td>relative URLs and live query parameter edits</td></tr>
+            <tr><td class="file"><a href="global/url_pattern.voda.html">url_pattern.voda</a></td>
+                <td>the routes of a server with <code>URLPattern</code></td></tr>
             <tr><td class="file"><a href="global/text_encoding.voda.html">text_encoding.voda</a></td>
                 <td>UTF-8 encoding into a buffer and decoding across chunks</td></tr>
+            <tr><td class="file"><a href="global/base64.voda.html">base64.voda</a></td>
+                <td>encode bytes and decode a Base64 string</td></tr>
+            <tr><td class="file"><a href="global/structured_clone.voda.html">structured_clone.voda</a></td>
+                <td>graph copy, built-ins, buffer transfer and errors</td></tr>
+            <tr><td class="file"><a href="global/structured_clone_objects.voda.html">structured_clone_objects.voda</a></td>
+                <td>voda objects by reference, transferred, and the connection refusal</td></tr>
+            <tr><td class="file"><a href="global/microtask.voda.html">microtask.voda</a></td>
+                <td>microtask ordering with promises and timers</td></tr>
+            <tr><td class="file"><a href="global/dom_exception.voda.html">dom_exception.voda</a></td>
+                <td>tell errors apart by name, and raise one</td></tr>
+        </tbody>
+    </table>
+</section>
+
+<section class="card">
+    <h2>web</h2>
+    <p class="spec">always-loaded globals of the web &mdash; fetch, events, abort signals, streams, Blob, compression, message channels</p>
+    <p>
+        <code>EventTarget</code> and events, <code>AbortController</code>, <code>fetch()</code>, streams, <code>Blob</code>, compression, <code>MessageChannel</code>,
+        the events of uncaught errors, <code>performance</code> and <code>navigator</code>.
+    </p>
+    <p class="docs-link"><a href="web/index.html">web API documentation &rarr;</a></p>
+    <table>
+        <thead><tr><th>Example</th><th>Shows</th></tr></thead>
+        <tbody>
+            <tr><td class="file"><a href="web/events.voda.html">events.voda</a></td>
+                <td>a class that sends events, listener options, cancelable events</td></tr>
+            <tr><td class="file"><a href="web/fetch.voda.html">fetch.voda</a></td>
+                <td>JSON, a form with a file, a response in parts, errors, a time limit</td></tr>
+            <tr><td class="file"><a href="web/fetch_h3.voda.html">fetch_h3.voda</a></td>
+                <td>HTTP/3 with the option <code>protocol</code>, and with an offer of the server; needs a certificate</td></tr>
+            <tr><td class="file"><a href="web/abort.voda.html">abort.voda</a></td>
+                <td>cancel work, time limits, several signals in one</td></tr>
+            <tr><td class="file"><a href="web/global_events.voda.html">global_events.voda</a></td>
+                <td>uncaught errors and rejected promises that nobody handles</td></tr>
+            <tr><td class="file"><a href="web/message_channel.voda.html">message_channel.voda</a></td>
+                <td>two ports, a transferred buffer and a reply</td></tr>
+            <tr><td class="file"><a href="web/streams.voda.html">streams.voda</a></td>
+                <td>a source that is read as needed, a pipe with a transform, a signal that ends it</td></tr>
+            <tr><td class="file"><a href="web/byte_streams.voda.html">byte_streams.voda</a></td>
+                <td>bytes read into a buffer of the caller, text that arrives in pieces</td></tr>
+            <tr><td class="file"><a href="web/blob.voda.html">blob.voda</a></td>
+                <td>a Blob from parts, slices, a File in a message, a large one in pieces</td></tr>
+            <tr><td class="file"><a href="web/compression.voda.html">compression.voda</a></td>
+                <td>gzip a text and read it back, with a limit</td></tr>
         </tbody>
     </table>
 </section>
 
 <section class="card">
     <h2>utils</h2>
-    <p class="spec">import &hellip; from <code>"voda:utils"</code> &mdash; logger, stopwatch</p>
+    <p class="spec">import &hellip; from <code>"voda:utils"</code> &mdash; logger, stopwatch, sleep</p>
     <p>
-        The always-loaded module: an spdlog-backed <code>logger</code> and a
-        <code>stopwatch</code>.
+        The always-loaded module: an spdlog-backed <code>logger</code>, a
+        <code>stopwatch</code> and <code>sleep()</code>.
     </p>
     <p class="docs-link"><a href="utils/index.html">utils API documentation &rarr;</a></p>
     <table>
@@ -132,6 +180,8 @@
                 <td>named loggers, levels and aliases, custom spdlog pattern, flush</td></tr>
             <tr><td class="file"><a href="utils/stopwatch.voda.html">stopwatch.voda</a></td>
                 <td>durations in h/m/s/ms/us/ns, reset, start time point</td></tr>
+            <tr><td class="file"><a href="utils/sleep.voda.html">sleep.voda</a></td>
+                <td>coroutine sleeps in ns/us/ms/s/minutes/hours, zero and negative durations</td></tr>
         </tbody>
     </table>
 </section>
@@ -172,7 +222,7 @@
 
 <section class="card">
     <h2>async</h2>
-    <p class="spec">import &hellip; from <code>"voda:async"</code> &mdash; process, task, source, sink, timer</p>
+    <p class="spec">import &hellip; from <code>"voda:async"</code> &mdash; process, task, thread, coro, source, sink, timer</p>
     <p>
         Child processes with line-oriented output, scripts run as task instances
         on a shared thread pool or as coros inside the calling script, named in-process sources and sinks, and a precise timer.
@@ -187,6 +237,8 @@
                 <td><code>runAsync()</code>, <code>start()</code> and <code>waitAsync()</code>, concurrency, a failing instance, <code>stopAsync()</code></td></tr>
             <tr><td class="file"><a href="async/worker.js.html">worker.js</a></td>
                 <td>helper: one task instance, run by <code>task.voda</code></td></tr>
+            <tr><td class="file"><a href="async/thread.voda.html">thread.voda</a></td>
+                <td>simultaneous dedicated instances, a subsequent run on an idle worker, and uncached startup options</td></tr>
             <tr><td class="file"><a href="async/coro.voda.html">coro.voda</a></td>
                 <td>a script inside the calling one: an HTTP server with a page that is loaded once, messages, errors, <code>close()</code></td></tr>
             <tr><td class="file"><a href="async/coro_page.js.html">coro_page.js</a></td>
@@ -206,7 +258,7 @@
             <tr><td class="file"><a href="async/calculator.js.html">calculator.js</a></td>
                 <td>helper: a listening task instance, run by <code>messages.voda</code></td></tr>
             <tr><td class="file"><a href="async/connections.voda.html">connections.voda</a></td>
-                <td>a server hands each connection and its request to a pool task in one message; a worker hands one back</td></tr>
+                <td>a pool task per connection with <code>server.start(task)</code>; each instance asks the server for its settings by message</td></tr>
             <tr><td class="file"><a href="async/handler.js.html">handler.js</a></td>
                 <td>helper: the pool task of <code>connections.voda</code></td></tr>
             <tr><td class="file"><a href="async/transfer.voda.html">transfer.voda</a></td>
@@ -263,6 +315,8 @@
                 <td>hashing, key derivation, authenticated encryption, and wrapping</td></tr>
             <tr><td class="file"><a href="crypto/web_crypto_keys.voda.html">web_crypto_keys.voda</a></td>
                 <td>Ed25519 signing and X25519 key agreement</td></tr>
+            <tr><td class="file"><a href="crypto/web_crypto_pq.voda.html">web_crypto_pq.voda</a></td>
+                <td>post-quantum ML-DSA and SLH-DSA signatures with context strings, ML-KEM key encapsulation, and their key formats</td></tr>
             <tr><td class="file"><a href="crypto/certificate_create.voda.html">certificate_create.voda</a></td>
                 <td>a private CA and a server certificate for HTTPS</td></tr>
             <tr><td class="file"><a href="crypto/certificate_load.voda.html">certificate_load.voda</a></td>
@@ -271,6 +325,10 @@
                 <td>chain, hostname, time and purpose checks</td></tr>
             <tr><td class="file"><a href="crypto/certificate_tasks.voda.html">certificate_tasks.voda</a></td>
                 <td>a certificate shared with a task running a TLS server</td></tr>
+            <tr><td class="file"><a href="crypto/certificate_task_server.js.html">certificate_task_server.js</a></td>
+                <td>helper: the task of <code>certificate_tasks.voda</code></td></tr>
+            <tr><td class="file"><a href="crypto/certificate_pq.voda.html">certificate_pq.voda</a></td>
+                <td>an ML-DSA CA and server certificate used by HTTPS, and an ML-KEM certificate for key exchange</td></tr>
             <tr><td class="file"><a href="crypto/jwt_hmac.voda.html">jwt_hmac.voda</a></td>
                 <td>HS256 tokens: create, decode, verify, and the failures</td></tr>
             <tr><td class="file"><a href="crypto/jwt_https.voda.html">jwt_https.voda</a></td>
@@ -352,6 +410,10 @@
                 <td>named exports and namespace imports of a local <code>.voda</code> file</td></tr>
             <tr><td class="file"><a href="core_js/greet.voda.html">greet.voda</a></td>
                 <td>helper module imported by <code>modules.voda</code></td></tr>
+            <tr><td class="file"><a href="core_js/import_meta.voda.html">import_meta.voda</a></td>
+                <td><code>import.meta.url</code> and <code>import.meta.main</code>, and a module loading a file relative to itself</td></tr>
+            <tr><td class="file"><a href="core_js/locate.voda.html">locate.voda</a></td>
+                <td>helper module imported by <code>import_meta.voda</code></td></tr>
             <tr><td class="file"><a href="core_js/script.voda.html">script.voda</a></td>
                 <td>the <code>script</code> global: identity, build, machine, environment, statistics, options, yield</td></tr>
         </tbody>
@@ -516,6 +578,14 @@
                 <td>loading FFmpeg, its versions and what the build can encode</td></tr>
             <tr><td class="file"><a href="FFmpeg/samples.voda.html">samples.voda</a></td>
                 <td>FFmpeg frames made, filled and read by media.plugin</td></tr>
+            <tr><td class="file"><a href="FFmpeg/codecs.voda.html">codecs.voda</a></td>
+                <td>H.264 and AAC: encoding, decoding, keyframes, a packet from bytes</td></tr>
+            <tr><td class="file"><a href="FFmpeg/converters.voda.html">converters.voda</a></td>
+                <td>scaling and converting frames, resampling audio into 20 ms frames</td></tr>
+            <tr><td class="file"><a href="FFmpeg/transcode.voda.html">transcode.voda</a></td>
+                <td>an MP4 written from generated frames and audio, read back, transcoded to Matroska and remuxed in memory</td></tr>
+            <tr><td class="file"><a href="FFmpeg/stream.voda.html">stream.voda</a></td>
+                <td>live streaming on loopback: an HTTP server output and a reader, a TCP receiver that waits, a timeout</td></tr>
         </tbody>
     </table>
 </section>
@@ -574,6 +644,14 @@
         <tbody>
             <tr><td class="file"><a href="skia/text.voda.html">text.voda</a></td>
                 <td>line, word and Thai breaks, and a paragraph wrapped at two widths</td></tr>
+            <tr><td class="file"><a href="skia/shapes.voda.html">shapes.voda</a></td>
+                <td>shapes, paths, a path operation and a transform, saved as <code>shapes.png</code> with media.plugin</td></tr>
+            <tr><td class="file"><a href="skia/effects.voda.html">effects.voda</a></td>
+                <td>gradients, an image pattern, filters, a dashed path, a blurred shadow and a card shadow, saved as <code>effects.png</code></td></tr>
+            <tr><td class="file"><a href="skia/overlay.voda.html">overlay.voda</a></td>
+                <td>a recorded lower third blended on an <code>i420</code> frame (overlay with bounds), saved as <code>overlay.png</code></td></tr>
+            <tr><td class="file"><a href="skia/live.voda.html">live.voda</a></td>
+                <td>graphics on live video: a clip decoded with FFmpeg.plugin, a recorded lower third and a running timecode blended into every YUV frame off the script thread, encoded again to <code>live.mp4</code></td></tr>
         </tbody>
     </table>
 </section>

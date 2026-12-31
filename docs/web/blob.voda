@@ -1,0 +1,25 @@
+#!/usr/bin/env voda
+//
+//  (c) 2026 voda.dev, Sofia (BG)
+//  All rights reserved.
+//
+//  Blob and File: bytes with a type, that are shared and not copied.
+//
+const blob = new Blob(["<h1>", "Grüße", "</h1>", new Uint8Array([10])], {type: "text/html"});
+console.log(blob.size, blob.type);                          // 17 text/html
+console.log(await blob.slice(4, 11).text());                // Grüße
+
+const file = new File([blob, "more"], "page.html", {type: blob.type, lastModified: Date.UTC(2026, 0, 1)});
+console.log(file.name, new Date(file.lastModified).getUTCFullYear(), file instanceof Blob);     // page.html 2026 true
+
+//  a clone or a message has the same bytes, in every script: nothing is copied
+const {port1, port2} = new MessageChannel();
+port1.postMessage({file});
+const {data} = await new Promise(resolve => { port2.onmessage = resolve; });
+console.log(data.file.name, data.file.size);                // page.html 21
+
+//  a large one is read in pieces
+const large = new Blob(Array(1000).fill(new Uint8Array(1000)));
+let size = 0;
+for await (const chunk of large.stream()) size += chunk.length;
+console.log(size);                                          // 1000000

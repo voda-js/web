@@ -56,7 +56,8 @@ the module.</p>
 </table>
 <p class="note"><code>space()</code> returns <code>{available, capacity, free}</code>. <code>status()</code> returns the file type, size, timestamps and permission flags.</p>
 <p><code>fileCopy()</code> rejects a destination that names the source, including hard-link
-and symlink aliases. It streams to the destination; a later write error or throwing
+and symlink aliases. The destination gets the permissions of the source, as with
+<code>copyFile()</code>. It streams to the destination; a later write error or throwing
 progress callback can leave a partial destination.</p>
 <p><code>copy()</code> refuses to copy a folder into itself. <code>directory()</code> lists everything before it
 calls <code>cb</code>, and throws when it cannot read a folder to its end.</p>
@@ -73,7 +74,7 @@ throw, and a recursive <code>copy()</code> refuses a folder that has links in it
     <code>groupRead</code>, <code>groupWrite</code>, <code>groupExec</code>,
     <code>othersRead</code>, <code>othersWrite</code>, <code>othersExec</code>,
     <code>setUid</code>, <code>setGid</code>, <code>stickyBit</code>. Combine with <code>|</code> and pass
-    <code>permReplace</code> to replace the mode, <code>permAdd</code> to add the bits or
+    <code>permReplace</code> to replace the mode (<code>permNone</code> is no permission at all), <code>permAdd</code> to add the bits or
     <code>permRemove</code> to remove them.
 </p>
 
@@ -84,12 +85,12 @@ throw, and a recursive <code>copy()</code> refuses a folder that has links in it
         <tr><td><code>new path(value)</code></td><td>construct from a string or another path</td></tr>
         <tr><td><code>.toString()</code></td><td>the path as a string</td></tr>
         <tr><td><code>.isAbsolute</code>, <code>.isRelative</code>, <code>.empty</code></td><td>flags</td></tr>
-        <tr><td><code>.rootPath</code>, <code>.parentPath</code>, <code>.filename</code>, <code>.stem</code>, <code>.extension</code></td><td>parts (path objects; call <code>toString()</code>)</td></tr>
-        <tr><td><code>.hasRootPath</code>, <code>.hasParentPath</code>, <code>.hasFilename</code>, <code>.hasExtension</code></td><td>part flags</td></tr>
-        <tr><td><code>.lexicallyNormal()</code>, <code>.lexicallyRelative(base)</code>, <code>.lexicallyProximate(base)</code></td><td>lexical operations</td></tr>
-        <tr><td><code>.replaceExtension(ext)</code>, <code>.removeFilename()</code>, <code>.append(p)</code>, <code>.concat(p)</code></td><td>modifiers</td></tr>
-        <tr><td><code>.assign(p)</code>, <code>.compare(p)</code></td><td>assign / compare</td></tr>
-        <tr><td><code>.exists()</code>, <code>.isDirectory()</code>, <code>.fileSize()</code>, <code>.lastWriteTime()</code></td><td>queries</td></tr>
+        <tr><td><code>.rootName</code>, <code>.rootDirectory</code>, <code>.rootPath</code>, <code>.relativePath</code>, <code>.parentPath</code>, <code>.filename</code>, <code>.stem</code>, <code>.extension</code></td><td>parts (path objects; call <code>toString()</code>)</td></tr>
+        <tr><td><code>.hasRootName</code>, <code>.hasRootDirectory</code>, <code>.hasRootPath</code>, <code>.hasRelativePath</code>, <code>.hasParentPath</code>, <code>.hasFilename</code>, <code>.hasStem</code>, <code>.hasExtension</code></td><td>part flags</td></tr>
+        <tr><td><code>.lexicallyNormal</code>, <code>.lexicallyRelative(base)</code>, <code>.lexicallyProximate(base)</code></td><td>lexical operations; <code>lexicallyNormal</code> is a property</td></tr>
+        <tr><td><code>.replaceExtension(ext)</code>, <code>.removeFilename()</code>, <code>.append(p)</code>, <code>.concat(p)</code>, <code>.makePreferred()</code>, <code>.clear()</code></td><td>modifiers; <code>makePreferred()</code> uses the separators of the platform</td></tr>
+        <tr><td><code>.assign(p)</code>, <code>.compare(p)</code>, <code>.hash</code></td><td>assign / compare; equal paths have the same <code>hash</code></td></tr>
+        <tr><td><code>.exists</code>, <code>.isDirectory</code>, <code>.fileSize</code>, <code>.lastWriteTime</code></td><td>queries of the disk (properties)</td></tr>
     </tbody>
 </table>
 
@@ -102,10 +103,11 @@ throw, and a recursive <code>copy()</code> refuses a folder that has links in it
         <tr><td><code>.isOpen</code>, <code>.pos</code>, <code>.size</code></td><td>state</td></tr>
         <tr><td><code>.seek(offset, origin)</code></td><td><code>0</code> begin, <code>1</code> current, <code>2</code> end</td></tr>
         <tr><td><code>.read([length])</code></td><td>read into an <code>ArrayBuffer</code></td></tr>
-        <tr><td><code>.write(value[, length])</code></td><td>write a string, an <code>ArrayBuffer</code>, or an object as JSON; return the byte count</td></tr>
+        <tr><td><code>.write(value[, length])</code></td><td>write a string, the bytes of an <code>ArrayBuffer</code>, a typed array or a <code>DataView</code>, or another object as JSON; return the byte count</td></tr>
         <tr><td><code>.close()</code></td><td>close the file</td></tr>
     </tbody>
 </table>
+<p>A path with a NUL character is an error: the system would open the file named by the part before it.</p>
 <p><code>read()</code> and <code>write()</code> return their results directly. With Asio file support
 (Linux with io_uring, or Windows with IOCP), the calling script suspends during transfers so
 other scripts on its thread can run. Transfers on other builds, and open, close, seek and

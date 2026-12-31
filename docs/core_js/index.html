@@ -36,6 +36,8 @@
         QuickJS with the voda module system. The examples show the engine itself
         and the always-present <code>script</code> global.
     </p>
+<!-- native-docs:begin -->
+<!-- native-docs:end -->
 </header>
 
 <h2>Language</h2>
@@ -238,7 +240,7 @@ native threads must also manage their lifetime through their return from plugin 
     A descriptor's status is positive for present, zero for missing, or
     negative with a JS exception pending.</li>
     <li><code>try_nonshared_buffer_bytes(value)</code> borrows a read-only byte span from an
-    ArrayBuffer or a typed-array view, including the view's offset and length. It returns
+    ArrayBuffer, a typed array or a DataView, including the view's offset and length. It returns
     <code>std::nullopt</code> for shared, detached or invalid memory. Consume the span
     before calling into JavaScript again, while the value is alive.</li>
     <li><code>structured_clone(ctx, value[, options])</code> returns an owned
@@ -247,9 +249,13 @@ native threads must also manage their lifetime through their return from plugin 
     object for the same <code>object_ptr</code>). <code>options.transfer</code>
     lists <code>ArrayBuffer</code>s to detach and voda objects to take
     (<code>take_object</code>) once the clone succeeded; a writable buffer or
-    sample clones only so, a connection never. Unsupported values raise a JS
-    <code>Error</code> named <code>DataCloneError</code>. Check
+    sample clones only so, a connection never. Unsupported values raise a
+    <code>DOMException</code> named <code>DataCloneError</code>. Check
     <code>is_exception()</code> before publishing the result.</li>
+    <li><code>throw_dom_exception(ctx, name, message)</code> (<code>dom_exception.h</code>) raises a
+    <code>DOMException</code>, <code>make_dom_exception()</code> makes one to reject a promise with, and
+    <code>read_dom_exception(ctx, value)</code> returns its name and message, or
+    <code>std::nullopt</code> for any other value.</li>
     <li><code>voda::payload</code> (<code>&lt;voda/payload.hpp&gt;</code>, no QuickJS) is a
     structured value that belongs to no script &mdash; the form of task args and messages.
     The nodes are one flat vector, the strings one pool; voda objects and bytes are shared,

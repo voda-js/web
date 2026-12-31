@@ -5,11 +5,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>voda: core features</title>
-<meta name="description" content="Tasks, threads, messages, signed apps, networking up to HTTP/3, Web Crypto, files, processes and embedding in the voda JavaScript runtime.">
+<meta name="description" content="Tasks, threads, messages, signed apps, fetch and the web APIs, networking up to HTTP/3, Web Crypto, files, processes and embedding in the voda JavaScript runtime.">
 <link rel="canonical" href="https://voda.dev/features.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="voda: core features">
-<meta property="og:description" content="Tasks, threads, messages, signed apps, networking up to HTTP/3, Web Crypto, files, processes and embedding in the voda JavaScript runtime.">
+<meta property="og:description" content="Tasks, threads, messages, signed apps, fetch and the web APIs, networking up to HTTP/3, Web Crypto, files, processes and embedding in the voda JavaScript runtime.">
 <meta property="og:url" content="https://voda.dev/features.html">
 <meta property="og:image" content="https://voda.dev/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -65,7 +65,7 @@
   <div><dt>Modules</dt><dd>ES modules from <code>.voda</code>, <code>.js</code> and <code>.mjs</code> files, with static and dynamic <code>import</code>. <code>import.meta.url</code> and <code>import.meta.main</code> are there.</dd></div>
   <div><dt>Caching</dt><dd>Sources and bytecode are cached in the process, so starting another instance of the same script does not compile it again. Set <code>is_cached: false</code> to read changes from disk while you develop.</dd></div>
   <div><dt><code>using</code></dt><dd>Tasks, instances, timers and sinks can be disposed at the end of a block.</dd></div>
-  <div><dt>The <code>script</code> object</dt><dd>Information about the running script: version, operating system, options, and counters that help to find leaks.</dd></div>
+  <div><dt>The <code>script</code> object</dt><dd>Information about the running script and its machine: version, operating system, architecture, host name, number of CPUs, process id, environment variables, options, and counters that help to find leaks.</dd></div>
 </dl>
 <p class="spec">There is no TypeScript support and no package manager.</p>
 </section>
@@ -78,7 +78,7 @@
   <div><dt><code>thread</code></dt><dd>The same API on a dedicated OS thread.</dd></div>
   <div><dt>Messages</dt><dd><code>post()</code> to tell, <code>sendAsync()</code> to ask, in both directions. Values are structured clones, with cycles and shared references kept.</dd></div>
   <div><dt>Transfers</dt><dd>Give up an <code>ArrayBuffer</code> or a native object instead of keeping a copy.</dd></div>
-  <div><dt><code>coro</code></dt><dd>Runs a script inside the calling one: the same thread, but its own globals, modules and options. It is loaded once and called many times, for a small part of the price of a task.</dd></div>
+  <div><dt><code>coro</code></dt><dd>Runs a script inside the calling one: the same thread, but its own globals, modules and options. It is loaded once and called many times, for a small part of the price of a task. Every run has a stack of its own, so many can wait at the same time.</dd></div>
   <div><dt>Startup options</dt><dd>Stack size, caching, <a href="#limits">folders and plugins</a>, set for each task.</dd></div>
   <div><dt>Stopping</dt><dd><code>stop()</code> works at any time. Owned instances are stopped first.</dd></div>
   <div><dt><code>timer</code></dt><dd>Calls a function at a fixed period. Unlike <code>setInterval()</code> it does not drift: a late tick does not move the ones after it. The function ends it by returning <code>false</code>.</dd></div>
@@ -217,7 +217,8 @@ console.log(reply.text);
 await conn.closeAsync();</code></pre></figure>
 <p>Text from a visitor is safe to put in a header value. A line break or another control character makes the call fail before anything is sent, so it cannot add a header or a second response.</p>
 <p>HTTP and WebSocket clients introduce themselves with <code>User-Agent: voda</code>, and servers with <code>Server: voda</code>. Set the header yourself to use another name. WebSocket servers and WebTransport always send <code>voda</code>.</p>
-<p class="spec">A global <code>fetch()</code> is not available today, and HTTP and HTTPS do not switch to HTTP/2 on their own. QUIC does not offer 0-RTT. WebTransport speaks drafts 02 and 07. gRPC has no compression or reflection, and a channel does not reconnect on its own.</p>
+<p>To only request something, use the global <a href="#globals"><code>fetch()</code></a>. It chooses between HTTP/1.1, HTTP/2 and HTTP/3 on its own.</p>
+<p class="spec">The clients of <code>voda:net:http</code> and <code>voda:net:https</code> stay with HTTP/1.1. QUIC does not offer 0-RTT. WebTransport speaks drafts 02 and 07. gRPC has no compression or reflection, and a channel does not reconnect on its own.</p>
 </section>
 
 <section id="crypto">
@@ -253,13 +254,30 @@ console.log(text.trim());</code></pre></figure>
 
 <section id="globals">
 <h2>Familiar globals</h2>
-<p>These are there in every script, without an import.</p>
+<p>These are there in every script, without an import. Together they are the <a href="https://min-common-api.proposal.wintertc.org/">Minimum Common Web API</a> (ECMA-429) of WinterTC, except for WebAssembly. We check them with the Web Platform Tests and test262.</p>
+<figure class="code"><figcaption>fetch.voda</figcaption><pre><code>const response = await fetch("https://example.com/", {
+    signal: AbortSignal.timeout(5000),
+});
+console.log(response.status, response.headers.get("content-type"));
+
+let size = 0;
+for await (const chunk of response.body) {
+    size += chunk.byteLength;       // parts, as they arrive
+}
+console.log(size, "bytes");</code></pre></figure>
 <dl class="rows">
+  <div><dt><code>fetch</code></dt><dd>With <code>Request</code>, <code>Response</code>, <code>Headers</code> and <code>FormData</code>. Connections are reused. HTTP/2 is used when the server speaks it, and HTTP/3 when the server offers it.</dd></div>
+  <div><dt>Streams</dt><dd><code>ReadableStream</code>, <code>WritableStream</code> and <code>TransformStream</code>, with text encoding and compression streams.</dd></div>
+  <div><dt>Events</dt><dd><code>EventTarget</code>, <code>Event</code>, <code>AbortController</code> and <code>AbortSignal</code>, and the events for uncaught errors and rejected promises.</dd></div>
+  <div><dt>Binary data</dt><dd><code>Blob</code> and <code>File</code>.</dd></div>
+  <div><dt>Channels</dt><dd><code>MessageChannel</code> and <code>MessagePort</code>.</dd></div>
   <div><dt><code>console</code></dt><dd>Log levels, groups, tables, counters and timers.</dd></div>
   <div><dt>Timers</dt><dd><code>setTimeout</code>, <code>setInterval</code> and <code>setImmediate</code>, with <code>ref</code> behavior as in Node.js. The modules <code>timers</code> and <code>timers/promises</code> work too.</dd></div>
   <div><dt>Text and data</dt><dd><code>TextEncoder</code>, <code>TextDecoder</code>, <code>atob</code>, <code>btoa</code>, <code>structuredClone</code>, <code>queueMicrotask</code>.</dd></div>
-  <div><dt>URLs</dt><dd><code>URL</code> and <code>URLSearchParams</code>.</dd></div>
+  <div><dt>URLs</dt><dd><code>URL</code>, <code>URLSearchParams</code> and <code>URLPattern</code>.</dd></div>
+  <div><dt>The rest</dt><dd><code>crypto</code>, <code>performance</code>, <code>navigator</code> and <code>DOMException</code>.</dd></div>
 </dl>
+<p class="spec">There is no global <code>WebSocket</code> (use <code>voda:net:ws</code>) or <code>Worker</code> (use a <a href="#tasks">task</a>), and no <code>Intl</code>, <code>WebAssembly</code> or <code>Atomics</code>. The <a href="docs/web/">API of the web globals</a> lists every known difference from browsers.</p>
 </section>
 
 <section id="formats">
@@ -328,7 +346,7 @@ int main(void)
 
 <section id="built-on">
 <h2>Built on the work of others</h2>
-<p>voda stands on many open source projects, and we are grateful for them. The core uses QuickJS, Boost (Asio, Beast, Context and Process), BoringSSL, nghttp2, ngtcp2, nghttp3, liburing, mimalloc, spdlog, JSON for Modern C++, jwt-cpp and cxxopts. The plugins add the libraries named on <a href="plugins.html">their page</a>.</p>
+<p>voda stands on many open source projects, and we are grateful for them. The core uses QuickJS, Boost (Asio, Beast, Context and Process), BoringSSL, nghttp2, ngtcp2, nghttp3, liburing, mimalloc, spdlog, JSON for Modern C++, jwt-cpp, cxxopts, Ada and zlib. The plugins add the libraries named on <a href="plugins.html">their page</a>.</p>
 </section>
 </div>
 </div>

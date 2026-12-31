@@ -18,5 +18,5 @@ const greet = await load("./greet.voda");
 console.log(greet.greet("import.meta"));
 
 //  the folder of this script, as a path
-const folder = decodeURIComponent(new URL(".", import.meta.url).pathname);
+const folder = decodeURIComponent(new URL(".", import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, "$1");
 console.log(`folder:       ${folder}`);
